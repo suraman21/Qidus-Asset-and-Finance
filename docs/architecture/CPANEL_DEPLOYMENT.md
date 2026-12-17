@@ -30,7 +30,9 @@ cd "$HOME/qidus"
 
 Use the intended release branch/tag. Do not run application source from a directory writable by other hosting accounts. The intended deployment is a clone containing the committed `vendor/` tree, so cPanel does not need Composer to fetch packages. Update dependencies only in the development/CI release process, and commit `composer.lock` and the matching vendor tree together.
 
-**Release gate:** this checkout currently has no `composer.lock` or `vendor/`. Do not deploy it yet. Do not run an unconstrained production install and call it reproducible. First resolve and review dependencies in CI/development, commit `composer.lock` plus its matching `vendor/` tree, and rerun CI. Deployment is blocked until that is done.
+`composer.lock` and the matching production-only `vendor/` tree (built on PHP 8.5 with `--no-dev --prefer-dist --optimize-autoloader`, without `--classmap-authoritative`) are committed in this repository and verified against `composer.lock` by CI (`identity-auth.yml`). Whenever `composer.json` changes, regenerate and commit `composer.lock` and the matching `--no-dev` `vendor/` tree together so cPanel deploys remain reproducible.
+
+If an existing cPanel checkout already contains an older *untracked* `vendor/` directory from a manual upload, move it aside before the first pull (leaving `config/local.php` and `storage/sessions` untouched): `mv vendor vendor.bak && rm -f composer.lock && git pull origin main`. Subsequent pulls update `vendor/` automatically; remove `vendor.bak` once verified.
 
 ## 3. Configure protected settings
 
@@ -74,7 +76,7 @@ Do not `git pull` over a live release without a rollback plan. Back up code/conf
 
 ## Release blockers / operational limitations
 
-- A committed, reviewed `composer.lock` is required for reproducible production installs.
+- Keep the committed `composer.lock` and `--no-dev` `vendor/` tree reviewed and regenerated together whenever `composer.json` changes.
 - A supported and tested cPanel PHP version/extension set and MariaDB version must be confirmed.
 - Recovery of the sole Super Administrator is not implemented; define and rehearse an owner-controlled, audited recovery procedure.
 - Confirm PHP HTTPS detection and session behavior on the actual cPanel handler before production.

@@ -62,13 +62,37 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Validate Composer manifest
+      - name: Validate Composer manifest and lockfile
         run: composer validate --no-check-publish
 
-      # Until composer.lock is committed, resolve within the declared constraints.
-      # The companion build-cpanel-vendor job packages the production lockfile and vendor/.
-      - name: Resolve and install dependencies
-        run: composer update --no-interaction --prefer-dist --no-progress
+      - name: Verify committed production vendor/
+        run: |
+          test -f composer.lock
+          test -f vendor/autoload.php
+          composer check-platform-reqs --no-dev
+          php -r 'require "vendor/autoload.php"; echo "committed vendor autoload ok\n";'
+          php -r '
+            $lock = json_decode(file_get_contents("composer.lock"), true, 512, JSON_THROW_ON_ERROR);
+            $inst = json_decode(file_get_contents("vendor/composer/installed.json"), true, 512, JSON_THROW_ON_ERROR);
+            if (($inst["dev"] ?? true) !== false) { fwrite(STDERR, "vendor/ was installed with dev mode\n"); exit(1); }
+            if (!empty($inst["dev-package-names"])) { fwrite(STDERR, "vendor/ lists dev packages\n"); exit(1); }
+            $map = static function (array $pkgs): array {
+                $out = [];
+                foreach ($pkgs as $p) { $out[$p["name"]] = $p["version"]; }
+                ksort($out);
+                return $out;
+            };
+            $expected = $map($lock["packages"] ?? []);
+            $actual = $map($inst["packages"] ?? []);
+            if ($expected !== $actual) {
+                fwrite(STDERR, "Committed vendor/ does not match composer.lock production packages.\n");
+                exit(1);
+            }
+            echo "committed vendor matches composer.lock (" . count($actual) . " production packages, 0 dev)\n";
+          '
+
+      - name: Install locked dependencies (including dev for tests)
+        run: composer install --no-interaction --prefer-dist --no-progress
 
       - name: Audit resolved dependencies (advisories & abandoned)
         run: composer audit --no-interaction --abandoned=report
@@ -127,9 +151,10 @@ jobs:
           coverage: none
           tools: composer:v2
 
-      - name: Install production dependencies only
+      - name: Install locked production dependencies only
         run: |
-          composer update --no-dev --prefer-dist --no-interaction --optimize-autoloader --no-progress
+          rm -rf vendor
+          composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader --no-progress
           composer check-platform-reqs --no-dev
           php -r 'require "vendor/autoload.php"; echo "autoload ok\n";'
 
