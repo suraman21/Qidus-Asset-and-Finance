@@ -35,6 +35,7 @@
     min-height: 100vh;
     background: var(--sa-canvas);
     color: var(--sa-ink);
+    font-family: 'Segoe UI', 'Helvetica Neue', Arial, 'Noto Sans Ethiopic', sans-serif;
     font-size: 14px;
     line-height: 1.5;
 }

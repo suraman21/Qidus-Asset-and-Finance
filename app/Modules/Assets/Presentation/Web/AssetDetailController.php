@@ -12,6 +12,8 @@ use App\Modules\Assets\Infrastructure\Repositories\AssetLocationRepository;
 use App\Modules\Assets\Infrastructure\Repositories\AssetRepository;
 use App\Platform\Calendar\EthiopianCalendar;
 use App\Platform\Calendar\EthiopianDate;
+use App\Platform\I18n\Locale;
+use App\Platform\I18n\Translator;
 use App\Platform\Identification\QrCodeRenderer;
 use App\Platform\Money\EtbMoney;
 use InvalidArgumentException;
@@ -70,14 +72,14 @@ final class AssetDetailController
         $asset = $this->loadAssetOr404($request, $assetId);
 
         if (!$this->ctx->validCsrf($body['_csrf'] ?? null)) {
-            $this->ctx->flash('danger', 'Your form session expired. Please reload and try again.');
+            $this->ctx->flash('danger', Translator::text('assets.flash_detail_csrf'));
             return $this->ctx->redirect($response, '/asset/items/' . $assetId);
         }
 
         try {
             if ($action === 'update') {
                 $this->manageUseCase->updateDetails($assetId, $body, $actor['id'], $actor['display_name']);
-                $this->ctx->flash('ok', sprintf('Updated details for %s.', (string) $asset['asset_number']));
+                $this->ctx->flash('ok', Translator::text('assets.flash_detail_updated', ['code' => (string) $asset['asset_number']]));
                 return $this->ctx->redirect($response, '/asset/items/' . $assetId);
             }
 
@@ -85,8 +87,13 @@ final class AssetDetailController
                 $transition = trim((string) ($body['transition'] ?? ''));
                 $note = (string) ($body['note'] ?? '');
                 $next = $this->manageUseCase->transitionStatus($assetId, $transition, $note, $actor['id'], $actor['display_name']);
-                $label = AssetStatusWorkflow::meta($next)['label'];
-                $this->ctx->flash('ok', sprintf('%s status changed to %s.', (string) $asset['asset_number'], $label));
+                $label = Locale::isAmharic()
+                    ? Translator::text('assets.status_' . $next)
+                    : AssetStatusWorkflow::meta($next)['label'];
+                $this->ctx->flash('ok', Translator::text('assets.flash_detail_status', [
+                    'code' => (string) $asset['asset_number'],
+                    'status' => $label,
+                ]));
                 return $this->ctx->redirect($response, '/asset/items/' . $assetId);
             }
 
@@ -94,7 +101,7 @@ final class AssetDetailController
                 $method = (string) ($body['disposal_method'] ?? '');
                 $reason = (string) ($body['reason'] ?? '');
                 $ref = $this->manageUseCase->requestDisposal($assetId, $method, $reason, $actor['id'], $actor['display_name']);
-                $this->ctx->flash('ok', sprintf('Disposal request %s submitted for approval.', $ref));
+                $this->ctx->flash('ok', Translator::text('assets.flash_detail_disposal', ['ref' => $ref]));
                 return $this->ctx->redirect($response, '/asset/items/' . $assetId);
             }
         } catch (AssetValidationException $e) {
@@ -137,8 +144,8 @@ final class AssetDetailController
             'assets/label.php',
             $actor['display_name'],
             'register',
-            'Asset Label · ' . (string) $asset['asset_number'],
-            'Printable QR asset identification label.',
+            Translator::text('assets.label_page_title', ['code' => (string) $asset['asset_number']]),
+            Translator::text('assets.label_desc'),
             [],
             [
                 'asset' => $asset,
@@ -205,10 +212,10 @@ final class AssetDetailController
             $actor['display_name'],
             'register',
             (string) $asset['name'] . ' · ' . (string) $asset['asset_number'],
-            'Fixed asset detail record, depreciation schedule, custody, history, audit trail, and QR label.',
+            Translator::text('assets.detail_desc'),
             [
-                ['label' => 'Qidus', 'href' => '/asset/dashboard'],
-                ['label' => 'Asset register', 'href' => '/asset/register'],
+                ['label' => Translator::text('common.brand_name'), 'href' => '/asset/dashboard'],
+                ['label' => Translator::text('assets.nav_register'), 'href' => '/asset/register'],
                 ['label' => (string) $asset['asset_number'], 'href' => null],
             ],
             [
@@ -234,6 +241,8 @@ final class AssetDetailController
                 'createdEc' => EthiopianCalendar::formatUtcTimestamp((string) $asset['created_at'], true),
             ],
             $status,
+            true,
+            $panel === 'edit' && $canEdit,
         );
     }
 

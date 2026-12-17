@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Platform\I18n\Locale;
+use App\Platform\I18n\Translator;
+
 /**
  * Shared Super Administrator technical console shell (opening markup).
  *
@@ -19,72 +22,79 @@ declare(strict_types=1);
  * @var string $iconSprite
  * @var string $overviewStylesheet
  * @var ?string $extraStylesheet
+ * @var ?string $i18nStylesheet
  * @var list<array{label:string,href:?string}> $breadcrumbs
  * @var callable(mixed): string $e
  */
 
+$t = static fn (string $k, array $p = []): string => Translator::text($k, $p);
+$te = static fn (string $k, array $p = []): string => Translator::e($k, $p);
+$resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== '')
+    ? $i18nStylesheet
+    : $assetUrl('/assets/css/i18n.css');
+
 $shellPlannedNavGroups = [
     [
-        'title' => 'System management',
+        'title' => $t('admin.nav_sys_mgmt'),
         'icon' => 'settings',
         'items' => [
-            ['label' => 'System information', 'icon' => 'info'],
-            ['label' => 'Environment & config', 'icon' => 'settings'],
-            ['label' => 'System health', 'icon' => 'activity'],
-            ['label' => 'Maintenance mode', 'icon' => 'pause'],
+            ['label' => $t('admin.nav_sys_info'), 'icon' => 'info'],
+            ['label' => $t('admin.nav_env_config'), 'icon' => 'settings'],
+            ['label' => $t('admin.nav_sys_health'), 'icon' => 'activity'],
+            ['label' => $t('admin.nav_maintenance'), 'icon' => 'pause'],
         ],
     ],
     [
-        'title' => 'Integrations',
+        'title' => $t('admin.nav_integrations'),
         'icon' => 'link',
         'items' => [
-            ['label' => 'Integration registry', 'icon' => 'link'],
-            ['label' => 'API clients & webhooks', 'icon' => 'key'],
-            ['label' => 'SSMS & services', 'icon' => 'settings'],
+            ['label' => $t('admin.nav_integration_registry'), 'icon' => 'link'],
+            ['label' => $t('admin.nav_api_webhooks'), 'icon' => 'key'],
+            ['label' => $t('admin.nav_ssms_services'), 'icon' => 'settings'],
         ],
     ],
     [
-        'title' => 'System operations',
+        'title' => $t('admin.nav_sys_ops'),
         'icon' => 'activity',
         'items' => [
-            ['label' => 'Jobs & scheduled tasks', 'icon' => 'calendar'],
-            ['label' => 'Application logs', 'icon' => 'history'],
-            ['label' => 'Diagnostics & database', 'icon' => 'database'],
-            ['label' => 'Storage management', 'icon' => 'folder'],
+            ['label' => $t('admin.nav_jobs'), 'icon' => 'calendar'],
+            ['label' => $t('admin.nav_app_logs'), 'icon' => 'history'],
+            ['label' => $t('admin.nav_diagnostics_db'), 'icon' => 'database'],
+            ['label' => $t('admin.nav_storage_mgmt'), 'icon' => 'folder'],
         ],
     ],
     [
-        'title' => 'Backup & updates',
+        'title' => $t('admin.nav_backup_updates'),
         'icon' => 'database',
         'items' => [
-            ['label' => 'Backup & restore', 'icon' => 'database'],
-            ['label' => 'Updates & migrations', 'icon' => 'check-circle'],
+            ['label' => $t('admin.nav_backup_restore'), 'icon' => 'database'],
+            ['label' => $t('admin.nav_updates_migrations'), 'icon' => 'check-circle'],
         ],
     ],
     [
-        'title' => 'Security',
+        'title' => $t('admin.nav_security'),
         'icon' => 'shield',
         'items' => [
-            ['label' => 'Security dashboard', 'icon' => 'shield'],
-            ['label' => 'Login history', 'icon' => 'history'],
-            ['label' => 'Security audit', 'icon' => 'history'],
-            ['label' => 'Access policies', 'icon' => 'key'],
+            ['label' => $t('admin.nav_security_dashboard'), 'icon' => 'shield'],
+            ['label' => $t('admin.nav_login_history'), 'icon' => 'history'],
+            ['label' => $t('admin.nav_security_audit'), 'icon' => 'history'],
+            ['label' => $t('admin.nav_access_policies'), 'icon' => 'key'],
         ],
     ],
     [
-        'title' => 'Support',
+        'title' => $t('admin.nav_support'),
         'icon' => 'info',
         'items' => [
-            ['label' => 'Diagnostic reports', 'icon' => 'folder'],
-            ['label' => 'Docs & notices', 'icon' => 'info'],
+            ['label' => $t('admin.nav_diag_reports'), 'icon' => 'folder'],
+            ['label' => $t('admin.nav_docs_notices'), 'icon' => 'info'],
         ],
     ],
     [
-        'title' => 'My account',
+        'title' => $t('admin.nav_my_account'),
         'icon' => 'key',
         'items' => [
-            ['label' => 'Security & MFA', 'icon' => 'key'],
-            ['label' => 'Own sessions', 'icon' => 'users'],
+            ['label' => $t('admin.nav_security_mfa'), 'icon' => 'key'],
+            ['label' => $t('admin.nav_own_sessions'), 'icon' => 'users'],
         ],
     ],
 ];
@@ -92,73 +102,74 @@ $shellPlannedNavGroups = [
 $brandHref = $canViewOverview ? '/admin/overview' : '/admin/users';
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="<?= $e(Locale::current()) ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0b1c2b">
     <meta name="description" content="<?= $e($pageDescription) ?>">
-    <title><?= $e($pageTitle) ?> · Qidus Administration</title>
+    <title><?= $e($pageTitle) ?> · <?= $te('admin.title_suffix') ?></title>
     <link rel="stylesheet" href="<?= $assetUrl('/assets/css/login.css') ?>">
     <link rel="stylesheet" href="<?= $overviewStylesheet ?>">
     <?php if (is_string($extraStylesheet ?? null) && $extraStylesheet !== ''): ?>
         <link rel="stylesheet" href="<?= $extraStylesheet ?>">
     <?php endif; ?>
+    <link rel="stylesheet" href="<?= $resolvedI18nCss ?>">
 </head>
 <body class="sa-page">
-<a class="sa-skip-link" href="#main-content">Skip to main content</a>
+<a class="sa-skip-link" href="#main-content"><?= $te('common.skip_to_main') ?></a>
 <div class="sa-shell">
-    <aside class="sa-sidebar" aria-label="Super Administrator navigation">
+    <aside class="sa-sidebar" aria-label="<?= $te('admin.nav_aria') ?>">
         <a class="sa-brand" href="<?= $e($brandHref) ?>">
             <span class="sa-brand-mark" aria-hidden="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#shield"></use></svg></span>
             <span class="sa-brand-copy">
-                <strong>Qidus Administration</strong>
-                <small>Technical control plane</small>
+                <strong><?= $te('common.brand_admin') ?></strong>
+                <small><?= $te('admin.control_plane') ?></small>
             </span>
         </a>
 
-        <nav class="sa-nav" aria-label="Primary administration">
-            <p class="sa-group-label">Overview</p>
+        <nav class="sa-nav" aria-label="<?= $te('admin.nav_primary_aria') ?>">
+            <p class="sa-group-label"><?= $te('admin.group_overview') ?></p>
             <?php if ($canViewOverview): ?>
                 <a class="sa-nav-link<?= $activeNav === 'overview' ? ' active' : '' ?>" href="/admin/overview"<?= $activeNav === 'overview' ? ' aria-current="page"' : '' ?>>
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#dashboard"></use></svg>
-                    <span>System overview</span>
+                    <span><?= $te('admin.nav_overview') ?></span>
                 </a>
             <?php else: ?>
                 <span class="sa-nav-link unavailable" aria-disabled="true">
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#dashboard"></use></svg>
-                    <span>System overview</span>
-                    <small>Restricted</small>
+                    <span><?= $te('admin.nav_overview') ?></span>
+                    <small><?= $te('common.restricted') ?></small>
                 </span>
             <?php endif; ?>
 
-            <p class="sa-group-label">Identity &amp; access</p>
+            <p class="sa-group-label"><?= $te('admin.group_identity') ?></p>
             <?php if ($canViewAccounts): ?>
                 <a class="sa-nav-link<?= $activeNav === 'users' ? ' active' : '' ?>" href="/admin/users"<?= $activeNav === 'users' ? ' aria-current="page"' : '' ?>>
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#users"></use></svg>
-                    <span>User accounts</span>
+                    <span><?= $te('admin.nav_users') ?></span>
                 </a>
             <?php else: ?>
                 <span class="sa-nav-link unavailable" aria-disabled="true">
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#users"></use></svg>
-                    <span>User accounts</span>
-                    <small>Restricted</small>
+                    <span><?= $te('admin.nav_users') ?></span>
+                    <small><?= $te('common.restricted') ?></small>
                 </span>
             <?php endif; ?>
 
-            <p class="sa-group-label sa-group-divider">Planned sections</p>
+            <p class="sa-group-label sa-group-divider"><?= $te('admin.group_planned') ?></p>
             <div class="sa-planned-groups">
                 <details class="sa-nav-group">
                     <summary class="sa-nav-summary">
                         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#key"></use></svg>
-                        <span>More identity &amp; access</span>
+                        <span><?= $te('admin.nav_more_identity') ?></span>
                         <small>3</small>
                         <svg class="sa-chevron" aria-hidden="true"><use href="<?= $iconSprite ?>#chevron"></use></svg>
                     </summary>
                     <div class="sa-nav-sublist">
-                        <span class="sa-nav-subitem" aria-disabled="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#users"></use></svg><span>Sessions &amp; devices</span><small>Planned</small></span>
-                        <span class="sa-nav-subitem" aria-disabled="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#shield"></use></svg><span>Permission catalogue</span><small>Planned</small></span>
-                        <span class="sa-nav-subitem" aria-disabled="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#key"></use></svg><span>Authentication policies</span><small>Planned</small></span>
+                        <span class="sa-nav-subitem" aria-disabled="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#users"></use></svg><span><?= $te('admin.nav_sessions_devices') ?></span><small><?= $te('common.planned') ?></small></span>
+                        <span class="sa-nav-subitem" aria-disabled="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#shield"></use></svg><span><?= $te('admin.nav_permission_catalogue') ?></span><small><?= $te('common.planned') ?></small></span>
+                        <span class="sa-nav-subitem" aria-disabled="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#key"></use></svg><span><?= $te('admin.nav_auth_policies') ?></span><small><?= $te('common.planned') ?></small></span>
                     </div>
                 </details>
                 <?php foreach ($shellPlannedNavGroups as $group): ?>
@@ -174,7 +185,7 @@ $brandHref = $canViewOverview ? '/admin/overview' : '/admin/users';
                                 <span class="sa-nav-subitem" aria-disabled="true">
                                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#<?= $e($item['icon']) ?>"></use></svg>
                                     <span><?= $e($item['label']) ?></span>
-                                    <small>Planned</small>
+                                    <small><?= $te('common.planned') ?></small>
                                 </span>
                             <?php endforeach; ?>
                         </div>
@@ -186,13 +197,13 @@ $brandHref = $canViewOverview ? '/admin/overview' : '/admin/users';
         <div class="sa-sidebar-footer">
             <div class="sa-sidebar-note">
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#shield"></use></svg>
-                <p><strong>Technical console</strong><br>Business records and operational activity are not displayed here.</p>
+                <p><strong><?= $te('admin.technical_console') ?></strong><br><?= $te('admin.sidebar_note') ?></p>
             </div>
             <div class="sa-sidebar-user">
                 <span class="sa-avatar" aria-hidden="true"><?= $e($initials) ?></span>
                 <span class="sa-sidebar-user-copy">
                     <strong><?= $e($actorDisplay) ?></strong>
-                    <small>Technical administrator</small>
+                    <small><?= $te('admin.role_tech_admin') ?></small>
                 </span>
             </div>
         </div>
@@ -216,18 +227,24 @@ $brandHref = $canViewOverview ? '/admin/overview' : '/admin/users';
             </div>
             <div class="sa-top-actions">
                 <span class="sa-env-pill <?= $isProduction ? 'is-prod' : 'is-nonprod' ?>">
-                    <i aria-hidden="true"></i><?= $e($environment) ?>
+                    <i aria-hidden="true"></i><?= $e(Translator::message($environment)) ?>
                 </span>
                 <span class="sa-scope">
-                    <i aria-hidden="true"></i>Technical only
+                    <i aria-hidden="true"></i><?= $te('admin.technical_only') ?>
                 </span>
+                <?php
+                $langToggleCsrf = $csrfToken;
+                $langToggleVariant = 'compact';
+                $langToggleNext = Locale::currentRequestPath($activeNav === 'users' ? '/admin/users' : '/admin/overview');
+                require dirname(__DIR__) . '/components/language-toggle.php';
+                ?>
                 <span class="sa-avatar sa-top-avatar" aria-hidden="true"><?= $e($initials) ?></span>
                 <span class="sa-top-name"><?= $e($actorDisplay) ?></span>
                 <form method="post" action="/logout">
                     <input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>">
-                    <button type="submit" class="sa-signout" aria-label="Sign out">
+                    <button type="submit" class="sa-signout" aria-label="<?= $te('common.sign_out') ?>">
                         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#logout"></use></svg>
-                        <span>Sign out</span>
+                        <span><?= $te('common.sign_out') ?></span>
                     </button>
                 </form>
             </div>

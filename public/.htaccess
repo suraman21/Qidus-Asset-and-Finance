@@ -13,10 +13,14 @@ DirectoryIndex index.php
     Require all denied
 </FilesMatch>
 
-# CSS and SVG URLs include a SHA-256 content fingerprint. Immutable caching is
-# therefore safe: changing an asset produces a different request URL.
+<IfModule mod_mime.c>
+    AddType font/woff2 .woff2
+</IfModule>
+
+# CSS, JS, and SVG URLs include a SHA-256 content fingerprint. Immutable caching
+# is therefore safe: changing an asset produces a different request URL.
 <IfModule mod_headers.c>
-    <FilesMatch "\.(css|svg)$">
+    <FilesMatch "\.(css|js|svg|woff2)$">
         Header set Cache-Control "public, max-age=31536000, immutable"
     </FilesMatch>
 </IfModule>

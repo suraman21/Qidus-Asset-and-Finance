@@ -6,6 +6,7 @@ namespace App\Platform\Identity\Presentation\Web;
 
 use App\Core\Config\Settings;
 use App\Platform\Audit\SecurityAuditWriter;
+use App\Platform\I18n\Translator;
 use App\Platform\Identity\Authentication\LoginThrottle;
 use App\Platform\Identity\Authentication\SessionManager;
 use App\Platform\Identity\Authentication\UsernamePasswordAdapter;
@@ -53,14 +54,14 @@ final class LoginController
         $requestId = $this->requestId();
 
         if (!$this->sessions->validCsrf($data['_csrf'] ?? null)) {
-            return $this->renderError($response, 403, 'Your sign-in form expired. Refresh the page and try again.', is_string($username) ? $username : '');
+            return $this->renderError($response, 403, Translator::text('auth.err_csrf'), is_string($username) ? $username : '');
         }
         if (!is_string($username) || !is_string($password) || strlen($username) > 64 || strlen($password) > 4096) {
-            return $this->renderError($response, 422, 'Enter a valid username and password.', '');
+            return $this->renderError($response, 422, Translator::text('auth.err_invalid_input'), '');
         }
         $username = trim($username);
         if ($username === '' || $password === '') {
-            return $this->renderError($response, 422, 'Enter your username and password.', $username);
+            return $this->renderError($response, 422, Translator::text('auth.err_empty_input'), $username);
         }
 
         try {
@@ -72,7 +73,7 @@ final class LoginController
                 $response = $response->withStatus(429)->withHeader('Retry-After', (string)max(1, $retry));
                 return $this->render($response, 'auth/login.php', [
                     'csrfToken' => $this->sessions->csrfToken(),
-                    'errorMessage' => 'Too many sign-in attempts. Please wait before trying again.',
+                    'errorMessage' => Translator::text('auth.err_rate_limit'),
                     'usernameValue' => $username,
                 ]);
             }
@@ -81,7 +82,7 @@ final class LoginController
             $result = $adapter->authenticate();
             if (!$result->isValid() || $adapter->authenticatedAccount() === null) {
                 $this->audit->record(null, 'identity.login.failed', 'login_identifier', hash_hmac('sha256', mb_strtolower($username, 'UTF-8'), $key), 'denied', $requestId, $ip);
-                return $this->renderError($response, 401, 'Username or password is incorrect.', $username);
+                return $this->renderError($response, 401, Translator::text('auth.err_bad_credentials'), $username);
             }
 
             $account = $adapter->authenticatedAccount();
@@ -106,7 +107,7 @@ final class LoginController
             return $this->redirect($response, $this->resolveHome((int)$account['id']));
         } catch (\Throwable $error) {
             error_log('Qidus sign-in failed; request=' . $requestId . '; type=' . get_class($error));
-            return $this->renderError($response, 503, 'Sign-in is temporarily unavailable. Please try again.', $username);
+            return $this->renderError($response, 503, Translator::text('auth.err_unavailable'), $username);
         }
     }
 

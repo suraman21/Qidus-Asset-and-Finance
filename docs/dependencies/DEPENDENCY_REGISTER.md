@@ -19,6 +19,15 @@
 | `symfony/workflow` | `^7.4` (LTS) | MIT | none | Explicit state-machine transitions for fixed assets (`App\Modules\Assets\Domain\AssetStatusWorkflow`) | Fixed Assets core |
 | `monolog/monolog` | `^3.0` | MIT | none | Structured technical logs under `storage/logs/app.log` (`App\Platform\Logging\AppLogger`) | Fixed Assets core |
 
+## Self-hosted static frontend assets (no CDN / no npm runtime)
+
+| Asset | Source / version | License | Verification | Purpose | Slice |
+|---|---|---|---|---|---|
+| `public/assets/fonts/noto-sans-ethiopic-wght-normal.woff2` | `@fontsource-variable/noto-sans-ethiopic` `5.3.1` | OFL-1.1 (`public/assets/fonts/OFL-NotoSansEthiopic.txt`) | `198,324` B, `wOF2`, SHA-256 `ca2b45a582e89f9bb2a96d955039db5c413eb439b0b73ee56a6c1fd26b15cbe1` | Self-hosted variable Ethiopic sans-serif font (weights 100–900) for Amharic (`am`) typography under strict `default-src 'self'` CSP | Amharic i18n & Ethiopian datepicker |
+| `public/assets/js/ethiopian-datepicker.js` | First-party vanilla JS (aligned with `melakudemeke/kenat-php` `v1.0.3` JDN arithmetic) | Repository license | Strict CSP `script-src 'self'` (loaded only on `/asset/register/new` and `/asset/items/{id}?panel=edit`); no inline scripts or styles | Reusable Ethiopian-only (13-month + Pagume) progressive-enhancement datepicker UI backed by server-side `EthiopianCalendar::pickerConfig()` | Amharic i18n & Ethiopian datepicker |
+
+*Note:* `kenat-ui` was evaluated and intentionally not added because it targets React/JSX with a Node build chain; Qidus remains server-rendered PHP with zero Node runtime and reuses the already-installed `melakudemeke/kenat-php` package directly.
+
 ## Development dependencies
 
 | Package | Constraint | License | Purpose |

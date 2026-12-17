@@ -1,0 +1,532 @@
+/* Qidus Ethiopian Calendar Datepicker — Ethiopian-only, strict-CSP safe (zero inline styles) */
+
+/* Ensure parent form cards do not clip the anchored calendar popover */
+.ap-card:has(.qdp),
+.ap-step-card:has(.qdp),
+.ap-panel:has(.qdp) {
+    overflow: visible;
+}
+
+.qdp {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+}
+
+.qdp.is-open {
+    z-index: 45;
+}
+
+.qdp-control {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    min-height: 40px;
+    background: #ffffff;
+    border: 1px solid var(--ad-line, #d4dce3);
+    border-radius: 8px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    overflow: hidden;
+}
+
+.qdp-control:focus-within,
+.qdp.is-open .qdp-control {
+    border-color: #166540;
+    box-shadow: 0 0 0 3px rgba(22, 101, 64, 0.14);
+}
+
+.qdp.is-invalid .qdp-control {
+    border-color: #b42318;
+    box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.1);
+}
+
+.qdp-input.qdp-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    height: auto;
+    min-height: 38px;
+    margin: 0;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--ad-ink, #0f1f2e);
+    font: inherit;
+    font-size: 13.5px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    box-shadow: none;
+    outline: none;
+}
+
+html[lang="am"] .qdp-input.qdp-input::placeholder {
+    letter-spacing: 0;
+}
+
+.qdp-trigger {
+    flex: 0 0 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-left: 1px solid #e4e9ee;
+    background: #f8fafb;
+    color: #3f4f5e;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.qdp-trigger:hover,
+.qdp.is-open .qdp-trigger {
+    background: #edf6f1;
+    color: #166540;
+}
+
+.qdp-trigger:focus-visible {
+    outline: 2px solid #166540;
+    outline-offset: -2px;
+}
+
+.qdp-trigger svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.qdp-preview {
+    font-size: 12px;
+    font-weight: 500;
+    color: #166540;
+    line-height: 1.4;
+    padding-left: 2px;
+}
+
+.qdp-preview.is-error {
+    color: #b42318;
+}
+
+.qdp-preview[hidden] {
+    display: none;
+}
+
+/* Mobile backdrop (hidden on desktop and when closed) */
+.qdp-backdrop {
+    display: none;
+}
+
+/* Anchored calendar dialog */
+.qdp-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 60;
+    width: 312px;
+    max-width: calc(100vw - 24px);
+    background: #ffffff;
+    border: 1px solid #cfd8e0;
+    border-radius: 12px;
+    box-shadow: 0 20px 44px -14px rgba(10, 22, 38, 0.24), 0 4px 14px -2px rgba(10, 22, 38, 0.08);
+    color: #0f1f2e;
+    font-family: inherit;
+    overflow: hidden;
+}
+
+.qdp-popover[hidden] {
+    display: none;
+}
+
+.qdp-popover.is-above {
+    top: auto;
+    bottom: calc(100% + 6px);
+}
+
+.qdp-popover.is-end {
+    left: auto;
+    right: 0;
+}
+
+/* Navy header matching Qidus brand */
+.qdp-head {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 13px 14px 12px;
+    background: #0a1626;
+    color: #ffffff;
+}
+
+.qdp-head-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.qdp-eyebrow {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: #79d4a7;
+    line-height: 1.3;
+}
+
+.qdp-readout {
+    font-size: 15.5px;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.qdp-readout.is-placeholder {
+    color: #b7c5d1;
+    font-weight: 500;
+}
+
+.qdp-close {
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: -2px -4px 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #c2cfd9;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.qdp-close:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+}
+
+.qdp-close:focus-visible {
+    outline: 2px solid #79d4a7;
+    outline-offset: 1px;
+}
+
+/* Month & year toolbar */
+.qdp-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 12px 9px;
+    background: #ffffff;
+    border-bottom: 1px solid #ebf0f4;
+}
+
+.qdp-nav-btn {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid #dce3e8;
+    border-radius: 7px;
+    background: #ffffff;
+    color: #1f2f3f;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.qdp-nav-btn:hover:not(:disabled) {
+    background: #edf6f1;
+    border-color: #b7dcc8;
+    color: #166540;
+}
+
+.qdp-nav-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.qdp-nav-btn:focus-visible {
+    outline: 2px solid #166540;
+    outline-offset: 1px;
+}
+
+.qdp-selects {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.qdp-select {
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid #dce3e8;
+    border-radius: 7px;
+    background: #f8fafb;
+    color: #0f1f2e;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    min-width: 0;
+}
+
+.qdp-month-select {
+    flex: 1 1 auto;
+}
+
+.qdp-year-select {
+    flex: 0 0 76px;
+    font-variant-numeric: tabular-nums;
+}
+
+.qdp-select:hover {
+    border-color: #b9c5cf;
+    background: #ffffff;
+}
+
+.qdp-select:focus-visible {
+    outline: 2px solid #166540;
+    outline-offset: 1px;
+    border-color: #166540;
+    background: #ffffff;
+}
+
+/* Grid body */
+.qdp-body {
+    padding: 10px 12px 12px;
+    background: #ffffff;
+}
+
+.qdp-pagume-banner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 0 10px;
+    padding: 6px 10px;
+    border-radius: 7px;
+    background: #edf6f1;
+    border: 1px solid #c3e2d1;
+    color: #124e32;
+    font-size: 11.5px;
+    font-weight: 600;
+    text-align: center;
+    line-height: 1.35;
+}
+
+.qdp-pagume-banner[hidden] {
+    display: none;
+}
+
+.qdp-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+    margin-bottom: 5px;
+}
+
+.qdp-weekday {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: #5b6977;
+    padding: 3px 0;
+    line-height: 1.2;
+}
+
+.qdp-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+}
+
+.qdp-spacer {
+    display: block;
+    height: 36px;
+}
+
+.qdp-day {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 36px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: #182736;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    transition: background-color 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+}
+
+.qdp-day:hover:not(.is-selected) {
+    background: #edf6f1;
+    color: #0a1626;
+}
+
+.qdp-day.is-pagume:not(.is-selected) {
+    background: #f5faf7;
+    border-color: #dcece3;
+    color: #134e32;
+    font-weight: 600;
+}
+
+.qdp-day.is-pagume:hover:not(.is-selected) {
+    background: #e2f2e9;
+    border-color: #a9d5bc;
+}
+
+.qdp-day.is-today:not(.is-selected) {
+    border-color: #166540;
+    color: #166540;
+    font-weight: 700;
+}
+
+.qdp-day.is-today:not(.is-selected)::after {
+    content: '';
+    position: absolute;
+    bottom: 4px;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    margin-left: -2px;
+    border-radius: 999px;
+    background: #166540;
+}
+
+.qdp-day.is-selected {
+    background: #166540;
+    border-color: #166540;
+    color: #ffffff;
+    font-weight: 700;
+    box-shadow: 0 2px 6px rgba(22, 101, 64, 0.28);
+}
+
+.qdp-day.is-selected:hover {
+    background: #115133;
+}
+
+.qdp-day:focus-visible {
+    outline: 2px solid #0a1626;
+    outline-offset: 1px;
+    z-index: 2;
+}
+
+/* Footer actions */
+.qdp-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px 9px;
+    background: #f7f9fb;
+    border-top: 1px solid #ebf0f4;
+}
+
+.qdp-foot-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 10px;
+    cursor: pointer;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.qdp-btn-today {
+    color: #166540;
+}
+
+.qdp-btn-today:hover {
+    background: #e5f3eb;
+    color: #0f472d;
+}
+
+.qdp-btn-clear {
+    color: #5b6977;
+}
+
+.qdp-btn-clear:hover {
+    background: #feece9;
+    color: #9f2318;
+}
+
+.qdp-foot-btn:focus-visible {
+    outline: 2px solid #166540;
+    outline-offset: 1px;
+}
+
+/* Mobile bottom-sheet layout */
+@media (max-width: 520px) {
+    .qdp.is-open {
+        z-index: 120;
+    }
+
+    .qdp-backdrop:not([hidden]) {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 110;
+        background: rgba(10, 22, 38, 0.46);
+    }
+
+    .qdp-popover,
+    .qdp-popover.is-above,
+    .qdp-popover.is-end {
+        position: fixed;
+        top: auto;
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        width: auto;
+        max-width: none;
+        z-index: 120;
+        border-radius: 14px;
+    }
+
+    .qdp-day,
+    .qdp-spacer {
+        height: 42px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .qdp-control,
+    .qdp-trigger,
+    .qdp-close,
+    .qdp-nav-btn,
+    .qdp-day,
+    .qdp-foot-btn {
+        transition: none;
+    }
+}

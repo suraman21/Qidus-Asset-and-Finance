@@ -40,10 +40,16 @@ final class SessionManager
 
     public function signIn(array $account): void
     {
+        $preservedLocale = isset($_SESSION['qidus_locale']) && in_array($_SESSION['qidus_locale'], ['en', 'am'], true)
+            ? $_SESSION['qidus_locale']
+            : null;
         if (!session_regenerate_id(true)) {
             throw new \RuntimeException('Could not rotate session identifier.');
         }
         $_SESSION = [];
+        if ($preservedLocale !== null) {
+            $_SESSION['qidus_locale'] = $preservedLocale;
+        }
         $_SESSION['user_id'] = (int)$account['id'];
         $_SESSION['session_version'] = (int)$account['session_version'];
         $_SESSION['auth_started_at'] = time();
@@ -110,7 +116,13 @@ final class SessionManager
 
     private function clearCurrentSession(): void
     {
+        $preservedLocale = isset($_SESSION['qidus_locale']) && in_array($_SESSION['qidus_locale'], ['en', 'am'], true)
+            ? $_SESSION['qidus_locale']
+            : null;
         $_SESSION = [];
+        if ($preservedLocale !== null) {
+            $_SESSION['qidus_locale'] = $preservedLocale;
+        }
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_regenerate_id(true);
         }

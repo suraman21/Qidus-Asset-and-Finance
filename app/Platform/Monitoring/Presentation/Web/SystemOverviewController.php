@@ -61,6 +61,7 @@ final class SystemOverviewController
         );
         $iconSprite = $assetUrl('/assets/icons/system.svg');
         $stylesheet = $assetUrl('/assets/css/admin-overview.css');
+        $i18nStylesheet = $assetUrl('/assets/css/i18n.css');
         ob_start();
         try {
             require dirname(__DIR__, 5) . '/resources/views/platform/overview.php';

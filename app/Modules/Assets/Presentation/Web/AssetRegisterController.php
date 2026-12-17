@@ -13,6 +13,8 @@ use App\Modules\Assets\Infrastructure\Repositories\AssetRepository;
 use App\Platform\Audit\SecurityAuditWriter;
 use App\Platform\Calendar\EthiopianCalendar;
 use App\Platform\Export\CsvExporter;
+use App\Platform\I18n\Locale;
+use App\Platform\I18n\Translator;
 use App\Platform\Money\EtbMoney;
 use App\Platform\Numbering\SequenceNumberGenerator;
 use InvalidArgumentException;
@@ -68,12 +70,12 @@ final class AssetRegisterController
             'assets/register.php',
             $actor['display_name'],
             'register',
-            'Asset Register',
-            'Complete register of organization fixed assets with search, filters, book values, and CSV export.',
+            Translator::text('assets.reg_title'),
+            Translator::text('assets.reg_desc'),
             [
-                ['label' => 'Qidus', 'href' => '/asset/dashboard'],
-                ['label' => 'Fixed assets', 'href' => '/asset/dashboard'],
-                ['label' => 'Asset register', 'href' => null],
+                ['label' => Translator::text('common.brand_name'), 'href' => '/asset/dashboard'],
+                ['label' => Translator::text('assets.nav_fixed_assets'), 'href' => '/asset/dashboard'],
+                ['label' => Translator::text('assets.nav_register'), 'href' => null],
             ],
             [
                 'summary' => $summary,
@@ -103,22 +105,57 @@ final class AssetRegisterController
         ];
 
         $rows = $this->assets->searchForExport($filters);
+        $isAm = Locale::isAmharic();
         $headers = [
-            'Asset Number', 'Name', 'Category', 'Status', 'Condition',
-            'Location', 'Custodian', 'Serial Number', 'Brand', 'Model', 'Supplier',
-            'Acquisition Date (E.C.)', 'Warranty Expiry (E.C.)',
-            'Acquisition Cost (ETB)', 'Accumulated Depreciation (ETB)', 'Residual Value (ETB)', 'Net Book Value (ETB)',
-            'Depreciation Method', 'Useful Life (Months)', 'Source Type', 'Source Reference', 'Legacy Asset',
+            Translator::text('assets.csv_asset_number'),
+            Translator::text('assets.csv_name'),
+            Translator::text('assets.csv_category'),
+            Translator::text('assets.csv_status'),
+            Translator::text('assets.csv_condition'),
+            Translator::text('assets.csv_location'),
+            Translator::text('assets.csv_custodian'),
+            Translator::text('assets.csv_serial'),
+            Translator::text('assets.csv_brand'),
+            Translator::text('assets.csv_model'),
+            Translator::text('assets.csv_supplier'),
+            Translator::text('assets.csv_acq_date'),
+            Translator::text('assets.csv_warranty'),
+            Translator::text('assets.csv_acq_cost'),
+            Translator::text('assets.csv_acc_dep'),
+            Translator::text('assets.csv_residual'),
+            Translator::text('assets.csv_nbv'),
+            Translator::text('assets.csv_dep_method'),
+            Translator::text('assets.csv_useful_life'),
+            Translator::text('assets.csv_source_type'),
+            Translator::text('assets.csv_source_ref'),
+            Translator::text('assets.csv_legacy'),
         ];
 
         $csvRows = [];
         foreach ($rows as $row) {
+            $statusCode = (string) $row['status'];
+            $statusLabel = $isAm
+                ? Translator::text('assets.status_' . $statusCode)
+                : AssetStatusWorkflow::meta($statusCode)['label'];
+            $condRaw = (string) ($row['condition_label'] ?? '');
+            $condLabel = ($isAm && $condRaw !== '' && Translator::text('assets.cond_' . $condRaw) !== 'assets.cond_' . $condRaw)
+                ? Translator::text('assets.cond_' . $condRaw)
+                : $condRaw;
+            $depRaw = (string) ($row['depreciation_method'] ?? 'straight_line');
+            $depLabel = $isAm
+                ? Translator::text($depRaw === 'none' ? 'assets.dep_none' : 'assets.dep_straight_line')
+                : $depRaw;
+            $srcRaw = (string) ($row['source_type'] ?? 'manual');
+            $srcLabel = $isAm && in_array($srcRaw, ['manual', 'expense', 'purchase'], true)
+                ? Translator::text('assets.source_type_' . $srcRaw)
+                : $srcRaw;
+
             $csvRows[] = [
                 (string) $row['asset_number'],
                 (string) $row['name'],
                 (string) $row['category_name'],
-                AssetStatusWorkflow::meta((string) $row['status'])['label'],
-                (string) ($row['condition_label'] ?? ''),
+                $statusLabel,
+                $condLabel,
                 (string) ($row['location_name'] ?? ''),
                 (string) ($row['custodian_name'] ?? ''),
                 (string) ($row['serial_number'] ?? ''),
@@ -131,11 +168,11 @@ final class AssetRegisterController
                 EtbMoney::ofMinor((int) $row['accumulated_depreciation_cents'])->formatInput(),
                 EtbMoney::ofMinor((int) $row['residual_value_cents'])->formatInput(),
                 EtbMoney::ofMinor((int) $row['nbv_cents'])->formatInput(),
-                (string) ($row['depreciation_method'] ?? 'straight_line'),
+                $depLabel,
                 $row['useful_life_months'] !== null ? (string) $row['useful_life_months'] : '',
-                (string) ($row['source_type'] ?? 'manual'),
+                $srcLabel,
                 (string) ($row['source_reference'] ?? ''),
-                (bool) $row['is_legacy'],
+                $isAm ? Translator::text((bool) $row['is_legacy'] ? 'common.yes' : 'common.no') : (bool) $row['is_legacy'],
             ];
         }
 
@@ -178,8 +215,8 @@ final class AssetRegisterController
         $body = is_array($body) ? $body : [];
 
         if (!$this->ctx->validCsrf($body['_csrf'] ?? null)) {
-            $this->ctx->flash('danger', 'The registration form expired. Please review your entries and submit again.');
-            return $this->renderCreateForm($response, $actor['display_name'], $this->extractDraft($body), ['_csrf' => 'Form token expired.'], 403);
+            $this->ctx->flash('danger', Translator::text('assets.flash_reg_csrf'));
+            return $this->renderCreateForm($response, $actor['display_name'], $this->extractDraft($body), ['_csrf' => Translator::text('assets.flash_csrf_short')], 403);
         }
 
         $draft = $this->extractDraft($body);
@@ -212,13 +249,20 @@ final class AssetRegisterController
 
         $count = count($created);
         if ($count === 1) {
-            $this->ctx->flash('ok', sprintf('Asset %s (%s) registered and assigned a permanent code.', $created[0]['asset_number'], $created[0]['name']));
+            $this->ctx->flash('ok', Translator::text('assets.flash_reg_one', [
+                'code' => (string) $created[0]['asset_number'],
+                'name' => (string) $created[0]['name'],
+            ]));
             return $this->ctx->redirect($response, '/asset/items/' . $created[0]['id']);
         }
 
-        $first = $created[0]['asset_number'];
-        $last = $created[$count - 1]['asset_number'];
-        $this->ctx->flash('ok', sprintf('Registered %d fixed assets (%s to %s).', $count, $first, $last));
+        $first = (string) $created[0]['asset_number'];
+        $last = (string) $created[$count - 1]['asset_number'];
+        $this->ctx->flash('ok', Translator::text('assets.flash_reg_many', [
+            'count' => $count,
+            'first' => $first,
+            'last' => $last,
+        ]));
         return $this->ctx->redirect($response, '/asset/register');
     }
 
@@ -271,12 +315,12 @@ final class AssetRegisterController
             'assets/register-new.php',
             $actorDisplay,
             'register',
-            'Register New Asset',
-            'Register one or more fixed assets with atomic AST numbering and straight-line depreciation preview.',
+            Translator::text('assets.new_title'),
+            Translator::text('assets.new_desc'),
             [
-                ['label' => 'Qidus', 'href' => '/asset/dashboard'],
-                ['label' => 'Asset register', 'href' => '/asset/register'],
-                ['label' => 'Register new asset', 'href' => null],
+                ['label' => Translator::text('common.brand_name'), 'href' => '/asset/dashboard'],
+                ['label' => Translator::text('assets.nav_register'), 'href' => '/asset/register'],
+                ['label' => Translator::text('assets.new_crumb'), 'href' => null],
             ],
             [
                 'draft' => $draft,
@@ -292,6 +336,8 @@ final class AssetRegisterController
                 'maxTotalAssets' => RegisterAssetsUseCase::MAX_TOTAL_ASSETS,
             ],
             $status,
+            true,
+            true,
         );
     }
 
