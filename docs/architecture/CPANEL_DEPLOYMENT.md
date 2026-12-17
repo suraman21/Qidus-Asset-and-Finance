@@ -62,6 +62,12 @@ The session directory is `$HOME/qidus/storage/sessions`, outside the document ro
 
 Do not perform these checks by running tests on production. Validate changes in CI and, if available, a separate staging deployment with its own data and secrets.
 
+## Application error references
+
+Application-generated 4xx/5xx error pages show a unique reference such as `QIDUS-APP-<id>`. The matching server-side PHP error-log entry includes the exception class, diagnostic message, source file/line, request method, and path; exception details are not sent to the browser. Use the reference to correlate a user report with the hosting error log. Never paste secrets from configuration or logs into support chat.
+
+When deploying new PHP classes with a Composer autoloader generated using classmap-authoritative mode, regenerate the matching autoloader/build artifact as part of the same release. Do not copy only the view/controller files and leave the app source or `vendor/composer` metadata from a different release.
+
 ## Updating the application
 
 Do not `git pull` over a live release without a rollback plan. Back up code/config/data as appropriate; deploy a reviewed commit that passed CI; install exactly the locked dependencies; apply reviewed schema migrations; verify health and HTTPS; and retain the previous release for rollback. Database schema changes require a separately tested, backward-compatible migration and a database backup. No automated cPanel deployment is configured by this repository yet.
