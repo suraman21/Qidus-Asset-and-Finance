@@ -27,7 +27,7 @@ final class LoginController
     public function show(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         if ($this->sessions->currentUser($this->pdo) !== null) {
-            return $this->redirect($response, '/admin/users');
+            return $this->redirect($response, '/admin/overview');
         }
         return $this->render($response, 'auth/login.php', [
             'csrfToken' => $this->sessions->csrfToken(),
@@ -96,7 +96,7 @@ final class LoginController
 
             $this->throttle->clear('account', mb_strtolower($username, 'UTF-8'));
             $this->sessions->signIn($account);
-            return $this->redirect($response, '/admin/users');
+            return $this->redirect($response, '/admin/overview');
         } catch (\Throwable $error) {
             error_log('Qidus sign-in failed; request=' . $requestId . '; type=' . get_class($error));
             return $this->renderError($response, 503, 'Sign-in is temporarily unavailable. Please try again.', $username);

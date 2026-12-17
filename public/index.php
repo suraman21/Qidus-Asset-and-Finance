@@ -15,6 +15,7 @@ use App\Platform\Identity\Authentication\SessionManager;
 use App\Platform\Identity\Presentation\Web\InstallerController;
 use App\Platform\Identity\Presentation\Web\LoginController;
 use App\Platform\Identity\Presentation\Web\UserManagementController;
+use App\Platform\Monitoring\Presentation\Web\SystemOverviewController;
 use PDO;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -317,8 +318,8 @@ $app->post('/logout', static function ($request, $response) use ($sessions, $new
             $referenceCode,
             'This form has expired',
             'For your security, we did not complete the sign-out request. Reload the page and try again.',
-            '/admin/users',
-            'Return to account management',
+            '/admin/overview',
+            'Return to system overview',
         );
     }
     $sessions->signOut();
@@ -330,6 +331,9 @@ if ($installed) {
     $guard = new AuthorizationGuard($pdo, $sessions, $authorizer);
     $accountService = new AccountManagementService($pdo, $audit);
     $users = new UserManagementController($pdo, $sessions, $guard, $accountService, $throttle);
+    $overview = new SystemOverviewController($pdo, $sessions, $guard);
+    $app->get('/admin/overview', [$overview, 'index']);
+    $app->get('/admin', static fn($request, $response) => $response->withStatus(303)->withHeader('Location', '/admin/overview'));
     $app->get('/admin/users', [$users, 'index']);
     $app->post('/admin/users', [$users, 'mutate']);
 }

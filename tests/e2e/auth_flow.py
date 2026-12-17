@@ -85,10 +85,13 @@ def main():
     assert status == 403
     status, _, html = request(admin, "/login")
     token = csrf(html)
-    assert_redirect(request(admin, "/login", {"_csrf": token, "username": ADMIN_USERNAME, "password": ADMIN_INITIAL_PASSWORD}), "/admin/users")
+    assert_redirect(request(admin, "/login", {"_csrf": token, "username": ADMIN_USERNAME, "password": ADMIN_INITIAL_PASSWORD}), "/admin/overview")
+
+    status, _, html = request(admin, "/admin/overview")
+    assert status == 200 and "System overview" in html and "Business records" in html
 
     status, _, html = request(admin, "/admin/users")
-    assert status == 200 and "Account management" in html
+    assert status == 200 and "User accounts" in html
     token = csrf(html)
     assert_redirect(request(admin, "/admin/users", {
         "_csrf": token, "action": "create_role", "role_name": "finance_officer",
@@ -107,8 +110,8 @@ def main():
     staff = client()
     status, _, html = request(staff, "/login")
     token = csrf(html)
-    assert_redirect(request(staff, "/login", {"_csrf": token, "username": STAFF_USERNAME, "password": STAFF_PASSWORD}), "/admin/users")
-    status, _, _ = request(staff, "/admin/users")
+    assert_redirect(request(staff, "/login", {"_csrf": token, "username": STAFF_USERNAME, "password": STAFF_PASSWORD}), "/admin/overview")
+    status, _, _ = request(staff, "/admin/overview")
     assert status == 403, f"Default-deny role unexpectedly entered technical account screen: {status}"
 
     # An admin reset invalidates the account's existing browser session.
@@ -128,7 +131,7 @@ def main():
     assert status == 401
     status, _, html = request(staff, "/login")
     token = csrf(html)
-    assert_redirect(request(staff, "/login", {"_csrf": token, "username": STAFF_USERNAME, "password": STAFF_RESET_PASSWORD}), "/admin/users")
+    assert_redirect(request(staff, "/login", {"_csrf": token, "username": STAFF_USERNAME, "password": STAFF_RESET_PASSWORD}), "/admin/overview")
     status, _, _ = request(staff, "/admin/users")
     assert status == 403
 
@@ -148,7 +151,7 @@ def main():
     assert status == 401
     status, _, html = request(admin, "/login")
     token = csrf(html)
-    assert_redirect(request(admin, "/login", {"_csrf": token, "username": ADMIN_USERNAME, "password": ADMIN_RESET_PASSWORD}), "/admin/users")
+    assert_redirect(request(admin, "/login", {"_csrf": token, "username": ADMIN_USERNAME, "password": ADMIN_RESET_PASSWORD}), "/admin/overview")
     status, _, html = request(admin, "/admin/users")
     assert status == 200
     token = csrf(html)

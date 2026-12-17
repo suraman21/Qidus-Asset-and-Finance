@@ -28,25 +28,26 @@ $adminStylesheet = $assetUrl('/assets/css/admin-users.css');
 <body class="platform-page">
 <div class="platform-shell">
     <aside class="platform-sidebar" aria-label="Main navigation">
-        <a class="sidebar-brand" href="/admin/users" aria-label="Qidus platform home">
+        <a class="sidebar-brand" href="/admin/overview" aria-label="Qidus Administration overview">
             <span class="sidebar-brand-mark"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#brand"></use></svg></span>
-            <span class="sidebar-brand-copy"><strong>QIDUS</strong><small>Finance &amp; Asset</small></span>
+            <span class="sidebar-brand-copy"><strong>QIDUS ADMINISTRATION</strong><small>Super Administrator</small></span>
             <span class="sidebar-collapse" aria-hidden="true"><svg><use href="<?= $iconSprite ?>#panel"></use></svg></span>
         </a>
-        <nav class="sidebar-nav">
-            <div class="nav-section-label">Main menu</div>
-            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#dashboard"></use></svg><span>Dashboard</span><span class="nav-soon">Soon</span></span>
-            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#wallet"></use></svg><span>Finance</span><svg class="nav-chevron"><use href="<?= $iconSprite ?>#chevron"></use></svg><span class="nav-soon">Soon</span></span>
-            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#box"></use></svg><span>Assets &amp; Inventory</span><svg class="nav-chevron"><use href="<?= $iconSprite ?>#chevron"></use></svg><span class="nav-soon">Soon</span></span>
-            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#check-square"></use></svg><span>Approvals</span><span class="nav-soon">Soon</span></span>
-            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#chart"></use></svg><span>Reports</span><span class="nav-soon">Soon</span></span>
-
-            <div class="nav-section-label nav-section-system">System</div>
-            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#history"></use></svg><span>Activity &amp; Audit</span><span class="nav-soon">Soon</span></span>
-            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#folder"></use></svg><span>Document Centre</span><span class="nav-soon">Soon</span></span>
-            <div class="nav-parent nav-parent-active"><span class="nav-item"><svg><use href="<?= $iconSprite ?>#settings"></use></svg><span>Settings</span><svg class="nav-chevron nav-chevron-open"><use href="<?= $iconSprite ?>#chevron"></use></svg></span>
-                <div class="nav-subitems"><a class="nav-subitem" aria-current="page" href="/admin/users">Users &amp; roles</a></div>
-            </div>
+        <nav class="sidebar-nav" aria-label="Super Administrator navigation">
+            <div class="nav-section-label">Overview</div>
+            <a class="nav-item" href="/admin/overview"><svg><use href="<?= $iconSprite ?>#dashboard"></use></svg><span>System overview</span></a>
+            <div class="nav-section-label nav-section-system">System management</div>
+            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#info"></use></svg><span>System information</span><span class="nav-soon">Planned</span></span>
+            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#settings"></use></svg><span>Environment &amp; configuration</span><span class="nav-soon">Planned</span></span>
+            <div class="nav-section-label nav-section-system">Identity &amp; access</div>
+            <a class="nav-item nav-current" aria-current="page" href="/admin/users"><svg><use href="<?= $iconSprite ?>#users"></use></svg><span>User accounts</span></a>
+            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#key"></use></svg><span>Sessions &amp; policies</span><span class="nav-soon">Planned</span></span>
+            <div class="nav-section-label nav-section-system">Integrations &amp; operations</div>
+            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#link"></use></svg><span>Integrations</span><span class="nav-soon">Planned</span></span>
+            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#activity"></use></svg><span>Jobs, logs &amp; diagnostics</span><span class="nav-soon">Planned</span></span>
+            <div class="nav-section-label nav-section-system">Recovery &amp; security</div>
+            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#database"></use></svg><span>Backup &amp; updates</span><span class="nav-soon">Planned</span></span>
+            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#shield"></use></svg><span>Security audit</span><span class="nav-soon">Planned</span></span>
         </nav>
         <div class="sidebar-bottom">
             <div class="sidebar-environment"><span class="icon-calendar"><svg><use href="<?= $iconSprite ?>#calendar"></use></svg></span><span><small>Platform area</small><strong>Identity &amp; access</strong></span><i aria-hidden="true"></i></div>
@@ -56,7 +57,7 @@ $adminStylesheet = $assetUrl('/assets/css/admin-users.css');
 
     <div class="platform-main">
         <header class="platform-topbar">
-            <div class="breadcrumbs"><svg><use href="<?= $iconSprite ?>#home"></use></svg><span>Qidus</span><b>/</b><span>System</span><b>/</b><strong>Users &amp; roles</strong></div>
+            <div class="breadcrumbs"><svg><use href="<?= $iconSprite ?>#home"></use></svg><span>Qidus</span><b>/</b><span>System</span><b>/</b><strong>User accounts</strong></div>
             <div class="topbar-actions">
                 <span class="topbar-context"><span class="context-dot"></span>Platform administration</span>
                 <span class="avatar topbar-avatar" aria-hidden="true"><?= $e($initials) ?></span>
@@ -69,8 +70,8 @@ $adminStylesheet = $assetUrl('/assets/css/admin-users.css');
             <div class="page-heading">
                 <div>
                     <div class="page-eyebrow"><span></span>System <b>·</b> Identity &amp; access</div>
-                    <h1>Users &amp; roles</h1>
-                    <p>Manage platform sign-in accounts and role assignments. Business permissions remain default-deny until the authorization matrix is approved.</p>
+                    <h1>User accounts</h1>
+                    <p>Review platform account access. This technical console must not be used to inspect business activity or records.</p>
                 </div>
                 <a class="button button-primary heading-action" href="#create-account"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#plus"></use></svg>Create account</a>
             </div>
@@ -131,7 +132,7 @@ $adminStylesheet = $assetUrl('/assets/css/admin-users.css');
                 </tbody></table></div>
                 <footer class="table-footer"><span>Page <?= (int)$page ?> <span class="footer-separator">·</span> <?= count($accounts) ?> account<?= count($accounts) === 1 ? '' : 's' ?> shown</span><nav class="pagination" aria-label="Account pages"><a href="/admin/users?page=<?= max(1, $page - 1) ?>"<?= $page <= 1 ? ' aria-disabled="true" tabindex="-1"' : '' ?>><svg><use href="<?= $iconSprite ?>#arrow-left"></use></svg><span>Previous</span></a><a href="/admin/users?page=<?= $page + 1 ?>">Next<svg><use href="<?= $iconSprite ?>#arrow-right"></use></svg></a></nav></footer>
             </section>
-            <footer class="platform-footer"><span>Qidus Finance &amp; Asset <span>·</span> Identity administration</span><span>Access is evaluated on the server for every protected request.</span></footer>
+            <footer class="platform-footer"><span>Qidus Administration <span>·</span> Technical control plane</span><span>Access is evaluated on the server for every protected request.</span></footer>
         </main>
     </div>
 </div>
