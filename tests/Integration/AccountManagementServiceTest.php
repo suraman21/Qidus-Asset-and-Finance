@@ -76,11 +76,11 @@ final class AccountManagementServiceTest extends TestCase
 
     public function testNewRoleHasNoAuthorizationPolicy(): void
     {
-        $this->service->createRole($this->adminId, 'finance_officer', 'No permissions until approved matrix', bin2hex(random_bytes(16)), '127.0.0.1');
-        $policyCount = $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE v0='finance_officer'")->fetchColumn();
+        $this->service->createRole($this->adminId, 'grant_reviewer', 'No permissions until approved matrix', bin2hex(random_bytes(16)), '127.0.0.1');
+        $policyCount = $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE v0='grant_reviewer'")->fetchColumn();
         self::assertSame(0, (int)$policyCount);
         $roles = $this->service->configuredRoles();
-        self::assertContains('finance_officer', $roles);
+        self::assertContains('grant_reviewer', $roles);
     }
 
     public function testDuplicateUsernameAndRoleThrowFriendlyDomainException(): void
@@ -151,6 +151,38 @@ final class AccountManagementServiceTest extends TestCase
             self::fail('Expected InvalidArgumentException when creating reserved asset_manager role.');
         } catch (\InvalidArgumentException $error) {
             self::assertStringContainsString('reserved', $error->getMessage());
+        }
+
+        // Custom role holding a business policy also cannot be combined with super_admin.
+        $this->insertRule('p', ['staff', 'assets:register', 'view']);
+        try {
+            $this->service->create($this->adminId, 'mixed_custom', 'Mixed Custom', null, 'Valid passphrase 2026!', 'Valid passphrase 2026!', ['super_admin', 'staff'], bin2hex(random_bytes(16)), '127.0.0.1');
+            self::fail('Expected DomainException when mixing super_admin and business-policy custom role.');
+        } catch (\DomainException $error) {
+            self::assertStringContainsString('technical-only', $error->getMessage());
+        }
+    }
+
+    public function testNonSuperAdminCanEditSelfButCannotEscalateOrTouchSuperAdmin(): void
+    {
+        // Regression test: non-SA actor editing their own profile must succeed.
+        $this->service->update($this->staffId, $this->staffId, 'staff_user', 'Staff Updated', null, ['staff'], bin2hex(random_bytes(16)), '127.0.0.1');
+        self::assertSame('Staff Updated', $this->pdo->query("SELECT display_name FROM users WHERE id={$this->staffId}")->fetchColumn());
+
+        // Non-SA cannot assign super_admin on create or modify/reset/deactivate an existing super_admin.
+        foreach ([
+            fn () => $this->service->create($this->staffId, 'rogue_sa', 'Rogue', null, 'Valid passphrase 2026!', 'Valid passphrase 2026!', ['super_admin'], bin2hex(random_bytes(16)), '127.0.0.1'),
+            fn () => $this->service->update($this->staffId, $this->staffId, 'staff_user', 'Staff', null, ['super_admin'], bin2hex(random_bytes(16)), '127.0.0.1'),
+            fn () => $this->service->update($this->staffId, $this->adminId, 'root_admin', 'Hijacked', null, ['staff'], bin2hex(random_bytes(16)), '127.0.0.1'),
+            fn () => $this->service->setActive($this->staffId, $this->adminId, false, bin2hex(random_bytes(16)), '127.0.0.1'),
+            fn () => $this->service->resetPassword($this->staffId, $this->adminId, 'Another passphrase 2026!', 'Another passphrase 2026!', bin2hex(random_bytes(16)), '127.0.0.1'),
+        ] as $idx => $attempt) {
+            try {
+                $attempt();
+                self::fail("Expected DomainException for privilege escalation attempt #{$idx}.");
+            } catch (\DomainException $error) {
+                self::assertStringContainsString('Super Administrator', $error->getMessage());
+            }
         }
     }
 

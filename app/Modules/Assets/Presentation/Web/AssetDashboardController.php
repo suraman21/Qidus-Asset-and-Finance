@@ -39,7 +39,7 @@ final class AssetDashboardController
         $actorId = (int)($actor['id'] ?? 0);
 
         // Defense in depth: technical Super Administrator accounts never view department records.
-        if ($this->authorizer->allows($actorId, self::SA_OVERVIEW_RESOURCE, 'view')) {
+        if ($this->authorizer->isSuperAdmin($actorId) || $this->authorizer->allows($actorId, self::SA_OVERVIEW_RESOURCE, 'view')) {
             throw new AccessDeniedException('Technical administrator accounts cannot access department dashboards.');
         }
 
@@ -48,11 +48,34 @@ final class AssetDashboardController
         $snapshot = $this->readModel->collect($period);
         $actorName = (string)($actor['display_name'] ?? 'Asset Manager');
 
+        $roles = $this->authorizer->rolesForUser($actorId);
+        $roleLabel = Translator::text('assets.role_asset_manager');
+        if ($roles !== []) {
+            $roleLabel = implode(', ', array_map(static function (string $role): string {
+                $key = 'admin.role_name_' . $role;
+                $translated = Translator::text($key);
+                return ($translated !== $key && $translated !== $role) ? $translated : ucwords(str_replace('_', ' ', $role));
+            }, $roles));
+        }
+        $navPerms = [
+            'dashboard' => true,
+            'register' => $this->authorizer->allows($actorId, 'assets:register', 'view'),
+            'register_create' => $this->authorizer->allows($actorId, 'assets:register', 'create'),
+            'categories' => $this->authorizer->allows($actorId, 'assets:categories', 'view'),
+            'custody' => $this->authorizer->allows($actorId, 'assets:custody', 'view'),
+            'maintenance' => $this->authorizer->allows($actorId, 'assets:maintenance', 'view'),
+            'locations' => $this->authorizer->allows($actorId, 'assets:locations', 'view'),
+            'approvals' => $this->authorizer->allows($actorId, 'assets:approvals', 'view'),
+            'numbering' => $this->authorizer->allows($actorId, 'assets:numbering', 'view'),
+        ];
+
         $html = self::renderHtml(
             $snapshot,
             $actorName,
             $this->sessions->csrfToken(),
             dirname(__DIR__, 5) . '/public',
+            $roleLabel,
+            $navPerms,
         );
         $response->getBody()->write($html);
         return $response
@@ -60,12 +83,14 @@ final class AssetDashboardController
             ->withHeader('Cache-Control', 'no-store, private');
     }
 
+    /** @param ?array<string, bool> $navPerms */
     public static function renderHtml(
         AssetDashboardSnapshot $snapshot,
         string $actorName,
         string $csrfToken,
         string $assetRoot,
         string $roleLabel = 'Asset Manager',
+        ?array $navPerms = null,
     ): string {
         $assetUrl = static fn(string $path): string => htmlspecialchars(
             AssetUrl::versioned($path, $assetRoot),

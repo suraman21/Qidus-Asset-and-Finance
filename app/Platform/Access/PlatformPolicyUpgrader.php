@@ -19,7 +19,7 @@ use Throwable;
  */
 final class PlatformPolicyUpgrader
 {
-    public const string CURRENT_SCHEMA_VERSION = '1.4.0';
+    public const string CURRENT_SCHEMA_VERSION = '1.5.0';
     public const string ASSET_MANAGER_ROLE = 'asset_manager';
     public const string ASSET_MANAGER_DESCRIPTION = 'Asset & Inventory department manager — dedicated Asset workspace only (no Finance or System Administration access)';
     public const string ASSETS_DASHBOARD_RESOURCE = 'assets:dashboard';
@@ -55,15 +55,46 @@ final class PlatformPolicyUpgrader
         ['assets:approvals', 'decide'],
     ];
 
-    /** @var list<array{0:string,1:string}> All explicit grants for a fresh asset_manager installation. */
+    /** @var list<array{0:string,1:string}> All explicit grants for a fresh asset_manager installation (v1.5.0). */
     public const array ASSET_MANAGER_POLICIES = [
         [self::ASSETS_DASHBOARD_RESOURCE, 'view'],
-        ...self::ASSET_MANAGER_V130_POLICIES,
-        ...self::ASSET_MANAGER_V140_POLICIES,
+        ['assets:register', 'view'],
+        ['assets:register', 'create'],
+        ['assets:register', 'edit'],
+        ['assets:register', 'export'],
+        ['assets:register', 'transition'],
+        ['assets:register', 'dispose_request'],
+        ['assets:audit', 'view'],
+        ['assets:locations', 'view'],
+        ['assets:locations', 'create'],
+        ['assets:locations', 'edit'],
+        ['assets:locations', 'deactivate'],
+        ['assets:categories', 'view'],
+        ['assets:categories', 'create'],
+        ['assets:categories', 'edit'],
+        ['assets:categories', 'deactivate'],
+        ['assets:custody', 'view'],
+        ['assets:custody', 'create'],
+        ['assets:custody', 'acknowledge'],
+        ['assets:maintenance', 'view'],
+        ['assets:maintenance', 'create'],
+        ['assets:maintenance', 'update'],
+        ['assets:maintenance', 'approve'],
+        ['assets:maintenance', 'cancel'],
+        ['assets:approvals', 'view'],
+        ['assets:approvals', 'approve'],
+        ['assets:approvals', 'reject'],
+        ['assets:approvals', 'cancel'],
+        ['assets:numbering', 'view'],
     ];
 
-    private const array UPGRADEABLE_VERSIONS = ['1.0.0', '1.1.0', '1.2.0', '1.3.0'];
+    private const array UPGRADEABLE_VERSIONS = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0'];
     private const string LOCK_NAME = 'qidus_identity_upgrade';
+
+    public static function needsUpgrade(?string $schemaVersion): bool
+    {
+        return is_string($schemaVersion) && in_array($schemaVersion, self::UPGRADEABLE_VERSIONS, true);
+    }
 
     public static function upgradeIfNeeded(PDO $pdo, string $currentVersion): string
     {
@@ -134,6 +165,12 @@ final class PlatformPolicyUpgrader
                 foreach (self::ASSET_MANAGER_V140_POLICIES as [$resource, $action]) {
                     $policiesAdded += self::insertPolicyIfRoleExists($pdo, self::ASSET_MANAGER_ROLE, $resource, $action);
                 }
+            }
+
+            if (in_array($version, ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0'], true)) {
+                [$v150Roles, $v150Policies] = self::applyV150RbacExpansion($pdo);
+                $rolesAdded += $v150Roles;
+                $policiesAdded += $v150Policies;
             }
 
             $update = $pdo->prepare('UPDATE installation_state SET schema_version = :version WHERE id = 1');
@@ -328,5 +365,83 @@ final class PlatformPolicyUpgrader
             'role_check' => $role,
         ]);
         return $insert->rowCount();
+    }
+
+    /**
+     * Expands built-in PRD §4.1 roles (14 total) and splits coarse v1.4.0 permissions
+     * (assets:approvals:decide -> approve/reject/cancel, adds assets:audit:view and
+     * assets:maintenance:{approve,cancel} when the parent capability was not revoked).
+     * Never grants business permissions to super_admin and never re-grants revoked policies.
+     *
+     * @return array{0:int, 1:int} [rolesAdded, policiesAdded]
+     */
+    public static function applyV150RbacExpansion(PDO $pdo): array
+    {
+        $rolesAdded = 0;
+        $policiesAdded = 0;
+
+        // 1. Seed the 12 additional PRD built-in roles; only seed default policies for newly inserted roles.
+        $roleInsert = $pdo->prepare(
+            'INSERT IGNORE INTO roles (name, description, is_system) VALUES (:name, :description, 1)'
+        );
+        foreach (PermissionCatalog::v150AddedRoleNames() as $roleName) {
+            $meta = PermissionCatalog::BUILT_IN_ROLES[$roleName];
+            $roleInsert->execute(['name' => $roleName, 'description' => $meta['description']]);
+            if ($roleInsert->rowCount() === 1) {
+                $rolesAdded++;
+                foreach (PermissionCatalog::defaultPoliciesForRole($roleName) as [$resource, $action]) {
+                    $policiesAdded += self::insertPolicyIfRoleExists($pdo, $roleName, $resource, $action);
+                }
+            }
+        }
+
+        // 2. Migrate coarse assets:approvals:decide -> approve, reject, cancel for any non-super_admin role.
+        $decideRoles = $pdo->query(
+            "SELECT DISTINCT v0 FROM casbin_rule WHERE ptype = 'p' AND v1 = 'assets:approvals' AND v2 = 'decide' AND v0 <> 'super_admin'"
+        )->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($decideRoles as $roleName) {
+            $roleStr = (string) $roleName;
+            foreach (['approve', 'reject', 'cancel'] as $act) {
+                $policiesAdded += self::insertPolicyIfRoleExists($pdo, $roleStr, 'assets:approvals', $act);
+            }
+        }
+        $pdo->exec("DELETE FROM casbin_rule WHERE ptype = 'p' AND v1 = 'assets:approvals' AND v2 = 'decide'");
+
+        // 3. Preserve operational parity for asset_manager only where parent v1.4.0 capabilities remain granted.
+        if (self::policyExists($pdo, self::ASSET_MANAGER_ROLE, 'assets:maintenance', 'update')) {
+            $policiesAdded += self::insertPolicyIfRoleExists($pdo, self::ASSET_MANAGER_ROLE, 'assets:maintenance', 'approve');
+            $policiesAdded += self::insertPolicyIfRoleExists($pdo, self::ASSET_MANAGER_ROLE, 'assets:maintenance', 'cancel');
+        }
+        if (self::policyExists($pdo, self::ASSET_MANAGER_ROLE, 'assets:register', 'view')) {
+            $policiesAdded += self::insertPolicyIfRoleExists($pdo, self::ASSET_MANAGER_ROLE, 'assets:audit', 'view');
+        }
+
+        return [$rolesAdded, $policiesAdded];
+    }
+
+    /** Seeds all non-super_admin PRD §4.1 built-in roles and default policies during fresh installation. */
+    public static function seedBuiltInNonAdminRoles(PDO $pdo): void
+    {
+        $roleInsert = $pdo->prepare(
+            'INSERT IGNORE INTO roles (name, description, is_system) VALUES (:name, :description, 1)'
+        );
+        foreach (PermissionCatalog::BUILT_IN_ROLES as $roleName => $meta) {
+            if ($roleName === PermissionCatalog::SUPER_ADMIN_ROLE) {
+                continue;
+            }
+            $roleInsert->execute(['name' => $roleName, 'description' => $meta['description']]);
+            foreach (PermissionCatalog::defaultPoliciesForRole($roleName) as [$resource, $action]) {
+                self::insertPolicyIfRoleExists($pdo, $roleName, $resource, $action);
+            }
+        }
+    }
+
+    private static function policyExists(PDO $pdo, string $role, string $resource, string $action): bool
+    {
+        $stmt = $pdo->prepare(
+            "SELECT 1 FROM casbin_rule WHERE ptype = 'p' AND v0 = :role AND v1 = :res AND v2 = :act LIMIT 1"
+        );
+        $stmt->execute(['role' => $role, 'res' => $resource, 'act' => $action]);
+        return $stmt->fetchColumn() !== false;
     }
 }

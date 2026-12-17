@@ -59,8 +59,9 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
     <label for="ad-nav-toggle" class="ad-nav-backdrop" aria-hidden="true"></label>
 
     <aside class="ad-sidebar" aria-label="<?= $te('assets.nav_aria') ?>">
+        <?php $canNav = static fn (string $k): bool => !isset($navPerms) || !is_array($navPerms) || !empty($navPerms[$k]); ?>
         <div class="ad-brand-row">
-            <a class="ad-brand" href="/asset/dashboard">
+            <a class="ad-brand" href="<?= $canNav('dashboard') ? '/asset/dashboard' : '/asset' ?>">
                 <span class="ad-brand-mark" aria-hidden="true">
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#brand"></use></svg>
                 </span>
@@ -77,10 +78,12 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
         <nav class="ad-nav" aria-label="<?= $te('assets.workspace_nav_aria') ?>">
             <p class="ad-group-label"><?= $te('assets.group_department') ?></p>
 
+            <?php if ($canNav('dashboard')): ?>
             <a class="ad-nav-link<?= $activeNav === 'dashboard' ? ' is-active' : '' ?>" href="/asset/dashboard"<?= $activeNav === 'dashboard' ? ' aria-current="page"' : '' ?>>
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#dashboard"></use></svg>
                 <span><?= $te('assets.nav_dashboard') ?></span>
             </a>
+            <?php endif; ?>
 
             <div class="ad-nav-section">
                 <div class="ad-nav-parent is-open">
@@ -89,21 +92,31 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
                     <svg class="ad-nav-caret" aria-hidden="true"><use href="<?= $iconSprite ?>#chevron"></use></svg>
                 </div>
                 <div class="ad-nav-tree">
+                    <?php if ($canNav('dashboard')): ?>
                     <a class="ad-tree-link<?= $activeNav === 'dashboard' ? ' is-active' : '' ?>" href="/asset/dashboard">
                         <span><?= $te('assets.nav_fixed_assets') ?></span>
                     </a>
+                    <?php endif; ?>
+                    <?php if ($canNav('register')): ?>
                     <a class="ad-tree-link<?= $activeNav === 'register' ? ' is-active' : '' ?>" href="/asset/register"<?= $activeNav === 'register' ? ' aria-current="page"' : '' ?>>
                         <span><?= $te('assets.nav_register') ?></span>
                     </a>
+                    <?php endif; ?>
+                    <?php if ($canNav('categories')): ?>
                     <a class="ad-tree-link<?= $activeNav === 'categories' ? ' is-active' : '' ?>" href="/asset/categories"<?= $activeNav === 'categories' ? ' aria-current="page"' : '' ?>>
                         <span><?= $te('assets.nav_categories') ?></span>
                     </a>
+                    <?php endif; ?>
+                    <?php if ($canNav('custody')): ?>
                     <a class="ad-tree-link<?= $activeNav === 'custody' ? ' is-active' : '' ?>" href="/asset/custody"<?= $activeNav === 'custody' ? ' aria-current="page"' : '' ?>>
                         <span><?= $te('assets.nav_custody') ?></span>
                     </a>
+                    <?php endif; ?>
+                    <?php if ($canNav('maintenance')): ?>
                     <a class="ad-tree-link<?= $activeNav === 'maintenance' ? ' is-active' : '' ?>" href="/asset/maintenance"<?= $activeNav === 'maintenance' ? ' aria-current="page"' : '' ?>>
                         <span><?= $te('assets.nav_maintenance') ?></span>
                     </a>
+                    <?php endif; ?>
                     <span class="ad-tree-link is-planned" aria-disabled="true">
                         <span><?= $te('assets.nav_inventory') ?></span>
                         <small><?= $te('common.soon') ?></small>
@@ -112,9 +125,11 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
                         <span><?= $te('assets.nav_procurement') ?></span>
                         <small><?= $te('common.soon') ?></small>
                     </span>
+                    <?php if ($canNav('locations')): ?>
                     <a class="ad-tree-link<?= $activeNav === 'locations' ? ' is-active' : '' ?>" href="/asset/locations"<?= $activeNav === 'locations' ? ' aria-current="page"' : '' ?>>
                         <span><?= $te('assets.nav_locations') ?></span>
                     </a>
+                    <?php endif; ?>
                     <span class="ad-tree-link is-planned" aria-disabled="true">
                         <span><?= $te('assets.nav_asset_reports') ?></span>
                         <small><?= $te('common.soon') ?></small>
@@ -122,6 +137,7 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
                 </div>
             </div>
 
+            <?php if ($canNav('approvals')): ?>
             <a class="ad-nav-link<?= $activeNav === 'approvals' ? ' is-active' : '' ?>" href="/asset/approvals"<?= $activeNav === 'approvals' ? ' aria-current="page"' : '' ?>>
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#check-square"></use></svg>
                 <span><?= $te('assets.nav_approvals') ?></span>
@@ -129,6 +145,7 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
                     <span class="ad-nav-badge" aria-label="<?= $te('assets.nav_pending_approvals_aria', ['count' => (int) $pendingApprovalsCount]) ?>"><?= number_format($pendingApprovalsCount) ?></span>
                 <?php endif; ?>
             </a>
+            <?php endif; ?>
 
             <span class="ad-nav-link is-planned" aria-disabled="true">
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#chart"></use></svg>
@@ -150,10 +167,12 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
                 <small><?= $te('common.soon') ?></small>
             </span>
 
+            <?php if ($canNav('numbering')): ?>
             <a class="ad-nav-link<?= $activeNav === 'numbering' ? ' is-active' : '' ?>" href="/asset/numbering"<?= $activeNav === 'numbering' ? ' aria-current="page"' : '' ?>>
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#hash"></use></svg>
                 <span><?= $te('assets.nav_numbering') ?></span>
             </a>
+            <?php endif; ?>
 
             <span class="ad-nav-link is-planned" aria-disabled="true">
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#settings"></use></svg>
@@ -196,7 +215,7 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
                         <?php if ($index > 0): ?><span class="ad-crumb-sep" aria-hidden="true">/</span><?php endif; ?>
                         <?php if ($index === $lastIndex): ?>
                             <strong aria-current="page"><?= $e($crumb['label']) ?></strong>
-                        <?php elseif (is_string($crumb['href'] ?? null) && $crumb['href'] !== ''): ?>
+                        <?php elseif (is_string($crumb['href'] ?? null) && $crumb['href'] !== '' && ($crumb['href'] !== '/asset/dashboard' || $canNav('dashboard'))): ?>
                             <a href="<?= $e($crumb['href']) ?>"><?= $e($crumb['label']) ?></a>
                         <?php else: ?>
                             <span><?= $e($crumb['label']) ?></span>
@@ -206,10 +225,12 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
             </div>
 
             <div class="ad-topbar-right">
+                <?php if ($canNav('register')): ?>
                 <form method="get" action="/asset/register" class="ad-search-box" role="search" aria-label="<?= $te('assets.search_register_aria') ?>">
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#search"></use></svg>
                     <input type="search" name="q" placeholder="<?= $te('assets.search_topbar_ph') ?>" aria-label="<?= $te('assets.search_assets_aria') ?>" maxlength="100">
                 </form>
+                <?php endif; ?>
 
                 <div class="ad-period-chip" title="<?= $te('assets.period_chip_title') ?>">
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#calendar"></use></svg>

@@ -24,4 +24,24 @@ final class CasbinAuthorizer
         }
         return (bool)$this->enforcer->enforce('user:' . $userId, $resource, $action);
     }
+
+    /** @return list<string> */
+    public function rolesForUser(int $userId): array
+    {
+        if ($userId < 1) {
+            return [];
+        }
+        $roles = $this->enforcer->getRolesForUser('user:' . $userId);
+        if (!is_array($roles)) {
+            return [];
+        }
+        $clean = array_values(array_unique(array_map('strval', $roles)));
+        sort($clean);
+        return $clean;
+    }
+
+    public function isSuperAdmin(int $userId): bool
+    {
+        return in_array(PermissionCatalog::SUPER_ADMIN_ROLE, $this->rolesForUser($userId), true);
+    }
 }

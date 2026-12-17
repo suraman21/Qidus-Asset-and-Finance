@@ -43,7 +43,7 @@ final class AssetWorkspaceContext
         $actor = $this->authorization->require((int) ($_SESSION['user_id'] ?? 0), $resource, $action);
         $actorId = (int) ($actor['id'] ?? 0);
 
-        if ($this->authorizer->allows($actorId, self::SA_OVERVIEW_RESOURCE, 'view')) {
+        if ($this->isTechnicalAccount($actorId)) {
             throw new AccessDeniedException('Technical administrator accounts cannot access department records.');
         }
 
@@ -55,10 +55,47 @@ final class AssetWorkspaceContext
 
     public function allows(int $actorId, string $resource, string $action): bool
     {
-        if ($this->authorizer->allows($actorId, self::SA_OVERVIEW_RESOURCE, 'view')) {
+        if ($this->isTechnicalAccount($actorId)) {
             return false;
         }
         return $this->authorizer->allows($actorId, $resource, $action);
+    }
+
+    public function isTechnicalAccount(int $actorId): bool
+    {
+        return $this->authorizer->isSuperAdmin($actorId)
+            || $this->authorizer->allows($actorId, self::SA_OVERVIEW_RESOURCE, 'view');
+    }
+
+    /** @return array<string, bool> */
+    public function navPermissions(int $actorId): array
+    {
+        return [
+            'dashboard' => $this->allows($actorId, 'assets:dashboard', 'view'),
+            'register' => $this->allows($actorId, 'assets:register', 'view'),
+            'register_create' => $this->allows($actorId, 'assets:register', 'create'),
+            'categories' => $this->allows($actorId, 'assets:categories', 'view'),
+            'custody' => $this->allows($actorId, 'assets:custody', 'view'),
+            'maintenance' => $this->allows($actorId, 'assets:maintenance', 'view'),
+            'locations' => $this->allows($actorId, 'assets:locations', 'view'),
+            'approvals' => $this->allows($actorId, 'assets:approvals', 'view'),
+            'numbering' => $this->allows($actorId, 'assets:numbering', 'view'),
+        ];
+    }
+
+    public function roleLabelFor(int $actorId): string
+    {
+        $roles = $this->authorizer->rolesForUser($actorId);
+        if ($roles === []) {
+            return Translator::text('assets.role_asset_manager');
+        }
+        $labels = [];
+        foreach ($roles as $role) {
+            $key = 'admin.role_name_' . $role;
+            $translated = Translator::text($key);
+            $labels[] = ($translated !== $key && $translated !== $role) ? $translated : ucwords(str_replace('_', ' ', $role));
+        }
+        return implode(', ', $labels);
     }
 
     public function validCsrf(mixed $token): bool
@@ -137,11 +174,15 @@ final class AssetWorkspaceContext
         $datepickerStylesheet = $includeDatepickerJs ? $assetUrl('/assets/css/ethiopian-datepicker.css') : null;
         $datepickerScript = $includeDatepickerJs ? $assetUrl('/assets/js/ethiopian-datepicker.js') : null;
         $csrfToken = $this->csrfToken();
-        $roleLabel = Translator::text('assets.role_asset_manager');
+        $sessionActorId = (int) ($_SESSION['user_id'] ?? 0);
+        $navPerms = ($useShell && $sessionActorId > 0) ? $this->navPermissions($sessionActorId) : null;
+        $roleLabel = $sessionActorId > 0 ? $this->roleLabelFor($sessionActorId) : Translator::text('assets.role_asset_manager');
         $initials = self::initials($actorDisplay);
         $todayEc = EthiopianCalendar::today();
         $fiscalYearLabel = $todayEc->year . ' ' . Translator::text('common.era');
-        $pendingApprovalsCount = $useShell ? $this->pendingApprovalsCount() : 0;
+        $pendingApprovalsCount = ($useShell && ($navPerms === null || !empty($navPerms['approvals'])))
+            ? $this->pendingApprovalsCount()
+            : 0;
         $flash = $this->pullFlash();
         $footerLeft = Translator::text('assets.footer_left_default', ['fy' => $fiscalYearLabel]);
         $footerRight = Translator::text('assets.footer_right_default');

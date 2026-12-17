@@ -322,20 +322,32 @@ $val = static fn (string $key, mixed $fallback): string => (string) (array_key_e
     </section>
 <?php endif; ?>
 
+<?php
+$showCustodyTab = (bool) ($canViewCustody ?? true);
+$showMaintenanceTab = (bool) ($canViewMaintenance ?? true);
+$showAuditTab = (bool) ($canViewAudit ?? true);
+$showApprovalsLink = (bool) ($canViewApprovals ?? true);
+?>
 <nav class="ap-tabs" aria-label="<?= $te('assets.tabs_aria') ?>">
     <a class="ap-tab<?= $tab === 'overview' ? ' is-active' : '' ?>" href="/asset/items/<?= $assetId ?>"><?= $te('assets.tab_overview') ?></a>
+    <?php if ($showCustodyTab): ?>
     <a class="ap-tab<?= $tab === 'custody' ? ' is-active' : '' ?>" href="/asset/items/<?= $assetId ?>?tab=custody">
         <?= $te('assets.tab_custody') ?> <span class="ap-tab-count"><?= count($custodyRecords ?? []) ?></span>
     </a>
+    <?php endif; ?>
+    <?php if ($showMaintenanceTab): ?>
     <a class="ap-tab<?= $tab === 'maintenance' ? ' is-active' : '' ?>" href="/asset/items/<?= $assetId ?>?tab=maintenance">
         <?= $te('assets.tab_maintenance') ?> <span class="ap-tab-count"><?= count($maintenanceRecords ?? []) ?></span>
     </a>
+    <?php endif; ?>
     <a class="ap-tab<?= $tab === 'history' ? ' is-active' : '' ?>" href="/asset/items/<?= $assetId ?>?tab=history">
         <?= $te('assets.tab_history') ?> <span class="ap-tab-count"><?= count($events) ?></span>
     </a>
+    <?php if ($showAuditTab): ?>
     <a class="ap-tab<?= $tab === 'audit' ? ' is-active' : '' ?>" href="/asset/items/<?= $assetId ?>?tab=audit">
         <?= $te('assets.tab_audit') ?> <span class="ap-tab-count"><?= count($auditRows) ?></span>
     </a>
+    <?php endif; ?>
     <a class="ap-tab<?= $tab === 'label' ? ' is-active' : '' ?>" href="/asset/items/<?= $assetId ?>?tab=label"><?= $te('assets.tab_label') ?></a>
 </nav>
 
@@ -656,7 +668,11 @@ $val = static fn (string $key, mixed $fallback): string => (string) (array_key_e
                                     <span class="ap-tl-dot" aria-hidden="true"></span>
                                     <div>
                                         <div class="ap-tl-title">
-                                            <a class="ap-code-link" href="/asset/approvals?panel=decide&amp;id=<?= (int) $req['id'] ?>&amp;status=all"><span class="ap-code"><?= $e($req['reference_code']) ?></span></a>
+                                            <?php if ($showApprovalsLink): ?>
+                                                <a class="ap-code-link" href="/asset/approvals?panel=decide&amp;id=<?= (int) $req['id'] ?>&amp;status=all"><span class="ap-code"><?= $e($req['reference_code']) ?></span></a>
+                                            <?php else: ?>
+                                                <span class="ap-code"><?= $e($req['reference_code']) ?></span>
+                                            <?php endif; ?>
                                             <span class="ap-pill ap-pill-<?= $req['status'] === 'pending' ? 'warn' : ($req['status'] === 'approved' ? 'ok' : ($req['status'] === 'rejected' ? 'danger' : 'muted')) ?>"><?= $e($lookup('assets.req_status_', (string) $req['status'], ucfirst((string) $req['status']))) ?></span>
                                         </div>
                                         <div class="ap-tl-meta"><?= $e($req['summary'] ?? $req['title']) ?></div>

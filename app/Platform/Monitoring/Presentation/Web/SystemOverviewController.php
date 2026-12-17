@@ -33,13 +33,16 @@ final class SystemOverviewController
         $httpsActive = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
         $snapshot = $this->readModel->collect($httpsActive);
         $actorName = (string)($actor['display_name'] ?? 'Administrator');
-        $canViewAccounts = $this->authorizer->allows((int)$actor['id'], self::ACCOUNTS_RESOURCE, 'view');
+        $actorId = (int)$actor['id'];
+        $canViewAccounts = $this->authorizer->allows($actorId, self::ACCOUNTS_RESOURCE, 'view');
+        $canViewRoles = $this->authorizer->allows($actorId, 'platform:identity:roles', 'view');
         $html = self::renderHtml(
             $snapshot,
             $actorName,
             $this->sessions->csrfToken(),
             $canViewAccounts,
             dirname(__DIR__, 5) . '/public',
+            $canViewRoles,
         );
         $response->getBody()->write($html);
         return $response
@@ -53,6 +56,7 @@ final class SystemOverviewController
         string $csrfToken,
         bool $canViewAccounts,
         string $assetRoot,
+        bool $canViewRoles = false,
     ): string {
         $assetUrl = static fn(string $path): string => htmlspecialchars(
             AssetUrl::versioned($path, $assetRoot),

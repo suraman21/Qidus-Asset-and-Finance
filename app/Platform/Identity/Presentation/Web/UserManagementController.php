@@ -90,6 +90,8 @@ final class UserManagementController
 
         $permissions = [
             'overview' => $this->authorizer->allows($actorId, self::OVERVIEW_RESOURCE, 'view'),
+            'roles' => $this->authorizer->allows($actorId, 'platform:identity:roles', 'view'),
+            'is_super_admin' => $this->authorizer->isSuperAdmin($actorId),
             'create' => $this->authorizer->allows($actorId, self::RESOURCE, 'create'),
             'update' => $this->authorizer->allows($actorId, self::RESOURCE, 'update'),
             'deactivate' => $this->authorizer->allows($actorId, self::RESOURCE, 'deactivate'),

@@ -70,6 +70,8 @@ $hasFilters = $search !== '' || $statusFilter !== '' || $roleFilter !== '';
 
 $canViewOverview = (bool)($permissions['overview'] ?? false);
 $canViewAccounts = true;
+$canViewRoles = (bool)($permissions['roles'] ?? false);
+$actorIsSuperAdmin = (bool)($permissions['is_super_admin'] ?? true);
 $canCreateAccount = (bool)($permissions['create'] ?? false);
 $canUpdateAccount = (bool)($permissions['update'] ?? false);
 $canToggleAccess = (bool)($permissions['deactivate'] ?? false);
@@ -240,6 +242,7 @@ require dirname(__DIR__) . '/layouts/admin-shell-start.php';
                             <p class="um-fieldset-hint"><?= $te('admin.assign_roles_hint_before') ?> <code>super_admin</code> <?= $te('admin.assign_roles_hint_after') ?></p>
                             <div class="um-role-grid">
                                 <?php foreach ($roleDetails as $roleItem): ?>
+                                    <?php if ($roleItem['name'] === 'super_admin' && !$actorIsSuperAdmin) { continue; } ?>
                                     <label class="um-role-option<?= $roleItem['name'] === 'super_admin' ? ' is-privileged' : '' ?>">
                                         <input type="checkbox" name="roles[]" value="<?= $e($roleItem['name']) ?>">
                                         <span class="um-role-option-copy">
@@ -421,6 +424,7 @@ require dirname(__DIR__) . '/layouts/admin-shell-start.php';
                                                         <legend><?= $te('admin.ws_roles_legend') ?></legend>
                                                         <div class="um-ws-role-list">
                                                             <?php foreach ($roles as $roleName): ?>
+                                                                <?php if ($roleName === 'super_admin' && !$actorIsSuperAdmin) { continue; } ?>
                                                                 <label class="um-check-pill<?= $roleName === 'super_admin' ? ' is-privileged' : '' ?>">
                                                                     <input type="checkbox" name="roles[]" value="<?= $e($roleName) ?>"<?= in_array($roleName, $accountRoles, true) ? ' checked' : '' ?>>
                                                                     <span><?= $e($roleDisplay($roleName)) ?></span>

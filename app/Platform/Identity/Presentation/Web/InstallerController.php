@@ -127,20 +127,7 @@ final class InstallerController
                     $this->insertPolicy('p', ['super_admin','platform:identity:roles',$action]);
                 }
                 $this->insertPolicy('p', ['super_admin','platform:system:overview','view']);
-                $assetRole = $this->pdo->prepare(
-                    'INSERT INTO roles (name,description,is_system) VALUES (:name,:description,1)'
-                );
-                $assetRole->execute([
-                    'name' => PlatformPolicyUpgrader::ASSET_MANAGER_ROLE,
-                    'description' => PlatformPolicyUpgrader::ASSET_MANAGER_DESCRIPTION,
-                ]);
-                foreach (PlatformPolicyUpgrader::ASSET_MANAGER_POLICIES as [$resource, $action]) {
-                    $this->insertPolicy('p', [
-                        PlatformPolicyUpgrader::ASSET_MANAGER_ROLE,
-                        $resource,
-                        $action,
-                    ]);
-                }
+                PlatformPolicyUpgrader::seedBuiltInNonAdminRoles($this->pdo);
                 PlatformPolicyUpgrader::seedDefaultAssetSequences($this->pdo);
                 $this->audit->record($userId, 'identity.installation.bootstrap_completed', 'user', (string)$userId, 'success', $requestId, is_string($ip) ? $ip : null);
                 $state = $this->pdo->prepare('INSERT INTO installation_state (id,installed_at,installed_by_user_id,schema_version) VALUES (1,UTC_TIMESTAMP(6),:user,:version)');

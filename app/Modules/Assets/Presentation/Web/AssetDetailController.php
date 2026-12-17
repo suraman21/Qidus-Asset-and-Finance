@@ -50,6 +50,15 @@ final class AssetDetailController
         if (!in_array($tab, ['overview', 'custody', 'maintenance', 'history', 'audit', 'label'], true)) {
             $tab = 'overview';
         }
+        $tabPerm = match ($tab) {
+            'custody' => ['assets:custody', 'view'],
+            'maintenance' => ['assets:maintenance', 'view'],
+            'audit' => ['assets:audit', 'view'],
+            default => null,
+        };
+        if ($tabPerm !== null && !$this->ctx->allows($actor['id'], $tabPerm[0], $tabPerm[1])) {
+            throw new \App\Core\Security\AccessDeniedException('You do not have permission to view this asset tab.');
+        }
         $panel = is_string($q['panel'] ?? null) ? $q['panel'] : '';
         if (!in_array($panel, ['', 'edit', 'status', 'dispose'], true)) {
             $panel = '';
@@ -193,11 +202,16 @@ final class AssetDetailController
             }
         }
 
+        $canViewCustody = $this->ctx->allows($actor['id'], 'assets:custody', 'view');
+        $canViewMaintenance = $this->ctx->allows($actor['id'], 'assets:maintenance', 'view');
+        $canViewAudit = $this->ctx->allows($actor['id'], 'assets:audit', 'view');
+        $canViewApprovals = $this->ctx->allows($actor['id'], 'assets:approvals', 'view');
+
         $events = $this->assets->findEvents($assetId);
         $requests = $this->assets->findRequests($assetId);
-        $auditRows = $this->assets->findAuditTrail($assetId);
-        $custodyRecords = $this->custody->findByAsset($assetId);
-        $maintenanceRecords = $this->maintenance->findByAsset($assetId);
+        $auditRows = $canViewAudit ? $this->assets->findAuditTrail($assetId) : [];
+        $custodyRecords = $canViewCustody ? $this->custody->findByAsset($assetId) : [];
+        $maintenanceRecords = $canViewMaintenance ? $this->maintenance->findByAsset($assetId) : [];
         $hasPendingDisposal = false;
         foreach ($requests as $req) {
             if ($req['request_type'] === 'disposal' && $req['status'] === 'pending') {
@@ -214,7 +228,8 @@ final class AssetDetailController
             && !$hasPendingDisposal;
         $canCustody = $this->ctx->allows($actor['id'], 'assets:custody', 'create') && !$isDisposed;
         $canMaintenance = $this->ctx->allows($actor['id'], 'assets:maintenance', 'create') && !$isDisposed;
-        $canDecideApprovals = $this->ctx->allows($actor['id'], 'assets:approvals', 'decide');
+        $canDecideApprovals = $this->ctx->allows($actor['id'], 'assets:approvals', 'approve')
+            || $this->ctx->allows($actor['id'], 'assets:approvals', 'reject');
 
         return $this->ctx->renderView(
             $response,
@@ -246,6 +261,10 @@ final class AssetDetailController
                 'canCustody' => $canCustody,
                 'canMaintenance' => $canMaintenance,
                 'canDecideApprovals' => $canDecideApprovals,
+                'canViewCustody' => $canViewCustody,
+                'canViewMaintenance' => $canViewMaintenance,
+                'canViewAudit' => $canViewAudit,
+                'canViewApprovals' => $canViewApprovals,
                 'categories' => $panel === 'edit' ? $this->categories->listAll(false) : [],
                 'locations' => $panel === 'edit' ? $this->locations->listAll(false, '', '', 'name_asc') : [],
                 'tab' => $tab,

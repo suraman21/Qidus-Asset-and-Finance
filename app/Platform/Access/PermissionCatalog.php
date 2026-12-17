@@ -1,0 +1,348 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Platform\Access;
+
+/**
+ * Authoritative catalog of built-in PRD §4.1 roles, resource/action permissions
+ * (PRD §4.4), technical-vs-business domain boundaries, and least-privilege
+ * default policy grants for implemented features.
+ *
+ * Role names alone never grant access; Casbin evaluates explicit (p, role, res, act)
+ * rows. This catalog is the single source of truth for validation, migrations,
+ * installer seeding, upgrade routines, and the /admin/roles management screen.
+ */
+final class PermissionCatalog
+{
+    public const string SUPER_ADMIN_ROLE = 'super_admin';
+
+    /**
+     * All 14 built-in PRD §4.1 roles.
+     * - scope: 'technical' | 'organization' | 'business'
+     * - status: 'active' (has live screens/policies) | 'planned' (default-deny until module ships)
+     *
+     * @var array<string, array{scope:string, status:string, description:string}>
+     */
+    public const array BUILT_IN_ROLES = [
+        'super_admin' => [
+            'scope' => 'technical',
+            'status' => 'active',
+            'description' => 'Technical account, role-policy, and platform identity administration only',
+        ],
+        'org_admin' => [
+            'scope' => 'organization',
+            'status' => 'active',
+            'description' => 'Organization administrator — manages organization setup once enabled; receives no automatic business permissions',
+        ],
+        'asset_manager' => [
+            'scope' => 'business',
+            'status' => 'active',
+            'description' => 'Asset & Inventory department manager — dedicated Asset workspace only (no Finance or System Administration access)',
+        ],
+        'inventory_manager' => [
+            'scope' => 'business',
+            'status' => 'planned',
+            'description' => 'Controls inventory setup, stock levels, adjustments, and stocktaking (inventory screens coming next)',
+        ],
+        'storekeeper' => [
+            'scope' => 'business',
+            'status' => 'active',
+            'description' => 'Receives, stores, issues, and records asset custody handovers and acknowledgments',
+        ],
+        'department_head' => [
+            'scope' => 'business',
+            'status' => 'active',
+            'description' => 'Leads a department — reviews, approves, rejects, or cancels maintenance and disposal requests',
+        ],
+        'department_staff' => [
+            'scope' => 'business',
+            'status' => 'active',
+            'description' => 'Department requester — views active assets and locations, and submits maintenance requests',
+        ],
+        'auditor' => [
+            'scope' => 'business',
+            'status' => 'active',
+            'description' => 'Read-only reviewer of operational records, approvals, exports, and append-only audit trails',
+        ],
+        'management_viewer' => [
+            'scope' => 'business',
+            'status' => 'active',
+            'description' => 'Read-only viewer of authorized dashboards, asset register, custody, maintenance, and approvals',
+        ],
+        'finance_manager' => [
+            'scope' => 'business',
+            'status' => 'planned',
+            'description' => 'Leads Finance operations and supervises financial records (default-deny until Finance module ships)',
+        ],
+        'finance_officer' => [
+            'scope' => 'business',
+            'status' => 'planned',
+            'description' => 'Records and manages income, expenses, and payments (default-deny until Finance module ships)',
+        ],
+        'cashier' => [
+            'scope' => 'business',
+            'status' => 'planned',
+            'description' => 'Receives and pays funds and issues receipts or vouchers (default-deny until Finance module ships)',
+        ],
+        'finance_approver' => [
+            'scope' => 'business',
+            'status' => 'planned',
+            'description' => 'Reviews, approves, or rejects financial requests within assigned limits (default-deny until Finance module ships)',
+        ],
+        'procurement_officer' => [
+            'scope' => 'business',
+            'status' => 'planned',
+            'description' => 'Coordinates purchase requests, suppliers, ordering, and receiving (default-deny until Procurement module ships)',
+        ],
+    ];
+
+    /**
+     * Canonical permission catalog grouped by module.
+     *
+     * @var array<string, array{domain:string, label_key:string, actions:list<string>}>
+     */
+    public const array RESOURCES = [
+        // Technical / Platform Identity
+        'platform:system:overview' => [
+            'domain' => 'technical',
+            'label_key' => 'admin.perm_res_overview',
+            'actions' => ['view'],
+        ],
+        'platform:identity:accounts' => [
+            'domain' => 'technical',
+            'label_key' => 'admin.perm_res_accounts',
+            'actions' => ['view', 'create', 'update', 'deactivate', 'reset'],
+        ],
+        'platform:identity:roles' => [
+            'domain' => 'technical',
+            'label_key' => 'admin.perm_res_roles',
+            'actions' => ['view', 'create', 'assign'],
+        ],
+
+        // Fixed Assets & Operations (Business)
+        'assets:dashboard' => [
+            'domain' => 'business',
+            'label_key' => 'admin.perm_res_assets_dashboard',
+            'actions' => ['view'],
+        ],
+        'assets:register' => [
+            'domain' => 'business',
+            'label_key' => 'admin.perm_res_assets_register',
+            'actions' => ['view', 'create', 'edit', 'export', 'transition', 'dispose_request'],
+        ],
+        'assets:audit' => [
+            'domain' => 'business',
+            'label_key' => 'admin.perm_res_assets_audit',
+            'actions' => ['view'],
+        ],
+        'assets:locations' => [
+            'domain' => 'business',
+            'label_key' => 'admin.perm_res_assets_locations',
+            'actions' => ['view', 'create', 'edit', 'deactivate'],
+        ],
+        'assets:categories' => [
+            'domain' => 'business',
+            'label_key' => 'admin.perm_res_assets_categories',
+            'actions' => ['view', 'create', 'edit', 'deactivate'],
+        ],
+        'assets:custody' => [
+            'domain' => 'business',
+            'label_key' => 'admin.perm_res_assets_custody',
+            'actions' => ['view', 'create', 'acknowledge'],
+        ],
+        'assets:maintenance' => [
+            'domain' => 'business',
+            'label_key' => 'admin.perm_res_assets_maintenance',
+            'actions' => ['view', 'create', 'update', 'approve', 'cancel'],
+        ],
+        'assets:approvals' => [
+            'domain' => 'business',
+            'label_key' => 'admin.perm_res_assets_approvals',
+            'actions' => ['view', 'approve', 'reject', 'cancel'],
+        ],
+        'assets:numbering' => [
+            'domain' => 'business',
+            'label_key' => 'admin.perm_res_assets_numbering',
+            'actions' => ['view'],
+        ],
+    ];
+
+    /**
+     * Least-privilege default Casbin policy pairs for each built-in role.
+     *
+     * @var array<string, list<array{0:string, 1:string}>>
+     */
+    public const array DEFAULT_POLICIES = [
+        'super_admin' => [
+            ['platform:system:overview', 'view'],
+            ['platform:identity:accounts', 'view'],
+            ['platform:identity:accounts', 'create'],
+            ['platform:identity:accounts', 'update'],
+            ['platform:identity:accounts', 'deactivate'],
+            ['platform:identity:accounts', 'reset'],
+            ['platform:identity:roles', 'view'],
+            ['platform:identity:roles', 'create'],
+            ['platform:identity:roles', 'assign'],
+        ],
+        'org_admin' => [],
+        'asset_manager' => [
+            ['assets:dashboard', 'view'],
+            ['assets:register', 'view'],
+            ['assets:register', 'create'],
+            ['assets:register', 'edit'],
+            ['assets:register', 'export'],
+            ['assets:register', 'transition'],
+            ['assets:register', 'dispose_request'],
+            ['assets:audit', 'view'],
+            ['assets:locations', 'view'],
+            ['assets:locations', 'create'],
+            ['assets:locations', 'edit'],
+            ['assets:locations', 'deactivate'],
+            ['assets:categories', 'view'],
+            ['assets:categories', 'create'],
+            ['assets:categories', 'edit'],
+            ['assets:categories', 'deactivate'],
+            ['assets:custody', 'view'],
+            ['assets:custody', 'create'],
+            ['assets:custody', 'acknowledge'],
+            ['assets:maintenance', 'view'],
+            ['assets:maintenance', 'create'],
+            ['assets:maintenance', 'update'],
+            ['assets:maintenance', 'approve'],
+            ['assets:maintenance', 'cancel'],
+            ['assets:approvals', 'view'],
+            ['assets:approvals', 'approve'],
+            ['assets:approvals', 'reject'],
+            ['assets:approvals', 'cancel'],
+            ['assets:numbering', 'view'],
+        ],
+        'inventory_manager' => [
+            ['assets:locations', 'view'],
+        ],
+        'storekeeper' => [
+            ['assets:register', 'view'],
+            ['assets:locations', 'view'],
+            ['assets:custody', 'view'],
+            ['assets:custody', 'create'],
+            ['assets:custody', 'acknowledge'],
+            ['assets:maintenance', 'view'],
+            ['assets:maintenance', 'create'],
+        ],
+        'department_head' => [
+            ['assets:dashboard', 'view'],
+            ['assets:register', 'view'],
+            ['assets:custody', 'view'],
+            ['assets:maintenance', 'view'],
+            ['assets:maintenance', 'create'],
+            ['assets:maintenance', 'approve'],
+            ['assets:maintenance', 'cancel'],
+            ['assets:approvals', 'view'],
+            ['assets:approvals', 'approve'],
+            ['assets:approvals', 'reject'],
+            ['assets:approvals', 'cancel'],
+        ],
+        'department_staff' => [
+            ['assets:register', 'view'],
+            ['assets:locations', 'view'],
+            ['assets:maintenance', 'view'],
+            ['assets:maintenance', 'create'],
+        ],
+        'auditor' => [
+            ['assets:dashboard', 'view'],
+            ['assets:register', 'view'],
+            ['assets:register', 'export'],
+            ['assets:audit', 'view'],
+            ['assets:locations', 'view'],
+            ['assets:categories', 'view'],
+            ['assets:custody', 'view'],
+            ['assets:maintenance', 'view'],
+            ['assets:approvals', 'view'],
+            ['assets:numbering', 'view'],
+        ],
+        'management_viewer' => [
+            ['assets:dashboard', 'view'],
+            ['assets:register', 'view'],
+            ['assets:locations', 'view'],
+            ['assets:categories', 'view'],
+            ['assets:custody', 'view'],
+            ['assets:maintenance', 'view'],
+            ['assets:approvals', 'view'],
+        ],
+        'finance_manager' => [],
+        'finance_officer' => [],
+        'cashier' => [],
+        'finance_approver' => [],
+        'procurement_officer' => [],
+    ];
+
+    /** @return list<string> */
+    public static function reservedRoleNames(): array
+    {
+        return array_keys(self::BUILT_IN_ROLES);
+    }
+
+    public static function isReservedRole(string $name): bool
+    {
+        return isset(self::BUILT_IN_ROLES[$name]);
+    }
+
+    public static function isTechnicalRole(string $name): bool
+    {
+        return $name === self::SUPER_ADMIN_ROLE
+            || (self::BUILT_IN_ROLES[$name]['scope'] ?? null) === 'technical';
+    }
+
+    public static function roleScope(string $name): string
+    {
+        return self::BUILT_IN_ROLES[$name]['scope'] ?? 'custom';
+    }
+
+    public static function roleStatus(string $name): string
+    {
+        return self::BUILT_IN_ROLES[$name]['status'] ?? 'active';
+    }
+
+    public static function isKnownPermission(string $resource, string $action): bool
+    {
+        $def = self::RESOURCES[$resource] ?? null;
+        return $def !== null && in_array($action, $def['actions'], true);
+    }
+
+    public static function isTechnicalResource(string $resource): bool
+    {
+        if (isset(self::RESOURCES[$resource])) {
+            return self::RESOURCES[$resource]['domain'] === 'technical';
+        }
+        return str_starts_with($resource, 'platform:');
+    }
+
+    public static function isBusinessResource(string $resource): bool
+    {
+        return !self::isTechnicalResource($resource);
+    }
+
+    /** @return list<array{0:string, 1:string}> */
+    public static function defaultPoliciesForRole(string $role): array
+    {
+        return self::DEFAULT_POLICIES[$role] ?? [];
+    }
+
+    /** @return list<string> */
+    public static function v150AddedRoleNames(): array
+    {
+        return array_values(array_filter(
+            array_keys(self::BUILT_IN_ROLES),
+            static fn (string $name): bool => $name !== 'super_admin' && $name !== 'asset_manager',
+        ));
+    }
+
+    /** @return array<string, array{domain:string, label_key:string, actions:list<string>}> */
+    public static function resourcesByDomain(string $domain): array
+    {
+        return array_filter(
+            self::RESOURCES,
+            static fn (array $def): bool => $def['domain'] === $domain,
+        );
+    }
+}
