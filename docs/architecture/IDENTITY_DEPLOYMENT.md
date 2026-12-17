@@ -6,7 +6,7 @@ This is a development foundation, not a production deployment guide or release a
 
 - Use a supported PHP 8.5+ runtime with PDO MySQL and mbstring, and a compatible MariaDB version.
 - Configure the web document root to `public/` only. Application source, Composer files, config, migrations, private sessions, logs, backups, and uploaded documents must remain outside the document root.
-- Build `vendor/` in a controlled environment and deploy the resolved, audited dependency set. The repository does not yet contain a Composer lock file.
+- Deploy the committed `composer.lock` and matching production `vendor/` tree (resolved and audited on PHP 8.5 without dev packages) together.
 - Require HTTPS in production. The application rejects production HTTP requests, sets secure session cookies, and emits HSTS when the request is directly seen as HTTPS. Verify HTTPS detection on the target cPanel/Apache host before enabling production mode.
 
 ## Required protected environment configuration

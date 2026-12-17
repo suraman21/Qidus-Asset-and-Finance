@@ -1,6 +1,6 @@
 # Dependency Register
 
-**Status:** provisional; CI-resolved on PHP 8.5 (`identity-auth.yml`). The Architecture Baseline (`docs/architecture/reference/finance_asset_platform_architecture_baseline.pdf`, §3 & §9.2) requires dependency resolution, license/security review, and target-host validation before production lock sign-off.
+**Status:** locked in `composer.lock` (with matching PHP 8.5 `--no-dev` `vendor/` committed and checked by `identity-auth.yml`). The Architecture Baseline (`docs/architecture/reference/finance_asset_platform_architecture_baseline.pdf`, §3 & §9.2) requires license/security review and target-host validation before production sign-off.
 
 ## Runtime dependencies (`composer.json`)
 
@@ -38,4 +38,4 @@ Added only when their owning vertical slice is implemented and target-host exten
 
 ## cPanel `vendor/` & `composer.lock` delivery
 
-No `composer.lock` or `vendor/` tree is committed directly by the coding sandbox (PHP/Composer are absent here). Instead, `.github/workflows/identity-auth.yml` includes a `build-cpanel-vendor` job that runs on PHP 8.5 after tests pass, executes `composer update --no-dev --prefer-dist --optimize-autoloader`, and uploads **`qidus-cpanel-vendor-php85.zip`** (containing `composer.lock` and `vendor/`) as a downloadable GitHub Actions artifact (30-day retention). Extract that archive into the cPanel repository root (outside `public/`) whenever `composer.json` changes, or commit the reviewed `composer.lock` + `vendor/` tree together as documented in `docs/architecture/CPANEL_DEPLOYMENT.md`.
+`composer.lock` and the matching production-only `vendor/` tree (built on PHP 8.5 with `composer --no-dev --prefer-dist --optimize-autoloader`, without dev packages) are committed directly in the repository so cPanel `git pull` deploys dependencies automatically without running Composer on the host. `.github/workflows/identity-auth.yml` validates `composer.lock` against `composer.json`, verifies that the committed `vendor/` loads cleanly and contains the exact locked production packages (0 dev packages), runs tests using `composer install`, and also builds a fresh locked **`qidus-cpanel-vendor-php85.zip`** backup artifact (30-day retention). Whenever `composer.json` changes, regenerate and commit `composer.lock` and `vendor/` together.
