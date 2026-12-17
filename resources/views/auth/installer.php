@@ -1,9 +1,16 @@
+<?php
+$loginStylesheet = htmlspecialchars(
+    \App\Core\Http\AssetUrl::versioned('/assets/css/login.css', dirname(__DIR__, 3) . '/public'),
+    ENT_QUOTES | ENT_SUBSTITUTE,
+    'UTF-8'
+);
+?>
 <!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#102033"><title>Initial setup · Qidus</title>
-    <link rel="stylesheet" href="/assets/css/login.css">
+    <link rel="stylesheet" href="<?= $loginStylesheet ?>">
 </head>
 <body>
 <main class="login-shell">
