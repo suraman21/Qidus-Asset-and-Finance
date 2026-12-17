@@ -251,3 +251,13 @@
     .table-footer { align-items: flex-start; flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+
+/* Super Administrator console navigation: platform-only destinations. */
+.nav-current { color: #8fe0b7; font-weight: 700; }
+.nav-current::before { position: absolute; top: 7px; bottom: 7px; left: 0; width: 2px; border-radius: 2px; background: #47b983; content: ""; }
+.nav-current:hover { color: #b5f1d0; background: #ffffff0a; }
+@media (max-width: 680px) {
+    .nav-current { color: #91ddb4; border-color: #2c6c50; background: #12412f; }
+    .nav-current::before { display: none; }
+    .nav-current:hover { background: #12412f; }
+}
