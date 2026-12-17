@@ -15,6 +15,7 @@ use App\Platform\Identity\Authentication\SessionManager;
 use App\Platform\Identity\Presentation\Web\InstallerController;
 use App\Platform\Identity\Presentation\Web\LoginController;
 use App\Platform\Identity\Presentation\Web\UserManagementController;
+use App\Platform\Monitoring\Application\SystemOverviewReadModel;
 use App\Platform\Monitoring\Presentation\Web\SystemOverviewController;
 use PDO;
 use Psr\Http\Message\ResponseInterface;
@@ -361,12 +362,23 @@ if ($installed) {
     $guard = new AuthorizationGuard($pdo, $sessions, $authorizer);
     $accountService = new AccountManagementService($pdo, $audit);
     $users = new UserManagementController($pdo, $sessions, $guard, $accountService, $throttle);
-    // Load the newer overview controller only when its route is requested. This
+    // Load the monitoring classes only when /admin/overview is requested. This
     // keeps established identity pages usable during a partial deployment with
     // a stale authoritative Composer class map.
-    $app->get('/admin/overview', static function ($request, $response) use ($projectRoot, $pdo, $sessions, $guard) {
+    $app->get('/admin/overview', static function ($request, $response) use ($projectRoot, $pdo, $sessions, $guard, $authorizer, $settings) {
+        require_once $projectRoot . '/app/Platform/Monitoring/Application/SystemOverviewSnapshot.php';
+        require_once $projectRoot . '/app/Platform/Monitoring/Application/SystemOverviewReadModel.php';
         require_once $projectRoot . '/app/Platform/Monitoring/Presentation/Web/SystemOverviewController.php';
-        $overview = new SystemOverviewController($pdo, $sessions, $guard);
+        $installKey = $settings->get('QIDUS_INSTALL_KEY', '');
+        $readModel = new SystemOverviewReadModel(
+            $pdo,
+            (string)$settings->get('APP_ENV', 'production'),
+            $settings->isProduction(),
+            $installKey !== null && $installKey !== '',
+            $projectRoot . '/storage/sessions',
+            $projectRoot . '/config/casbin-model.conf',
+        );
+        $overview = new SystemOverviewController($sessions, $guard, $authorizer, $readModel);
         return $overview->index($request, $response);
     });
     $app->get('/admin', static fn($request, $response) => $response->withStatus(303)->withHeader('Location', '/admin/overview'));
