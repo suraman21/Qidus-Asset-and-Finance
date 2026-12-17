@@ -517,14 +517,24 @@ if ($installed) {
             '/app/Modules/Assets/Domain/AssetValidationException.php',
             '/app/Modules/Assets/Infrastructure/Repositories/AssetCategoryRepository.php',
             '/app/Modules/Assets/Infrastructure/Repositories/AssetLocationRepository.php',
+            '/app/Modules/Assets/Domain/MaintenanceWorkflow.php',
             '/app/Modules/Assets/Infrastructure/Repositories/AssetRepository.php',
+            '/app/Modules/Assets/Infrastructure/Repositories/AssetCustodyRepository.php',
+            '/app/Modules/Assets/Infrastructure/Repositories/AssetMaintenanceRepository.php',
+            '/app/Modules/Assets/Infrastructure/Repositories/AssetApprovalRepository.php',
             '/app/Modules/Assets/Application/UseCases/RegisterAssetsUseCase.php',
             '/app/Modules/Assets/Application/UseCases/ManageAssetUseCase.php',
             '/app/Modules/Assets/Application/UseCases/ManageLocationsAndCategoriesUseCase.php',
+            '/app/Modules/Assets/Application/UseCases/ManageCustodyUseCase.php',
+            '/app/Modules/Assets/Application/UseCases/ManageMaintenanceUseCase.php',
+            '/app/Modules/Assets/Application/UseCases/DecideApprovalUseCase.php',
             '/app/Modules/Assets/Presentation/Web/AssetWorkspaceContext.php',
             '/app/Modules/Assets/Presentation/Web/AssetRegisterController.php',
             '/app/Modules/Assets/Presentation/Web/AssetDetailController.php',
             '/app/Modules/Assets/Presentation/Web/AssetDirectoryController.php',
+            '/app/Modules/Assets/Presentation/Web/AssetCustodyController.php',
+            '/app/Modules/Assets/Presentation/Web/AssetMaintenanceController.php',
+            '/app/Modules/Assets/Presentation/Web/AssetApprovalController.php',
         ];
         foreach ($files as $rel) {
             require_once $projectRoot . $rel;
@@ -533,6 +543,9 @@ if ($installed) {
         $categories = new \App\Modules\Assets\Infrastructure\Repositories\AssetCategoryRepository($pdo);
         $locations = new \App\Modules\Assets\Infrastructure\Repositories\AssetLocationRepository($pdo);
         $assets = new \App\Modules\Assets\Infrastructure\Repositories\AssetRepository($pdo);
+        $custodyRepo = new \App\Modules\Assets\Infrastructure\Repositories\AssetCustodyRepository($pdo);
+        $maintenanceRepo = new \App\Modules\Assets\Infrastructure\Repositories\AssetMaintenanceRepository($pdo);
+        $approvalRepo = new \App\Modules\Assets\Infrastructure\Repositories\AssetApprovalRepository($pdo);
         $sequences = new \App\Platform\Numbering\SequenceNumberGenerator($pdo);
         $businessAudit = new \App\Platform\Audit\BusinessAuditWriter($pdo);
 
@@ -552,6 +565,8 @@ if ($installed) {
                 $categories,
                 $locations,
                 new \App\Modules\Assets\Application\UseCases\ManageAssetUseCase($pdo, $assets, $categories, $locations, $sequences, $businessAudit),
+                $custodyRepo,
+                $maintenanceRepo,
             ),
             'directory' => new \App\Modules\Assets\Presentation\Web\AssetDirectoryController(
                 $ctx,
@@ -559,6 +574,23 @@ if ($installed) {
                 $categories,
                 new \App\Modules\Assets\Application\UseCases\ManageLocationsAndCategoriesUseCase($locations, $categories, $businessAudit),
                 $sequences,
+            ),
+            'custody' => new \App\Modules\Assets\Presentation\Web\AssetCustodyController(
+                $ctx,
+                $custodyRepo,
+                $locations,
+                new \App\Modules\Assets\Application\UseCases\ManageCustodyUseCase($pdo, $locations, $sequences, $businessAudit),
+            ),
+            'maintenance' => new \App\Modules\Assets\Presentation\Web\AssetMaintenanceController(
+                $ctx,
+                $maintenanceRepo,
+                $custodyRepo,
+                new \App\Modules\Assets\Application\UseCases\ManageMaintenanceUseCase($pdo, $maintenanceRepo, $sequences, $businessAudit),
+            ),
+            'approvals' => new \App\Modules\Assets\Presentation\Web\AssetApprovalController(
+                $ctx,
+                $approvalRepo,
+                new \App\Modules\Assets\Application\UseCases\DecideApprovalUseCase($pdo, $businessAudit),
             ),
         ];
         return $bag;
@@ -579,6 +611,13 @@ if ($installed) {
     $app->get('/asset/categories', static fn($req, $res) => $loadAssetCore()['directory']->categoriesIndex($req, $res));
     $app->post('/asset/categories', static fn($req, $res) => $loadAssetCore()['directory']->categoriesSubmit($req, $res));
     $app->get('/asset/numbering', static fn($req, $res) => $loadAssetCore()['directory']->numberingIndex($req, $res));
+
+    $app->get('/asset/custody', static fn($req, $res) => $loadAssetCore()['custody']->index($req, $res));
+    $app->post('/asset/custody', static fn($req, $res) => $loadAssetCore()['custody']->submit($req, $res));
+    $app->get('/asset/maintenance', static fn($req, $res) => $loadAssetCore()['maintenance']->index($req, $res));
+    $app->post('/asset/maintenance', static fn($req, $res) => $loadAssetCore()['maintenance']->submit($req, $res));
+    $app->get('/asset/approvals', static fn($req, $res) => $loadAssetCore()['approvals']->index($req, $res));
+    $app->post('/asset/approvals', static fn($req, $res) => $loadAssetCore()['approvals']->submit($req, $res));
 }
 
 $app->run();

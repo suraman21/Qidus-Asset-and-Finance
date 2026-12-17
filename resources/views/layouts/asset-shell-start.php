@@ -98,10 +98,12 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
                     <a class="ad-tree-link<?= $activeNav === 'categories' ? ' is-active' : '' ?>" href="/asset/categories"<?= $activeNav === 'categories' ? ' aria-current="page"' : '' ?>>
                         <span><?= $te('assets.nav_categories') ?></span>
                     </a>
-                    <span class="ad-tree-link is-planned" aria-disabled="true">
+                    <a class="ad-tree-link<?= $activeNav === 'custody' ? ' is-active' : '' ?>" href="/asset/custody"<?= $activeNav === 'custody' ? ' aria-current="page"' : '' ?>>
                         <span><?= $te('assets.nav_custody') ?></span>
-                        <small><?= $te('common.soon') ?></small>
-                    </span>
+                    </a>
+                    <a class="ad-tree-link<?= $activeNav === 'maintenance' ? ' is-active' : '' ?>" href="/asset/maintenance"<?= $activeNav === 'maintenance' ? ' aria-current="page"' : '' ?>>
+                        <span><?= $te('assets.nav_maintenance') ?></span>
+                    </a>
                     <span class="ad-tree-link is-planned" aria-disabled="true">
                         <span><?= $te('assets.nav_inventory') ?></span>
                         <small><?= $te('common.soon') ?></small>
@@ -120,15 +122,13 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
                 </div>
             </div>
 
-            <span class="ad-nav-link is-planned" aria-disabled="true">
+            <a class="ad-nav-link<?= $activeNav === 'approvals' ? ' is-active' : '' ?>" href="/asset/approvals"<?= $activeNav === 'approvals' ? ' aria-current="page"' : '' ?>>
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#check-square"></use></svg>
                 <span><?= $te('assets.nav_approvals') ?></span>
                 <?php if ($pendingApprovalsCount > 0): ?>
                     <span class="ad-nav-badge" aria-label="<?= $te('assets.nav_pending_approvals_aria', ['count' => (int) $pendingApprovalsCount]) ?>"><?= number_format($pendingApprovalsCount) ?></span>
-                <?php else: ?>
-                    <small><?= $te('common.soon') ?></small>
                 <?php endif; ?>
-            </span>
+            </a>
 
             <span class="ad-nav-link is-planned" aria-disabled="true">
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#chart"></use></svg>

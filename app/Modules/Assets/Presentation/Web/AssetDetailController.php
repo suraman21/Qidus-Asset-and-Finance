@@ -8,7 +8,9 @@ use App\Modules\Assets\Application\UseCases\ManageAssetUseCase;
 use App\Modules\Assets\Domain\AssetStatusWorkflow;
 use App\Modules\Assets\Domain\AssetValidationException;
 use App\Modules\Assets\Infrastructure\Repositories\AssetCategoryRepository;
+use App\Modules\Assets\Infrastructure\Repositories\AssetCustodyRepository;
 use App\Modules\Assets\Infrastructure\Repositories\AssetLocationRepository;
+use App\Modules\Assets\Infrastructure\Repositories\AssetMaintenanceRepository;
 use App\Modules\Assets\Infrastructure\Repositories\AssetRepository;
 use App\Platform\Calendar\EthiopianCalendar;
 use App\Platform\Calendar\EthiopianDate;
@@ -33,6 +35,8 @@ final class AssetDetailController
         private readonly AssetCategoryRepository $categories,
         private readonly AssetLocationRepository $locations,
         private readonly ManageAssetUseCase $manageUseCase,
+        private readonly AssetCustodyRepository $custody,
+        private readonly AssetMaintenanceRepository $maintenance,
     ) {
     }
 
@@ -43,7 +47,7 @@ final class AssetDetailController
         $asset = $this->loadAssetOr404($request, (int) ($args['id'] ?? 0));
         $q = $request->getQueryParams();
         $tab = is_string($q['tab'] ?? null) ? $q['tab'] : 'overview';
-        if (!in_array($tab, ['overview', 'history', 'audit', 'label'], true)) {
+        if (!in_array($tab, ['overview', 'custody', 'maintenance', 'history', 'audit', 'label'], true)) {
             $tab = 'overview';
         }
         $panel = is_string($q['panel'] ?? null) ? $q['panel'] : '';
@@ -192,6 +196,8 @@ final class AssetDetailController
         $events = $this->assets->findEvents($assetId);
         $requests = $this->assets->findRequests($assetId);
         $auditRows = $this->assets->findAuditTrail($assetId);
+        $custodyRecords = $this->custody->findByAsset($assetId);
+        $maintenanceRecords = $this->maintenance->findByAsset($assetId);
         $hasPendingDisposal = false;
         foreach ($requests as $req) {
             if ($req['request_type'] === 'disposal' && $req['status'] === 'pending') {
@@ -200,11 +206,15 @@ final class AssetDetailController
             }
         }
 
-        $canEdit = $this->ctx->allows($actor['id'], 'assets:register', 'edit') && $asset['status'] !== AssetStatusWorkflow::STATUS_DISPOSED;
+        $isDisposed = $asset['status'] === AssetStatusWorkflow::STATUS_DISPOSED;
+        $canEdit = $this->ctx->allows($actor['id'], 'assets:register', 'edit') && !$isDisposed;
         $canTransition = $this->ctx->allows($actor['id'], 'assets:register', 'transition');
         $canDispose = $this->ctx->allows($actor['id'], 'assets:register', 'dispose_request')
-            && $asset['status'] !== AssetStatusWorkflow::STATUS_DISPOSED
+            && !$isDisposed
             && !$hasPendingDisposal;
+        $canCustody = $this->ctx->allows($actor['id'], 'assets:custody', 'create') && !$isDisposed;
+        $canMaintenance = $this->ctx->allows($actor['id'], 'assets:maintenance', 'create') && !$isDisposed;
+        $canDecideApprovals = $this->ctx->allows($actor['id'], 'assets:approvals', 'decide');
 
         return $this->ctx->renderView(
             $response,
@@ -225,12 +235,17 @@ final class AssetDetailController
                 'events' => $events,
                 'requests' => $requests,
                 'auditRows' => $auditRows,
+                'custodyRecords' => $custodyRecords,
+                'maintenanceRecords' => $maintenanceRecords,
                 'allowedTransitions' => AssetStatusWorkflow::allowedTransitions((string) $asset['status']),
                 'disposalMethods' => ManageAssetUseCase::DISPOSAL_METHODS,
                 'hasPendingDisposal' => $hasPendingDisposal,
                 'canEdit' => $canEdit,
                 'canTransition' => $canTransition,
                 'canDispose' => $canDispose,
+                'canCustody' => $canCustody,
+                'canMaintenance' => $canMaintenance,
+                'canDecideApprovals' => $canDecideApprovals,
                 'categories' => $panel === 'edit' ? $this->categories->listAll(false) : [],
                 'locations' => $panel === 'edit' ? $this->locations->listAll(false, '', '', 'name_asc') : [],
                 'tab' => $tab,

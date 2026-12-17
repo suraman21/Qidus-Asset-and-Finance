@@ -40,6 +40,7 @@ final class FixedAssetsFlowTest extends TestCase
 
         $this->pdo->exec('SET FOREIGN_KEY_CHECKS=0');
         foreach ([
+            'asset_maintenance_records', 'asset_custody_records',
             'business_audit_events', 'asset_events', 'asset_requests', 'assets',
             'asset_locations', 'asset_categories', 'asset_sequences',
             'security_audit_events', 'login_throttles', 'casbin_rule',

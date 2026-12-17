@@ -34,6 +34,7 @@ return [
     'save' => 'Save',
     'save_changes' => 'Save changes',
     'cancel' => 'Cancel',
+    'close' => 'Close',
     'edit' => 'Edit',
     'view' => 'View',
     'view_details' => 'View details',

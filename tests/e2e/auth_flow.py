@@ -321,8 +321,76 @@ def main():
     assert status == 200 and "AST-000003" in html_num and "DSP-000001" in html_num
     assert_strict_csp_html(html_num, "/asset/numbering")
 
+    # 4b. Fixed Assets Lifecycle (v1.4.0): Custody, Maintenance, and Approvals on AST-000001 before approving DSP-000001.
+    st_c, h_c, html_c = request(asset, "/asset/custody")
+    assert st_c == 200 and "Custody" in html_c
+    assert_strict_csp_html(html_c, "/asset/custody", h_c)
+    st_ca, h_ca, html_ca = request(asset, "/asset/custody?panel=assign")
+    assert st_ca == 200
+    assert_datepicker_csp_html(html_ca, h_ca, "/asset/custody?panel=assign")
+    assert_redirect(request(asset, "/asset/custody", {
+        "_csrf": csrf(html_ca), "action": "record", "action_type": "assign",
+        "asset_id": "1", "to_custodian_name": "Hana Bekele", "to_department": "Media",
+        "condition_label": "Good", "handover_date_ec": "08/04/2019", "reason": "E2E custody check",
+    }), "/asset/custody")
+    st_c2, _, html_c2 = request(asset, "/asset/custody")
+    assert st_c2 == 200 and "CST-000001" in html_c2 and "Hana Bekele" in html_c2
+    assert_redirect(request(asset, "/asset/custody", {
+        "_csrf": csrf(html_c2), "action": "acknowledge", "record_id": "1", "acknowledged_by": "Hana Bekele",
+    }), "/asset/custody")
+    st_c3, _, html_c3 = request(asset, "/asset/custody")
+    assert st_c3 == 200 and "Acknowledged" in html_c3
+
+    st_m, h_m, html_m = request(asset, "/asset/maintenance")
+    assert st_m == 200 and "Maintenance" in html_m
+    assert_strict_csp_html(html_m, "/asset/maintenance", h_m)
+    st_mc, h_mc, html_mc = request(asset, "/asset/maintenance?panel=create")
+    assert st_mc == 200
+    assert_datepicker_csp_html(html_mc, h_mc, "/asset/maintenance?panel=create")
+    assert_redirect(request(asset, "/asset/maintenance", {
+        "_csrf": csrf(html_mc), "action": "create", "asset_id": "1",
+        "title": "Hinge replacement", "problem_description": "Left display hinge cracked during E2E.",
+        "priority": "high", "estimated_cost": "1500.00", "reported_date_ec": "08/04/2019",
+    }), "/asset/maintenance")
+    st_m2, _, html_m2 = request(asset, "/asset/maintenance")
+    assert st_m2 == 200 and "MNT-000001" in html_m2
+    st_mm, _, html_mm = request(asset, "/asset/maintenance?panel=manage&id=1")
+    assert st_mm == 200 and "MNT-000001" in html_mm
+    assert_redirect(request(asset, "/asset/maintenance", {
+        "_csrf": csrf(html_mm), "action": "transition", "record_id": "1", "transition": "approve",
+    }), "/asset/maintenance")
+    st_mma, _, html_mma = request(asset, "/asset/maintenance?panel=manage&id=1")
+    assert st_mma == 200 and "Approved" in html_mma
+    assert_redirect(request(asset, "/asset/maintenance", {
+        "_csrf": csrf(html_mma), "action": "transition", "record_id": "1", "transition": "start_work",
+    }), "/asset/maintenance")
+    st_mm2, h_mm2, html_mm2 = request(asset, "/asset/maintenance?panel=manage&id=1")
+    assert st_mm2 == 200
+    assert_datepicker_csp_html(html_mm2, h_mm2, "/asset/maintenance?panel=manage&id=1 [in_progress]")
+    assert_redirect(request(asset, "/asset/maintenance", {
+        "_csrf": csrf(html_mm2), "action": "transition", "record_id": "1", "transition": "complete",
+        "actual_cost": "1650.00", "completed_date_ec": "08/04/2019", "resolution_notes": "Replaced cleanly.",
+    }), "/asset/maintenance")
+
+    st_a, h_a, html_a = request(asset, "/asset/approvals")
+    assert st_a == 200 and "DSP-000001" in html_a
+    assert_strict_csp_html(html_a, "/asset/approvals", h_a)
+    st_ad, h_ad, html_ad = request(asset, "/asset/approvals?panel=decide&id=1")
+    assert st_ad == 200 and "DSP-000001" in html_ad
+    assert_datepicker_csp_html(html_ad, h_ad, "/asset/approvals?panel=decide&id=1")
+    assert_redirect(request(asset, "/asset/approvals", {
+        "_csrf": csrf(html_ad), "request_id": "1", "decision": "approve",
+        "final_date_ec": "08/04/2019", "decision_note": "Approved in E2E.",
+    }), "/asset/approvals?status=all")
+    st_det_d, _, html_det_d = request(asset, "/asset/items/1")
+    assert st_det_d == 200 and "Disposed" in html_det_d
+    for tab_path in ("/asset/items/1?tab=custody", "/asset/items/1?tab=maintenance"):
+        st_t, h_t, html_t = request(asset, tab_path)
+        assert st_t == 200 and ("CST-000001" in html_t or "MNT-000001" in html_t), tab_path
+        assert_strict_csp_html(html_t, tab_path, h_t)
+
     # 5. Super Administrator & default-deny staff are blocked from every new Asset endpoint.
-    for protected in ("/asset/register", "/asset/register/export.csv", "/asset/register/new", "/asset/items/1", "/asset/items/1/qr.svg", "/asset/items/1/label", "/asset/locations", "/asset/categories", "/asset/numbering"):
+    for protected in ("/asset/register", "/asset/register/export.csv", "/asset/register/new", "/asset/items/1", "/asset/items/1/qr.svg", "/asset/items/1/label", "/asset/locations", "/asset/categories", "/asset/numbering", "/asset/custody", "/asset/maintenance", "/asset/approvals"):
         st_a, h_a, _ = request(admin, protected)
         assert st_a == 403 and (h_a.get("X-Error-Code") or "").startswith("QIDUS-403-"), ("admin", protected, st_a)
         st_s, h_s, _ = request(staff, protected)
@@ -374,11 +442,14 @@ def main():
     assert_strict_csp_html(html_d_am, "/asset/dashboard [am]", h_d)
 
     st_r, h_r, html_r_am = request(i18n, "/asset/register")
-    assert st_r == 200 and '<html lang="am">' in html_r_am and "የንብረት መዝገብ" in html_r_am and "AST-000001" in html_r_am
+    assert st_r == 200 and '<html lang="am">' in html_r_am and "የንብረት መዝገብ" in html_r_am and "AST-000002" in html_r_am
     assert_strict_csp_html(html_r_am, "/asset/register [am]", h_r)
 
+    st_rd, _, html_rd_am = request(i18n, "/asset/register?status=disposed")
+    assert st_rd == 200 and "AST-000001" in html_rd_am
+
     st_csv, _, csv_am = request(i18n, "/asset/register/export.csv")
-    assert st_csv == 200 and "የንብረት ቁጥር" in csv_am and "AST-000001" in csv_am
+    assert st_csv == 200 and "የንብረት ቁጥር" in csv_am and "AST-000002" in csv_am
 
     st_n, h_n, html_n_am = request(i18n, "/asset/register/new")
     assert st_n == 200 and '<html lang="am">' in html_n_am and "አዲስ ንብረት መመዝገቢያ" in html_n_am and "መስመር 1" in html_n_am
@@ -394,14 +465,15 @@ def main():
     assert st_nb == 422 and "13/2018" in html_nb_am and "ትክክል አይደለም" in html_nb_am and "Invalid day" not in html_nb_am
     assert_datepicker_csp_html(html_nb_am, h_nb, "/asset/register/new [am 422]")
 
-    for path in ("/asset/items/1", "/asset/items/1/label", "/asset/locations", "/asset/categories", "/asset/numbering"):
+    for path in ("/asset/items/1", "/asset/items/1/label", "/asset/locations", "/asset/categories", "/asset/numbering", "/asset/custody", "/asset/maintenance", "/asset/approvals"):
         st_p, h_p, body_p = request(i18n, path)
         assert st_p == 200 and '<html lang="am">' in body_p and 'action="/locale"' in body_p, (path, st_p)
         assert_strict_csp_html(body_p, f"{path} [am]", h_p)
 
-    st_e, h_e, body_e = request(i18n, "/asset/items/1?panel=edit")
+    # AST-000001 is now disposed; verify Amharic edit datepicker on active AST-000002.
+    st_e, h_e, body_e = request(i18n, "/asset/items/2?panel=edit")
     assert st_e == 200 and '<html lang="am">' in body_e
-    assert_datepicker_csp_html(body_e, h_e, "/asset/items/1?panel=edit [am]")
+    assert_datepicker_csp_html(body_e, h_e, "/asset/items/2?panel=edit [am]")
 
     # 403 error page renders in Amharic with inline language toggle.
     st_403, h_403, body_403 = request(i18n, "/admin/overview")

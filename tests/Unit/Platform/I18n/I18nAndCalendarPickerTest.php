@@ -331,7 +331,7 @@ final class I18nAndCalendarPickerTest extends TestCase
             phpVersion: '8.5.0',
             databaseEngine: 'MariaDB 11.4',
             databaseLatencyMs: 2,
-            schemaVersion: '1.3.0',
+            schemaVersion: '1.4.0',
             installedAtUtc: '2026-12-01 08:00 UTC',
             databaseStatus: 'connected',
             overallStatus: 'healthy_partial',

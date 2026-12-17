@@ -1,4 +1,4 @@
--- Qidus Asset & Inventory department schema (v1.3.0). InnoDB is required.
+-- Qidus Asset & Inventory department schema (v1.4.0). InnoDB is required.
 -- Monetary values are stored as integer minor units (ETB santim/cents) to avoid floating-point drift.
 -- Business dates use canonical Ethiopian calendar parts alongside compact DD/MM/YYYY storage strings.
 
@@ -121,10 +121,86 @@ CREATE TABLE IF NOT EXISTS asset_requests (
     requested_by_name VARCHAR(160) NULL,
     submitted_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     decided_at DATETIME(6) NULL,
+    decided_by_user_id BIGINT UNSIGNED NULL,
+    decided_by_name VARCHAR(160) NULL,
+    decision_note TEXT NULL,
+    final_date_ec VARCHAR(16) NULL,
+    payload_json LONGTEXT NULL,
     UNIQUE KEY uq_asset_requests_reference (reference_code),
     KEY ix_asset_requests_status_type (status, request_type, submitted_at),
     KEY ix_asset_requests_asset (asset_id),
-    CONSTRAINT fk_asset_requests_asset FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE SET NULL
+    KEY ix_asset_requests_decided_by (decided_by_user_id),
+    CONSTRAINT fk_asset_requests_asset FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE SET NULL,
+    CONSTRAINT fk_asset_requests_decided_by FOREIGN KEY (decided_by_user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS asset_custody_records (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    reference_code VARCHAR(40) NOT NULL,
+    asset_id BIGINT UNSIGNED NOT NULL,
+    action_type ENUM('assign','transfer','return') NOT NULL,
+    from_custodian_name VARCHAR(160) NULL,
+    to_custodian_name VARCHAR(160) NULL,
+    to_department VARCHAR(140) NULL,
+    from_location_id BIGINT UNSIGNED NULL,
+    to_location_id BIGINT UNSIGNED NULL,
+    handover_date_ec VARCHAR(16) NOT NULL,
+    handover_year SMALLINT UNSIGNED NOT NULL,
+    handover_month TINYINT UNSIGNED NOT NULL,
+    handover_day TINYINT UNSIGNED NOT NULL,
+    expected_return_date_ec VARCHAR(16) NULL,
+    condition_label VARCHAR(60) NOT NULL DEFAULT 'Good',
+    acknowledged_by VARCHAR(160) NULL,
+    acknowledged_at DATETIME(6) NULL,
+    issuing_user_id BIGINT UNSIGNED NULL,
+    issuing_user_name VARCHAR(160) NOT NULL,
+    reason VARCHAR(255) NULL,
+    notes TEXT NULL,
+    is_current TINYINT(1) NOT NULL DEFAULT 1,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    UNIQUE KEY uq_custody_reference (reference_code),
+    KEY ix_custody_asset_created (asset_id, created_at),
+    KEY ix_custody_current (is_current, action_type),
+    KEY ix_custody_date (handover_year, handover_month, handover_day),
+    KEY ix_custody_from_loc (from_location_id),
+    KEY ix_custody_to_loc (to_location_id),
+    CONSTRAINT fk_custody_asset FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_custody_from_loc FOREIGN KEY (from_location_id) REFERENCES asset_locations(id) ON DELETE SET NULL,
+    CONSTRAINT fk_custody_to_loc FOREIGN KEY (to_location_id) REFERENCES asset_locations(id) ON DELETE SET NULL,
+    CONSTRAINT fk_custody_issuer FOREIGN KEY (issuing_user_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS asset_maintenance_records (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    reference_code VARCHAR(40) NOT NULL,
+    asset_id BIGINT UNSIGNED NOT NULL,
+    status ENUM('reported','approved','in_progress','waiting_for_parts','completed','cancelled') NOT NULL DEFAULT 'reported',
+    priority ENUM('low','medium','high','critical') NOT NULL DEFAULT 'medium',
+    title VARCHAR(180) NOT NULL,
+    problem_description TEXT NOT NULL,
+    provider_name VARCHAR(160) NULL,
+    finance_reference VARCHAR(40) NULL,
+    estimated_cost_cents BIGINT UNSIGNED NULL,
+    actual_cost_cents BIGINT UNSIGNED NULL,
+    reported_date_ec VARCHAR(16) NOT NULL,
+    reported_year SMALLINT UNSIGNED NOT NULL,
+    reported_month TINYINT UNSIGNED NOT NULL,
+    reported_day TINYINT UNSIGNED NOT NULL,
+    completed_date_ec VARCHAR(16) NULL,
+    resolution_notes TEXT NULL,
+    reported_by_user_id BIGINT UNSIGNED NULL,
+    reported_by_name VARCHAR(160) NOT NULL,
+    updated_by_user_id BIGINT UNSIGNED NULL,
+    updated_by_name VARCHAR(160) NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    UNIQUE KEY uq_maint_reference (reference_code),
+    KEY ix_maint_asset_status (asset_id, status),
+    KEY ix_maint_status_priority (status, priority, created_at),
+    KEY ix_maint_date (reported_year, reported_month, reported_day),
+    CONSTRAINT fk_maint_asset FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE RESTRICT,
+    CONSTRAINT fk_maint_reporter FOREIGN KEY (reported_by_user_id) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT fk_maint_updater FOREIGN KEY (updated_by_user_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS business_audit_events (

@@ -469,7 +469,7 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
 
                     <footer class="ad-card-foot">
                         <span><?= $te('assets.urgent_count', ['count' => number_format($snapshot->urgentAwaitingCount)]) ?></span>
-                        <span class="ad-inline-link is-disabled" aria-disabled="true"><?= $te('assets.link_approval_inbox') ?></span>
+                        <a class="ad-inline-link" href="/asset/approvals"><?= $te('assets.link_approval_inbox') ?></a>
                     </footer>
                 </article>
 
