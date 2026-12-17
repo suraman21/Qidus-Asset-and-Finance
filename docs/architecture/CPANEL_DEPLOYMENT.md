@@ -1,0 +1,74 @@
+# cPanel shared-hosting deployment runbook
+
+This runbook assumes the repository is cloned outside the public web root and the subdomain's document root points to this checkout's `public/` directory. Do not point a domain at the repository root.
+
+## Before deploying
+
+- Confirm the hosting account provides PHP 8.5 (the project Composer platform requirement is PHP 8.5 or newer), `pdo_mysql`, `mbstring`, and the required PHP extensions shown by `composer check-platform-reqs`.
+- Confirm the host provides a MariaDB/MySQL version compatible with the schema (InnoDB, utf8mb4, CHECK constraints, JSON, and fractional-second timestamps).
+- Confirm HTTPS works on the subdomain and PHP sees it in `$_SERVER['HTTPS']`. Production requests are rejected unless PHP detects HTTPS; do not weaken that check to work around a proxy configuration.
+- Have a tested backup/restore procedure and an owner-approved recovery plan for the only Super Administrator. The installer secret is not an account recovery mechanism.
+- CI runs against a disposable MariaDB service in GitHub Actions. No test database is created on cPanel, and production data must never be used for automated tests.
+
+## 1. Create the subdomain and database in cPanel
+
+1. Create the subdomain and set its document root to the checkout's `public/` directory (for example, `/home/CPANEL_USER/qidus/public`).
+2. In **MySQL Databases**, create a dedicated database and a dedicated application user; use cPanel's displayed prefixed names exactly.
+3. Grant the application user the privileges needed for initial schema creation (`CREATE`, `ALTER`, `INDEX`, `INSERT`, `SELECT`, `UPDATE`, `DELETE`, and `REFERENCES` as supported). The one-time installer creates tables, so bootstrap privileges are required. After successful installation, reduce privileges to the minimum needed at runtime where the host allows it; do not grant global privileges.
+4. Enable a valid TLS certificate for the subdomain and force HTTPS using cPanel's supported HTTPS redirect setting.
+
+## 2. Clone and install dependencies outside `public/`
+
+From cPanel Terminal, in a private directory under the account home:
+
+```sh
+cd "$HOME"
+git clone <repository-url> qidus
+cd "$HOME/qidus"
+```
+
+Use the intended release branch/tag. Do not run application source from a directory writable by other hosting accounts. The intended deployment is a clone containing the committed `vendor/` tree, so cPanel does not need Composer to fetch packages. Update dependencies only in the development/CI release process, and commit `composer.lock` and the matching vendor tree together.
+
+**Release gate:** this checkout currently has no `composer.lock` or `vendor/`. Do not deploy it yet. Do not run an unconstrained production install and call it reproducible. First resolve and review dependencies in CI/development, commit `composer.lock` plus its matching `vendor/` tree, and rerun CI. Deployment is blocked until that is done.
+
+## 3. Configure protected settings
+
+On the server, copy the example and edit the private file:
+
+```sh
+cd "$HOME/qidus"
+cp config/local.example.php config/local.php
+chmod 600 config/local.php
+```
+
+Edit `config/local.php` with actual cPanel DB host/database/user/password. Generate independent random values for `QIDUS_INSTALL_KEY` and `QIDUS_RATE_LIMIT_KEY` (at least 32 random bytes each; do not reuse them). The local config is ignored by Git and is outside `public/`; never paste secrets into chat, commit them, or put them in a URL. Verify that file ownership and permissions are private to the hosting account.
+
+If PHP runs through a different release path or the host uses symlinked deployment directories, confirm the effective configuration file is the one under the active release checkout.
+
+## 4. Prepare writable private session storage
+
+The session directory is `$HOME/qidus/storage/sessions`, outside the document root. Ensure it is owned by the cPanel account and writable by the PHP handler, without making it world-writable. For example, start with `chmod 700 storage/sessions` and verify a request can create a session. The application deliberately fails closed if session storage is unavailable.
+
+## 5. Bootstrap the first administrator
+
+1. Visit `https://<subdomain>/install`.
+2. Enter the install key from the private server configuration, plus the first technical administrator's username, display name, and password. Keep the password in a password manager.
+3. Confirm the page redirects to login and sign in with that account.
+4. Confirm `/install` no longer offers account creation.
+5. Immediately remove the active `QIDUS_INSTALL_KEY` value from `config/local.php` (set it to an empty string) after successful installation. Keep no copy in shell history or a URL. An empty/deleted key makes the installer unable to authorize a future bootstrap.
+6. Revoke schema-creation privileges from the application DB user if the host permits; retain only the permissions required at runtime.
+7. Verify direct HTTPS, login, logout, session expiration, admin account management, CSRF protection, and that users without explicit Casbin policy are denied.
+
+Do not perform these checks by running tests on production. Validate changes in CI and, if available, a separate staging deployment with its own data and secrets.
+
+## Updating the application
+
+Do not `git pull` over a live release without a rollback plan. Back up code/config/data as appropriate; deploy a reviewed commit that passed CI; install exactly the locked dependencies; apply reviewed schema migrations; verify health and HTTPS; and retain the previous release for rollback. Database schema changes require a separately tested, backward-compatible migration and a database backup. No automated cPanel deployment is configured by this repository yet.
+
+## Release blockers / operational limitations
+
+- A committed, reviewed `composer.lock` is required for reproducible production installs.
+- A supported and tested cPanel PHP version/extension set and MariaDB version must be confirmed.
+- Recovery of the sole Super Administrator is not implemented; define and rehearse an owner-controlled, audited recovery procedure.
+- Confirm PHP HTTPS detection and session behavior on the actual cPanel handler before production.
+- Ensure security audit retention, log handling, backups, monitoring, and incident response are owned operationally.

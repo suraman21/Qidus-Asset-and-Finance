@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Browser-level smoke flow for the Qidus identity slice (synthetic test data only)."""
+from __future__ import annotations
+
+import http.cookiejar
+import os
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+
+BASE = os.environ.get("QIDUS_TEST_BASE_URL", "http://127.0.0.1:8089")
+INSTALL_KEY = os.environ["QIDUS_INSTALL_KEY"]
+ADMIN_USERNAME = "root_admin"
+ADMIN_EMAIL = "root-admin@example.invalid"
+ADMIN_INITIAL_PASSWORD = "Initial Qidus passphrase 2026!"
+ADMIN_RESET_PASSWORD = "Reset Qidus passphrase 2026!"
+STAFF_USERNAME = "finance_user"
+STAFF_PASSWORD = "Initial staff passphrase 2026!"
+STAFF_RESET_PASSWORD = "Reset staff passphrase 2026!"
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def client():
+    jar = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar), NoRedirect())
+    return opener
+
+
+def request(opener, path, data=None):
+    headers = {"Accept": "text/html", "User-Agent": "Qidus-Identity-E2E/1.0"}
+    body = None if data is None else urllib.parse.urlencode(data, doseq=True).encode()
+    if body is not None:
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    req = urllib.request.Request(BASE + path, data=body, headers=headers)
+    try:
+        response = opener.open(req, timeout=10)
+    except urllib.error.HTTPError as error:
+        response = error
+    return response.status, response.headers, response.read().decode("utf-8", "replace")
+
+
+def csrf(html):
+    match = re.search(r'name="_csrf"\s+value="([a-f0-9]{64})"', html)
+    assert match, "CSRF token missing from rendered form"
+    return match.group(1)
+
+
+def assert_redirect(result, location):
+    status, headers, body = result
+    assert status in (302, 303), (status, body[:500])
+    assert headers.get("Location") == location, headers.get("Location")
+
+
+def main():
+    admin = client()
+    status, _, html = request(admin, "/install")
+    assert status == 200, (status, html[:500])
+    token = csrf(html)
+    result = request(admin, "/install", {
+        "_csrf": token, "install_key": INSTALL_KEY,
+        "display_name": "Qidus Test Administrator", "username": ADMIN_USERNAME,
+        "email": ADMIN_EMAIL, "password": ADMIN_INITIAL_PASSWORD,
+        "password_confirmation": ADMIN_INITIAL_PASSWORD,
+    })
+    assert_redirect(result, "/login?setup=complete")
+
+    # The installer is one-shot and must not recreate or override accounts.
+    assert_redirect(request(admin, "/install"), "/login")
+
+    status, _, html = request(admin, "/login")
+    assert status == 200
+    token = csrf(html)
+    # Email is not an authentication identifier even when stored as profile data.
+    status, _, _ = request(admin, "/login", {"_csrf": token, "username": ADMIN_EMAIL, "password": ADMIN_INITIAL_PASSWORD})
+    assert status == 401
+
+    status, _, html = request(admin, "/login")
+    token = csrf(html)
+    status, _, _ = request(admin, "/login", {"_csrf": "invalid", "username": ADMIN_USERNAME, "password": ADMIN_INITIAL_PASSWORD})
+    assert status == 403
+    status, _, html = request(admin, "/login")
+    token = csrf(html)
+    assert_redirect(request(admin, "/login", {"_csrf": token, "username": ADMIN_USERNAME, "password": ADMIN_INITIAL_PASSWORD}), "/admin/users")
+
+    status, _, html = request(admin, "/admin/users")
+    assert status == 200 and "Account management" in html
+    token = csrf(html)
+    assert_redirect(request(admin, "/admin/users", {
+        "_csrf": token, "action": "create_role", "role_name": "finance_officer",
+        "role_description": "Created role; deliberately has no permissions",
+    }), "/admin/users")
+
+    status, _, html = request(admin, "/admin/users")
+    token = csrf(html)
+    assert_redirect(request(admin, "/admin/users", {
+        "_csrf": token, "action": "create", "display_name": "Finance Test User",
+        "username": STAFF_USERNAME, "email": "finance@example.invalid",
+        "password": STAFF_PASSWORD, "password_confirmation": STAFF_PASSWORD,
+        "roles[]": "finance_officer",
+    }), "/admin/users")
+
+    staff = client()
+    status, _, html = request(staff, "/login")
+    token = csrf(html)
+    assert_redirect(request(staff, "/login", {"_csrf": token, "username": STAFF_USERNAME, "password": STAFF_PASSWORD}), "/admin/users")
+    status, _, _ = request(staff, "/admin/users")
+    assert status == 403, f"Default-deny role unexpectedly entered technical account screen: {status}"
+
+    # An admin reset invalidates the account's existing browser session.
+    status, _, html = request(admin, "/admin/users")
+    token = csrf(html)
+    assert_redirect(request(admin, "/admin/users", {
+        "_csrf": token, "action": "reset_password", "user_id": "2",
+        "password": STAFF_RESET_PASSWORD, "password_confirmation": STAFF_RESET_PASSWORD,
+    }), "/admin/users")
+    status, headers, _ = request(staff, "/admin/users")
+    assert status == 303 and headers.get("Location") == "/login", (status, headers.get("Location"))
+
+    staff = client()
+    status, _, html = request(staff, "/login")
+    token = csrf(html)
+    status, _, _ = request(staff, "/login", {"_csrf": token, "username": STAFF_USERNAME, "password": STAFF_PASSWORD})
+    assert status == 401
+    status, _, html = request(staff, "/login")
+    token = csrf(html)
+    assert_redirect(request(staff, "/login", {"_csrf": token, "username": STAFF_USERNAME, "password": STAFF_RESET_PASSWORD}), "/admin/users")
+    status, _, _ = request(staff, "/admin/users")
+    assert status == 403
+
+    # Self-reset invalidates the Super Administrator's current session too.
+    status, _, html = request(admin, "/admin/users")
+    token = csrf(html)
+    assert_redirect(request(admin, "/admin/users", {
+        "_csrf": token, "action": "reset_password", "user_id": "1",
+        "password": ADMIN_RESET_PASSWORD, "password_confirmation": ADMIN_RESET_PASSWORD,
+    }), "/admin/users")
+    status, headers, _ = request(admin, "/admin/users")
+    assert status == 303 and headers.get("Location") == "/login", (status, headers.get("Location"))
+
+    status, _, html = request(admin, "/login")
+    token = csrf(html)
+    status, _, _ = request(admin, "/login", {"_csrf": token, "username": ADMIN_USERNAME, "password": ADMIN_INITIAL_PASSWORD})
+    assert status == 401
+    status, _, html = request(admin, "/login")
+    token = csrf(html)
+    assert_redirect(request(admin, "/login", {"_csrf": token, "username": ADMIN_USERNAME, "password": ADMIN_RESET_PASSWORD}), "/admin/users")
+    status, _, html = request(admin, "/admin/users")
+    assert status == 200
+    token = csrf(html)
+    assert_redirect(request(admin, "/logout", {"_csrf": token}), "/login")
+    status, headers, _ = request(admin, "/admin/users")
+    assert status == 303 and headers.get("Location") == "/login"
+    print("Identity E2E passed: installer, username login, CSRF, default-deny, admin account lifecycle, password reset and session revocation.")
+
+
+if __name__ == "__main__":
+    main()

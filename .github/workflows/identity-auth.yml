@@ -1,0 +1,95 @@
+name: Identity and authorization checks
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: identity-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  identity:
+    name: PHP 8.5 · MariaDB integration and browser flow
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: ci-root-password
+          MARIADB_DATABASE: qidus_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      APP_ENV: development
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_NAME: qidus_test
+      DB_USER: root
+      DB_PASSWORD: ci-root-password
+      TEST_DB_HOST: 127.0.0.1
+      TEST_DB_PORT: 3306
+      TEST_DB_NAME: qidus_test
+      TEST_DB_USER: root
+      TEST_DB_PASSWORD: ci-root-password
+      QIDUS_INSTALL_KEY: ci-only-install-secret-not-for-production-0123456789
+      QIDUS_RATE_LIMIT_KEY: ci-only-rate-limit-secret-not-for-production-0123456789
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring, pdo_mysql
+          coverage: none
+          tools: composer:v2
+
+      - name: Set up Python for browser-flow test
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate Composer manifest
+        run: composer validate --no-check-publish
+
+      # Until composer.lock is committed, resolve within the declared constraints.
+      # The lockfile is a production release requirement; CI does not deploy this resolution.
+      - name: Resolve and install dependencies
+        run: composer update --no-interaction --prefer-dist --no-progress
+
+      - name: Lint PHP and run unit and MariaDB integration tests
+        run: |
+          composer lint
+          composer test
+
+      - name: Create separate disposable E2E database
+        run: php -r '$p=new PDO("mysql:host=127.0.0.1;port=3306;charset=utf8mb4","root","ci-root-password"); $p->exec("CREATE DATABASE qidus_e2e CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");'
+
+      - name: Run browser-level identity flow
+        env:
+          DB_NAME: qidus_e2e
+          QIDUS_TEST_BASE_URL: http://127.0.0.1:8089
+        run: |
+          php -S 127.0.0.1:8089 -t public > /tmp/qidus-php-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:8089/install >/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then cat /tmp/qidus-php-server.log; exit 1; fi
+          python3 tests/e2e/auth_flow.py
