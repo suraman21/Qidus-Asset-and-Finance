@@ -15,19 +15,26 @@ use Psr\Http\Message\ServerRequestInterface;
 
 final class LoginController
 {
+    /** @var ?callable(int): string */
+    private $homeResolver;
+
+    /** @param ?callable(int): string $homeResolver */
     public function __construct(
         private readonly PDO $pdo,
         private readonly SessionManager $sessions,
         private readonly LoginThrottle $throttle,
         private readonly SecurityAuditWriter $audit,
         private readonly Settings $settings,
+        ?callable $homeResolver = null,
     ) {
+        $this->homeResolver = $homeResolver;
     }
 
     public function show(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
-        if ($this->sessions->currentUser($this->pdo) !== null) {
-            return $this->redirect($response, '/admin/overview');
+        $current = $this->sessions->currentUser($this->pdo);
+        if ($current !== null) {
+            return $this->redirect($response, $this->resolveHome((int)($current['id'] ?? 0)));
         }
         return $this->render($response, 'auth/login.php', [
             'csrfToken' => $this->sessions->csrfToken(),
@@ -96,7 +103,7 @@ final class LoginController
 
             $this->throttle->clear('account', mb_strtolower($username, 'UTF-8'));
             $this->sessions->signIn($account);
-            return $this->redirect($response, '/admin/overview');
+            return $this->redirect($response, $this->resolveHome((int)$account['id']));
         } catch (\Throwable $error) {
             error_log('Qidus sign-in failed; request=' . $requestId . '; type=' . get_class($error));
             return $this->renderError($response, 503, 'Sign-in is temporarily unavailable. Please try again.', $username);
@@ -121,6 +128,14 @@ final class LoginController
         $html = ob_get_clean();
         $response->getBody()->write((string)$html);
         return $response->withHeader('Content-Type', 'text/html; charset=utf-8')->withHeader('Cache-Control', 'no-store, private');
+    }
+
+    private function resolveHome(int $userId): string
+    {
+        if ($this->homeResolver !== null) {
+            return ($this->homeResolver)($userId);
+        }
+        return '/admin/overview';
     }
 
     private function redirect(ResponseInterface $response, string $path): ResponseInterface

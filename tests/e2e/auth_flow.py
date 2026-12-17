@@ -19,6 +19,8 @@ ADMIN_RESET_PASSWORD = "Reset Qidus passphrase 2026!"
 STAFF_USERNAME = "finance_user"
 STAFF_PASSWORD = "Initial staff passphrase 2026!"
 STAFF_RESET_PASSWORD = "Reset staff passphrase 2026!"
+ASSET_USERNAME = "asset_mgr"
+ASSET_PASSWORD = "Initial asset passphrase 2026!"
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -96,6 +98,11 @@ def main():
     assert INSTALL_KEY not in html and ADMIN_INITIAL_PASSWORD not in html and ADMIN_EMAIL not in html
     assert re.search(r'<script\b|\sstyle\s*=|\son[a-z]+\s*=', html, re.I) is None
 
+    # Super Administrator is strictly excluded from the Asset department dashboard.
+    status, headers, body = request(admin, "/asset/dashboard")
+    assert status == 403 and (headers.get("X-Error-Code") or "").startswith("QIDUS-403-"), (status, headers.get("X-Error-Code"))
+    assert 'href="/admin/users"' in body
+
     status, _, html = request(admin, "/admin/users?panel=roles")
     assert status == 200 and "User accounts" in html and "Accounts directory" in html
     assert "Add role" not in html and 'id="roles-drawer"' not in html and "Configured roles" not in html
@@ -166,6 +173,45 @@ def main():
     assert_redirect(request(staff, "/login", {"_csrf": token, "username": STAFF_USERNAME, "password": STAFF_RESET_PASSWORD}), "/admin/overview")
     status, _, _ = request(staff, "/admin/users")
     assert status == 403
+    status, headers, _ = request(staff, "/asset/dashboard")
+    assert status == 403 and (headers.get("X-Error-Code") or "").startswith("QIDUS-403-"), status
+
+    # Provision a dedicated Asset department user using the built-in system role `asset_manager`.
+    status, _, html = request(admin, "/admin/users")
+    assert status == 200 and "asset_manager" in html
+    token = csrf(html)
+    assert_redirect(request(admin, "/admin/users", {
+        "_csrf": token, "action": "create", "display_name": "Asset Test Manager",
+        "username": ASSET_USERNAME, "email": "asset@example.invalid",
+        "password": ASSET_PASSWORD, "password_confirmation": ASSET_PASSWORD,
+        "roles[]": "asset_manager",
+    }), "/admin/users")
+
+    asset = client()
+    status, _, html = request(asset, "/login")
+    token = csrf(html)
+    assert_redirect(request(asset, "/login", {"_csrf": token, "username": ASSET_USERNAME, "password": ASSET_PASSWORD}), "/asset/dashboard")
+    assert_redirect(request(asset, "/asset"), "/asset/dashboard")
+    status, _, html = request(asset, "/asset/dashboard")
+    assert status == 200 and "Asset Dashboard" in html and "Asset &amp; Inventory" in html and "AST-000001" in html
+    assert "/admin/overview" not in html and "/admin/users" not in html and "/finance" not in html
+    assert "SSMS" not in html and "1,620,000" not in html
+    assert re.search(r'<script\b|\sstyle\s*=|\son[a-z]+\s*=', html, re.I) is None
+    status, _, html_year = request(asset, "/asset/dashboard?period=year")
+    assert status == 200 and 'value="year" selected' in html_year and "Current year" in html_year
+
+    for forbidden in ("/admin/overview", "/admin/users"):
+        status, headers, body = request(asset, forbidden)
+        assert status == 403 and (headers.get("X-Error-Code") or "").startswith("QIDUS-403-"), (forbidden, status)
+        assert 'href="/asset/dashboard"' in body, (forbidden, "missing asset dashboard return link")
+
+    status, headers, body = request(asset, "/logout", {"_csrf": "invalid"})
+    assert status == 403 and (headers.get("X-Error-Code") or "").startswith("QIDUS-CSRF-")
+    assert 'href="/asset/dashboard"' in body
+    token = csrf(html)
+    assert_redirect(request(asset, "/logout", {"_csrf": token}), "/login")
+    status, headers, _ = request(asset, "/asset/dashboard")
+    assert status == 303 and headers.get("Location") == "/login", (status, headers.get("Location"))
 
     # Self-reset invalidates the Super Administrator's current session too.
     status, _, html = request(admin, "/admin/users")

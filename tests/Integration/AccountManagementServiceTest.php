@@ -128,6 +128,32 @@ final class AccountManagementServiceTest extends TestCase
         self::assertSame(2, $details[1]['user_count']);
     }
 
+    public function testCannotCombineSuperAdminWithDepartmentRole(): void
+    {
+        $this->pdo->exec("INSERT INTO roles (name,description,is_system) VALUES ('asset_manager','Asset manager',1)");
+
+        try {
+            $this->service->create($this->adminId, 'mixed_user', 'Mixed User', null, 'Valid passphrase 2026!', 'Valid passphrase 2026!', ['super_admin', 'asset_manager'], bin2hex(random_bytes(16)), '127.0.0.1');
+            self::fail('Expected DomainException when mixing super_admin and asset_manager.');
+        } catch (\DomainException $error) {
+            self::assertStringContainsString('technical-only', $error->getMessage());
+        }
+
+        try {
+            $this->service->update($this->adminId, $this->staffId, 'staff_user', 'Staff User', null, ['super_admin', 'asset_manager'], bin2hex(random_bytes(16)), '127.0.0.1');
+            self::fail('Expected DomainException when updating account to mix super_admin and asset_manager.');
+        } catch (\DomainException $error) {
+            self::assertStringContainsString('technical-only', $error->getMessage());
+        }
+
+        try {
+            $this->service->createRole($this->adminId, 'asset_manager', 'Reserved role', bin2hex(random_bytes(16)), '127.0.0.1');
+            self::fail('Expected InvalidArgumentException when creating reserved asset_manager role.');
+        } catch (\InvalidArgumentException $error) {
+            self::assertStringContainsString('reserved', $error->getMessage());
+        }
+    }
+
     private function insertRule(string $type, array $fields): void
     {
         $values = array_pad($fields, 6, '');
