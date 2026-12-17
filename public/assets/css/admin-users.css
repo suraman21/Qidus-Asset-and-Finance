@@ -211,7 +211,7 @@
     background: #0000000d;
 }
 
-/* Create account & Add role drawers */
+/* Create account drawer */
 .um-drawer {
     margin-bottom: 18px;
     scroll-margin-top: 80px;
@@ -960,104 +960,6 @@
     gap: 8px;
 }
 
-/* Configured roles panel */
-.um-roles-panel {
-    margin-bottom: 6px;
-}
-
-.um-panel-head-right {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 10px;
-}
-
-.um-roles-table-wrap {
-    overflow-x: auto;
-}
-
-.um-roles-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-}
-
-.um-roles-table th {
-    padding: 10px 20px;
-    border-bottom: 1px solid var(--sa-line);
-    background: var(--sa-surface-alt);
-    color: var(--sa-muted);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-align: left;
-    text-transform: uppercase;
-    white-space: nowrap;
-}
-
-.um-roles-table th.um-col-right {
-    text-align: right;
-}
-
-.um-roles-table td {
-    padding: 12px 20px;
-    border-bottom: 1px solid var(--sa-line-soft);
-    color: var(--sa-body);
-    vertical-align: middle;
-}
-
-.um-roles-table tbody tr:last-child td {
-    border-bottom: 0;
-}
-
-.um-role-key {
-    color: var(--sa-ink);
-    font-size: 12px;
-    font-weight: 700;
-    white-space: nowrap;
-}
-
-.um-role-key-inner {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-}
-
-.um-role-key svg {
-    width: 14px;
-    height: 14px;
-    color: var(--sa-green);
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.85;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-.um-type-pill {
-    display: inline-flex;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.um-type-pill.is-system {
-    background: #eaf1f7;
-    color: var(--sa-navy);
-}
-
-.um-type-pill.is-custom {
-    background: var(--sa-slate-bg);
-    color: var(--sa-body);
-}
-
-.um-role-desc {
-    font-size: 13px;
-    line-height: 1.45;
-}
-
 /* Responsive */
 @media (max-width: 1180px) {
     .um-list-head,
@@ -1076,43 +978,6 @@
 
     .um-workspace-grid > .um-ws-card:last-child {
         grid-column: 1 / -1;
-    }
-}
-
-@media (max-width: 900px) {
-    .um-roles-table thead {
-        display: none;
-    }
-
-    .um-roles-table,
-    .um-roles-table tbody,
-    .um-roles-table tr,
-    .um-roles-table td {
-        display: block;
-    }
-
-    .um-roles-table tr {
-        padding: 13px 20px;
-        border-bottom: 1px solid var(--sa-line-soft);
-    }
-
-    .um-roles-table tbody tr:last-child {
-        border-bottom: 0;
-    }
-
-    .um-roles-table td {
-        padding: 3px 0;
-        border: 0;
-    }
-
-    .um-roles-table td.um-col-right {
-        text-align: left;
-    }
-
-    .um-roles-table td.um-col-right::before {
-        content: 'Assigned accounts: ';
-        color: var(--sa-muted);
-        font-family: inherit;
     }
 }
 
@@ -1141,8 +1006,7 @@
     .um-toolbar,
     .um-row-body,
     .um-pagination,
-    .um-form,
-    .um-roles-table tr {
+    .um-form {
         padding-left: 16px;
         padding-right: 16px;
     }
@@ -1162,7 +1026,6 @@
 }
 
 @media (max-width: 640px) {
-    .um-roles-panel .sa-panel-head,
     .um-drawer .sa-panel-head {
         flex-wrap: wrap;
     }

@@ -5,6 +5,7 @@ from __future__ import annotations
 import http.cookiejar
 import os
 import re
+import subprocess
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -95,18 +96,34 @@ def main():
     assert INSTALL_KEY not in html and ADMIN_INITIAL_PASSWORD not in html and ADMIN_EMAIL not in html
     assert re.search(r'<script\b|\sstyle\s*=|\son[a-z]+\s*=', html, re.I) is None
 
-    status, _, html = request(admin, "/admin/users")
+    status, _, html = request(admin, "/admin/users?panel=roles")
     assert status == 200 and "User accounts" in html and "Accounts directory" in html
+    assert "Add role" not in html and 'id="roles-drawer"' not in html and "Configured roles" not in html
     assert re.search(r'<script\b|\sstyle\s*=|\son[a-z]+\s*=', html, re.I) is None
-    status, headers, body = request(admin, "/admin/users", {"_csrf": "invalid", "action": "create_role", "role_name": "bad"})
+    status, headers, body = request(admin, "/admin/users", {"_csrf": "invalid", "action": "create", "username": "bad"})
     assert status == 403 and headers.get("Location") is None, (status, headers.get("Location"))
     assert (headers.get("X-Error-Code") or "").startswith("QIDUS-CSRF-"), headers.get("X-Error-Code")
     assert "expired" in body.lower()
     token = csrf(html)
+    # Role creation is intentionally removed from the Super Administrator dashboard.
     assert_redirect(request(admin, "/admin/users", {
         "_csrf": token, "action": "create_role", "role_name": "finance_officer",
-        "role_description": "Created role; deliberately has no permissions",
+        "role_description": "Should not be created from dashboard",
     }), "/admin/users")
+    status, _, html = request(admin, "/admin/users")
+    assert status == 200 and "Invalid account action." in html
+
+    # Seed a default-deny system role directly into the disposable E2E database
+    # to mirror how application roles are provisioned during development/migrations.
+    seed_php = (
+        "$p = new PDO("
+        "'mysql:host=' . getenv('DB_HOST') . ';port=' . (getenv('DB_PORT') ?: '3306') . ';dbname=' . getenv('DB_NAME') . ';charset=utf8mb4', "
+        "getenv('DB_USER'), getenv('DB_PASSWORD'), "
+        "[PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);"
+        "$s = $p->prepare('INSERT IGNORE INTO roles (name, description, is_system) VALUES (:n, :d, 0)');"
+        "$s->execute(['n' => 'finance_officer', 'd' => 'Seeded default-deny test role']);"
+    )
+    subprocess.run(["php", "-r", seed_php], check=True)
 
     status, _, html = request(admin, "/admin/users")
     token = csrf(html)

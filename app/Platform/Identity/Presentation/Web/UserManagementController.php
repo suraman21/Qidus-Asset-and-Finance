@@ -20,7 +20,6 @@ use Throwable;
 final class UserManagementController
 {
     private const RESOURCE = 'platform:identity:accounts';
-    private const ROLES_RESOURCE = 'platform:identity:roles';
     private const OVERVIEW_RESOURCE = 'platform:system:overview';
     private const PAGE_SIZE = 25;
 
@@ -53,7 +52,7 @@ final class UserManagementController
         }
         $requestedPage = max(1, (int)($query['page'] ?? 1));
         $requestedPanel = is_string($query['panel'] ?? null) ? trim($query['panel']) : '';
-        if (!in_array($requestedPanel, ['create', 'roles'], true)) {
+        if ($requestedPanel !== 'create') {
             $requestedPanel = '';
         }
 
@@ -80,8 +79,8 @@ final class UserManagementController
         $openPanel = $requestedPanel;
         $openUserId = 0;
         if (is_array($flash)) {
-            if ($openPanel === '' && is_string($flash['open_panel'] ?? null) && in_array($flash['open_panel'], ['create', 'roles'], true)) {
-                $openPanel = $flash['open_panel'];
+            if ($openPanel === '' && ($flash['open_panel'] ?? null) === 'create') {
+                $openPanel = 'create';
             }
             if (is_int($flash['open_user_id'] ?? null) && $flash['open_user_id'] > 0) {
                 $openUserId = $flash['open_user_id'];
@@ -94,7 +93,6 @@ final class UserManagementController
             'update' => $this->authorizer->allows($actorId, self::RESOURCE, 'update'),
             'deactivate' => $this->authorizer->allows($actorId, self::RESOURCE, 'deactivate'),
             'reset' => $this->authorizer->allows($actorId, self::RESOURCE, 'reset'),
-            'create_role' => $this->authorizer->allows($actorId, self::ROLES_RESOURCE, 'create'),
         ];
 
         $html = self::renderHtml(
@@ -135,7 +133,6 @@ final class UserManagementController
         $action = $data['action'] ?? null;
         $requiredAction = match ($action) {
             'create' => 'create',
-            'create_role' => 'role_create',
             'update' => 'update',
             'deactivate', 'activate' => 'deactivate',
             'reset_password' => 'reset',
@@ -144,10 +141,8 @@ final class UserManagementController
         if ($requiredAction === '') {
             return $this->redirectWithMessage($response, 'Invalid account action.', true);
         }
-        $resource = $action === 'create_role' ? self::ROLES_RESOURCE : self::RESOURCE;
-        $permissionAction = $action === 'create_role' ? 'create' : $requiredAction;
         try {
-            $this->authorization->require($actorId, $resource, $permissionAction);
+            $this->authorization->require($actorId, self::RESOURCE, $requiredAction);
         } catch (AccessDeniedException) {
             return $this->forbiddenErrorPage($response, $actorId);
         }
@@ -173,16 +168,6 @@ final class UserManagementController
         $ip = $_SERVER['REMOTE_ADDR'] ?? null;
         try {
             switch ($action) {
-                case 'create_role':
-                    $this->accounts->createRole(
-                        $actorId,
-                        $this->stringField($data, 'role_name'),
-                        $this->optionalString($data['role_description'] ?? null) ?? '',
-                        $requestId,
-                        is_string($ip) ? $ip : null,
-                    );
-                    $message = 'Role created with no permissions. Authorization remains default-deny.';
-                    break;
                 case 'create':
                     $roles = $this->stringList($data['roles'] ?? []);
                     $this->accounts->create(
@@ -248,11 +233,7 @@ final class UserManagementController
             return $this->redirectWithMessage($response, $message);
         } catch (Throwable $error) {
             $isUserError = $error instanceof \DomainException || $error instanceof \InvalidArgumentException;
-            $openPanel = match ($action) {
-                'create' => 'create',
-                'create_role' => 'roles',
-                default => null,
-            };
+            $openPanel = $action === 'create' ? 'create' : null;
             $openUserId = ($openPanel === null && is_int($targetId) && $targetId > 0) ? $targetId : null;
             return $this->redirectWithMessage(
                 $response,

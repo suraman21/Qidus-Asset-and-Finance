@@ -152,12 +152,11 @@ $brandHref = $canViewOverview ? '/admin/overview' : '/admin/users';
                     <summary class="sa-nav-summary">
                         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#key"></use></svg>
                         <span>More identity &amp; access</span>
-                        <small>4</small>
+                        <small>3</small>
                         <svg class="sa-chevron" aria-hidden="true"><use href="<?= $iconSprite ?>#chevron"></use></svg>
                     </summary>
                     <div class="sa-nav-sublist">
                         <span class="sa-nav-subitem" aria-disabled="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#users"></use></svg><span>Sessions &amp; devices</span><small>Planned</small></span>
-                        <span class="sa-nav-subitem" aria-disabled="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#tag"></use></svg><span>Platform roles</span><small>Planned</small></span>
                         <span class="sa-nav-subitem" aria-disabled="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#shield"></use></svg><span>Permission catalogue</span><small>Planned</small></span>
                         <span class="sa-nav-subitem" aria-disabled="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#key"></use></svg><span>Authentication policies</span><small>Planned</small></span>
                     </div>
