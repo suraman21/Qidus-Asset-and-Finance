@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Core\Config\Settings;
 use App\Core\Database\PdoFactory;
+use App\Core\Errors\ErrorPage;
+use App\Core\Security\AccessDeniedException;
 use App\Platform\Access\AuthorizationGuard;
 use App\Platform\Access\CasbinAuthorizer;
 use App\Platform\Audit\SecurityAuditWriter;
@@ -13,32 +15,146 @@ use App\Platform\Identity\Authentication\SessionManager;
 use App\Platform\Identity\Presentation\Web\InstallerController;
 use App\Platform\Identity\Presentation\Web\LoginController;
 use App\Platform\Identity\Presentation\Web\UserManagementController;
-use App\Core\Security\AccessDeniedException;
-use DI\ContainerBuilder;
+use PDO;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Slim\Exception\HttpMethodNotAllowedException;
+use Slim\Exception\HttpNotFoundException;
 use Slim\Factory\AppFactory;
 use Slim\Psr7\Response;
+use Throwable;
 
-$autoload = dirname(__DIR__) . '/vendor/autoload.php';
-if (!is_file($autoload)) {
+$projectRoot = dirname(__DIR__);
+$newErrorCode = static function (string $category): string {
+    try {
+        $token = strtoupper(bin2hex(random_bytes(8)));
+    } catch (Throwable) {
+        $token = strtoupper(substr(hash('sha256', uniqid('', true)), 0, 16));
+    }
+    return 'QIDUS-' . strtoupper($category) . '-' . $token;
+};
+
+// Require these dependency-free error/asset helpers directly so stale Composer
+// class maps cannot break error rendering after a source-only deployment.
+try {
+    require_once $projectRoot . '/app/Core/Http/AssetUrl.php';
+    require_once $projectRoot . '/app/Core/Errors/ErrorPage.php';
+} catch (Throwable $error) {
+    $referenceCode = $newErrorCode('DEP');
+    error_log('QIDUS startup failure ' . json_encode([
+        'reference' => $referenceCode,
+        'reason' => 'error_support_files_unavailable',
+        'exception' => get_class($error),
+        'file' => basename($error->getFile()),
+        'line' => $error->getLine(),
+    ], JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES));
     http_response_code(503);
-    header('Content-Type: text/plain; charset=utf-8');
-    header('Cache-Control: no-store');
-    echo 'Qidus dependencies have not been installed for this release.';
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-store, private');
+    header('X-Error-Code: ' . $referenceCode);
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: DENY');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header("Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src 'none'; style-src 'none'");
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Qidus temporarily unavailable</title></head><body><main><h1>Qidus is temporarily unavailable</h1><p>The application release is incomplete. Please contact your system administrator.</p><p>Reference code: <code>' . htmlspecialchars($referenceCode, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</code></p><p><a href="/">Try again</a></p></main></body></html>';
     exit;
 }
-require $autoload;
 
-$settings = Settings::fromEnvironment();
-$isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
-if ($settings->isProduction() && !$isHttps) {
-    http_response_code(400);
-    header('Content-Type: text/plain; charset=utf-8');
-    header('Cache-Control: no-store');
-    echo 'HTTPS is required.';
+$securityHeaders = static function (): void {
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: DENY');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+    header('X-Robots-Tag: noindex, nofollow');
+    header("Content-Security-Policy: default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'none'; style-src 'self'");
+    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+        header('Strict-Transport-Security: max-age=15552000');
+    }
+};
+
+$logFailure = static function (string $referenceCode, Throwable $error, string $method = 'GET', string $path = '/'): void {
+    $safeMessage = preg_replace('/[\r\n\t]+/', ' ', $error->getMessage()) ?? 'unavailable';
+    $record = [
+        'reference' => $referenceCode,
+        'exception' => get_class($error),
+        'message' => substr($safeMessage, 0, 500),
+        'file' => basename($error->getFile()),
+        'line' => $error->getLine(),
+        'method' => $method,
+        'path' => $path,
+    ];
+    error_log('QIDUS application failure ' . json_encode($record, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES));
+};
+
+$emitStartupError = static function (
+    int $status,
+    string $referenceCode,
+    string $title,
+    string $message,
+    ?string $actionUrl,
+    ?string $actionLabel,
+    string $helpText = 'If the problem continues, contact your system administrator and provide the reference code above.',
+) use ($securityHeaders): never {
+    http_response_code($status);
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-store, private');
+    if ($status === 503) {
+        header('Retry-After: 60');
+    }
+    header('X-Error-Code: ' . $referenceCode);
+    $securityHeaders();
+    echo ErrorPage::html($referenceCode, $title, $message, $actionUrl, $actionLabel, $helpText);
     exit;
+};
+
+$logStartupFailure = static function (string $referenceCode, string $reason): void {
+    error_log('QIDUS startup failure ' . json_encode([
+        'reference' => $referenceCode,
+        'reason' => $reason,
+        'path' => parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/',
+    ], JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES));
+};
+
+$autoload = $projectRoot . '/vendor/autoload.php';
+if (!is_file($autoload)) {
+    $referenceCode = $newErrorCode('DEP');
+    $logStartupFailure($referenceCode, 'composer_autoload_missing');
+    $emitStartupError(
+        503,
+        $referenceCode,
+        'Qidus is not ready yet',
+        'The application dependencies are not installed for this release.',
+        '/',
+        'Try again',
+        'If this message continues, ask the system administrator to complete the release setup and provide the reference code above.',
+    );
 }
 try {
-    $builder = new ContainerBuilder();
+    require $autoload;
+} catch (Throwable $error) {
+    $referenceCode = $newErrorCode('DEP');
+    $logFailure($referenceCode, $error);
+    $emitStartupError(503, $referenceCode, 'Qidus could not start', 'The application release could not load its dependencies.', '/', 'Try again');
+}
+
+try {
+    $settings = Settings::fromEnvironment();
+    $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    if ($settings->isProduction() && !$isHttps) {
+        $referenceCode = $newErrorCode('SEC');
+        $logStartupFailure($referenceCode, 'https_required');
+        $emitStartupError(
+            400,
+            $referenceCode,
+            'Secure connection required',
+            'For your security, this application is available only over HTTPS. Change the site address to begin with https://, then reload.',
+            null,
+            null,
+            'If you are already using HTTPS, ask your hosting administrator to check how the web server reports secure requests to PHP. Reference code: ' . $referenceCode,
+        );
+    }
+
+    $builder = new DI\ContainerBuilder();
     $builder->addDefinitions([
         Settings::class => $settings,
         PDO::class => static fn() => PdoFactory::create($settings),
@@ -49,32 +165,133 @@ try {
     $sessions = $container->get(SessionManager::class);
     $sessions->start($settings);
 } catch (Throwable $error) {
-    error_log('Qidus bootstrap unavailable; type=' . get_class($error));
-    http_response_code(503);
-    header('Content-Type: text/plain; charset=utf-8');
-    header('Cache-Control: no-store');
-    echo 'Qidus is temporarily unavailable. Verify the application environment and database connection.';
-    exit;
+    $referenceCode = $newErrorCode('BOOT');
+    $path = parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/';
+    $logFailure($referenceCode, $error, (string)($_SERVER['REQUEST_METHOD'] ?? 'GET'), $path);
+    $emitStartupError(
+        503,
+        $referenceCode,
+        'Qidus is temporarily unavailable',
+        'We could not connect to the services needed to start this page. Please try again shortly.',
+        '/',
+        'Try again',
+        'If the problem continues, contact your system administrator and share this reference code: ' . $referenceCode,
+    );
 }
 
-header('X-Content-Type-Options: nosniff');
-header('X-Frame-Options: DENY');
-header('Referrer-Policy: strict-origin-when-cross-origin');
-header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
-if ($isHttps) {
-    header('Strict-Transport-Security: max-age=15552000');
+$securityHeaders();
+try {
+    $app = AppFactory::create();
+    $app->addRoutingMiddleware();
+    $errorMiddleware = $app->addErrorMiddleware(false, false, false);
+} catch (Throwable $error) {
+    $referenceCode = $newErrorCode('DEP');
+    $logFailure($referenceCode, $error);
+    $emitStartupError(503, $referenceCode, 'Qidus could not start', 'A required application component could not be loaded.', '/', 'Try again');
 }
-header("Content-Security-Policy: default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self'");
 
-$app = AppFactory::create();
-$app->addRoutingMiddleware();
-$app->addErrorMiddleware(false, false, false);
+$errorResponse = static function (
+    ResponseInterface $response,
+    int $status,
+    string $referenceCode,
+    string $title,
+    string $message,
+    ?string $actionUrl,
+    ?string $actionLabel,
+    string $helpText = 'If the problem continues, contact your system administrator and provide the reference code above.',
+): ResponseInterface {
+    $response->getBody()->write(ErrorPage::html($referenceCode, $title, $message, $actionUrl, $actionLabel, $helpText));
+    $response = $response
+        ->withStatus($status)
+        ->withHeader('Content-Type', 'text/html; charset=utf-8')
+        ->withHeader('Cache-Control', 'no-store, private')
+        ->withHeader('X-Error-Code', $referenceCode)
+        ->withHeader('X-Content-Type-Options', 'nosniff')
+        ->withHeader('X-Frame-Options', 'DENY')
+        ->withHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+        ->withHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+        ->withHeader('X-Robots-Tag', 'noindex, nofollow')
+        ->withHeader('Content-Security-Policy', "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'none'; style-src 'self'");
+    if ($status === 503) {
+        $response = $response->withHeader('Retry-After', '60');
+    }
+    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+        $response = $response->withHeader('Strict-Transport-Security', 'max-age=15552000');
+    }
+    return $response;
+};
 
-$audit = new SecurityAuditWriter($pdo);
-$rateKey = $settings->get('QIDUS_RATE_LIMIT_KEY', '');
-$throttle = new LoginThrottle($pdo, (string)$rateKey);
-$installer = new InstallerController($pdo, $settings, $sessions, $audit, $throttle);
-$login = new LoginController($pdo, $sessions, $throttle, $audit, $settings);
+$errorMiddleware->setDefaultErrorHandler(
+    static function (
+        ServerRequestInterface $request,
+        Throwable $exception,
+        bool $displayErrorDetails,
+        bool $logErrors,
+        bool $logErrorDetails,
+    ) use ($newErrorCode, $logFailure, $errorResponse): ResponseInterface {
+        $referenceCode = $newErrorCode('APP');
+        $logFailure($referenceCode, $exception, $request->getMethod(), $request->getUri()->getPath());
+        return $errorResponse(
+            new Response(),
+            500,
+            $referenceCode,
+            'Something went wrong',
+            'Qidus could not complete this request. Your account information has not been shown on this error page.',
+            '/',
+            'Return to start',
+        );
+    }
+);
+
+$errorMiddleware->setErrorHandler(
+    HttpNotFoundException::class,
+    static function (ServerRequestInterface $request, Throwable $exception, bool $displayErrorDetails, bool $logErrors, bool $logErrorDetails) use ($newErrorCode, $errorResponse): ResponseInterface {
+        $referenceCode = $newErrorCode('404');
+        return $errorResponse(
+            new Response(),
+            404,
+            $referenceCode,
+            'Page not found',
+            'The address may be incorrect, or this page may have moved.',
+            '/login',
+            'Go to sign in',
+            'Check the address and try again. If you followed a link from inside Qidus, contact your administrator and share the reference code.',
+        );
+    }
+);
+
+$errorMiddleware->setErrorHandler(
+    HttpMethodNotAllowedException::class,
+    static function (ServerRequestInterface $request, Throwable $exception, bool $displayErrorDetails, bool $logErrors, bool $logErrorDetails) use ($newErrorCode, $errorResponse): ResponseInterface {
+        $referenceCode = $newErrorCode('405');
+        $response = $errorResponse(
+            new Response(),
+            405,
+            $referenceCode,
+            'Action not available',
+            'This page does not support that kind of request. Return to the sign-in page and try the action again.',
+            '/login',
+            'Go to sign in',
+        );
+        if ($exception instanceof HttpMethodNotAllowedException) {
+            $response = $response->withHeader('Allow', implode(', ', $exception->getAllowedMethods()));
+        }
+        return $response;
+    }
+);
+
+try {
+    $audit = new SecurityAuditWriter($pdo);
+    $rateKey = $settings->get('QIDUS_RATE_LIMIT_KEY', '');
+    $throttle = new LoginThrottle($pdo, (string)$rateKey);
+    $installer = new InstallerController($pdo, $settings, $sessions, $audit, $throttle);
+    $login = new LoginController($pdo, $sessions, $throttle, $audit, $settings);
+} catch (Throwable $error) {
+    $referenceCode = $newErrorCode('BOOT');
+    $logFailure($referenceCode, $error, (string)($_SERVER['REQUEST_METHOD'] ?? 'GET'), parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
+    $emitStartupError(503, $referenceCode, 'Qidus is temporarily unavailable', 'We could not prepare the services needed to handle this page.', '/', 'Try again');
+}
+
 $installed = false;
 try {
     $installed = (int)$pdo->query('SELECT COUNT(*) FROM installation_state WHERE id=1')->fetchColumn() === 1;
@@ -89,18 +306,27 @@ $app->get('/login', static function ($request, $response) use ($installed, $logi
     return $installed ? $login->show($request, $response) : $response->withStatus(303)->withHeader('Location', '/install');
 });
 $app->post('/login', [$login, 'signIn']);
-$app->post('/logout', static function ($request, $response) use ($sessions) {
+$app->post('/logout', static function ($request, $response) use ($sessions, $newErrorCode, $errorResponse) {
     $body = $request->getParsedBody();
     $body = is_array($body) ? $body : [];
     if (!$sessions->validCsrf($body['_csrf'] ?? null)) {
-        return $response->withStatus(403)->withHeader('Cache-Control', 'no-store');
+        $referenceCode = $newErrorCode('CSRF');
+        return $errorResponse(
+            $response,
+            403,
+            $referenceCode,
+            'This form has expired',
+            'For your security, we did not complete the sign-out request. Reload the page and try again.',
+            '/admin/users',
+            'Return to account management',
+        );
     }
     $sessions->signOut();
     return $response->withStatus(303)->withHeader('Location', '/login')->withHeader('Cache-Control', 'no-store');
 });
 
 if ($installed) {
-    $authorizer = new CasbinAuthorizer($pdo, dirname(__DIR__) . '/config/casbin-model.conf');
+    $authorizer = new CasbinAuthorizer($pdo, $projectRoot . '/config/casbin-model.conf');
     $guard = new AuthorizationGuard($pdo, $sessions, $authorizer);
     $accountService = new AccountManagementService($pdo, $audit);
     $users = new UserManagementController($pdo, $sessions, $guard, $accountService, $throttle);
@@ -108,16 +334,26 @@ if ($installed) {
     $app->post('/admin/users', [$users, 'mutate']);
 }
 
-$app->add(static function ($request, $handler) {
+$app->add(static function ($request, $handler) use ($newErrorCode, $errorResponse) {
     try {
         return $handler->handle($request);
-    } catch (AccessDeniedException $error) {
-        $response = new Response();
-        if (empty($_SESSION['user_id'])) {
-            return $response->withStatus(303)->withHeader('Location', '/login')->withHeader('Cache-Control', 'no-store');
-        }
-        $response->getBody()->write('Access denied.');
-        return $response->withStatus(403)->withHeader('Content-Type', 'text/plain; charset=utf-8')->withHeader('Cache-Control', 'no-store');
+    } catch (AccessDeniedException) {
+        $referenceCode = $newErrorCode('403');
+        $authenticated = !empty($_SESSION['user_id']);
+        return $errorResponse(
+            new Response(),
+            403,
+            $referenceCode,
+            'You do not have access to this page',
+            $authenticated
+                ? 'Your current account is not authorized to perform this action.'
+                : 'Sign in with an authorized account to continue.',
+            $authenticated ? null : '/login',
+            $authenticated ? null : 'Go to sign in',
+            $authenticated
+                ? 'Contact your Super Administrator if you believe your account should have access. Share the reference code above.'
+                : 'If you already signed in, your session may have expired. Reference code: ' . $referenceCode,
+        );
     }
 });
 
