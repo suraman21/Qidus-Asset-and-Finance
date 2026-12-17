@@ -67,7 +67,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
         self::assertTrue($authorizer->allows($this->adminId, 'platform:system:overview', 'view'));
         self::assertFalse($authorizer->allows($this->staffId, 'platform:system:overview', 'view'));
 
-        $audit = $this->pdo->query("SELECT metadata_json FROM security_audit_events WHERE event_type='identity.schema.upgraded'")->fetchColumn();
+        $audit = $this->pdo->query("SELECT metadata FROM security_audit_events WHERE event_type='identity.schema.upgraded'")->fetchColumn();
         self::assertIsString($audit);
         $meta = json_decode($audit, true, 512, JSON_THROW_ON_ERROR);
         self::assertSame(['from' => '1.0.0', 'to' => '1.1.0', 'policies_added' => 1], $meta);
@@ -100,7 +100,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
             (int)$this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='super_admin' AND v1='platform:system:overview'")->fetchColumn()
         );
         $meta = json_decode(
-            (string)$this->pdo->query("SELECT metadata_json FROM security_audit_events WHERE event_type='identity.schema.upgraded'")->fetchColumn(),
+            (string)$this->pdo->query("SELECT metadata FROM security_audit_events WHERE event_type='identity.schema.upgraded'")->fetchColumn(),
             true,
             512,
             JSON_THROW_ON_ERROR,
