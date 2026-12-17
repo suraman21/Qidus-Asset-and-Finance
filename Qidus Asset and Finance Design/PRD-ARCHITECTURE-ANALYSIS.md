@@ -89,7 +89,7 @@ The architecture/PRD list candidates including Slim 4, PHP-DI, Phinx, PDO, Casbi
 The 14 listed roles are a starting vocabulary. The PRD correctly says role names alone do not grant access and calls for a detailed permission matrix. Need define role combinations, scopes (organization/department/record/amount), delegation, approval levels, self-approval and maker-checker rules. Organization Administrator and Super Administrator explicitly do not automatically get business permissions; enforce this in backend policy and tests, not just navigation.
 
 ### Auth/session gaps to resolve
-Username policy/case normalization, password reset without required email, lockout/rate-limit thresholds, session expiry/rotation, CSRF/session fixation controls, API token expiry/refresh rotation/reuse detection, device identity, MFA enrollment/recovery, privileged-account enforcement, and emergency access lifecycle. No ambiguous “admin bypass” should be created for support.
+Username policy/case normalization, password reset without required email, lockout/rate-limit thresholds, session expiry/rotation, CSRF/session fixation controls, API token expiry/refresh rotation/reuse detection, device identity, privileged-account enforcement, and emergency access lifecycle. **Owner decision (17 Dec 2026): MFA is not used at launch or generally; treat MFA as out of scope unless the owner explicitly revises this decision.** No ambiguous “admin bypass” should be created for support.
 
 ### Workflow contract
 Symfony Workflow (candidate) handles state transitions, but it does not alone define approval routing/business policy. The platform approval service needs explicit approver resolution, sequential/parallel semantics, amount thresholds, delegation, quorum, returns vs rejection, cancellation, resubmission, immutable decisions and notification failure handling. A transition should authorize actor, state, scope and version atomically.
@@ -130,7 +130,7 @@ The PRD enumerates additional destinations not fully evidenced by those screens 
 - Decide production support policy and minimum PHP runtime; run the environment checker on the actual target.
 
 ### Gate 1 — before identity/platform screens and API authorization
-- OD-05 auth adapter/reset; OD-06 MFA; OD-07 role/permission matrix; OD-08 approval semantics; OD-22 organization-admin user visibility.
+- OD-05 auth adapter/reset; OD-07 role/permission matrix; OD-08 approval semantics; OD-22 organization-admin user visibility. MFA is explicitly out of scope per owner decision.
 - Specify session/token lifecycle, privilege boundaries, maker-checker and audit invariants.
 
 ### Gate 2 — before Finance implementation
@@ -147,7 +147,7 @@ The PRD enumerates additional destinations not fully evidenced by those screens 
 
 ## 10. Contradictions, ambiguities and underspecified requirements
 
-1. **MFA:** architecture baseline says “optional later; not a launch dependency”; PRD says MFA is strongly recommended for Super Administrator/privileged accounts and lists selection as pending. Resolve launch policy explicitly.
+1. **MFA (resolved by owner):** although the PRD recommends MFA for privileged accounts and the architecture defers it, the owner has decided MFA is not used at launch or generally. Do not implement or plan an MFA flow unless this decision is explicitly changed.
 2. **Target PHP:** PRD says 8.3 or later subject to validation; architecture text prefers 8.5 and requires supported branch at launch. Clarify minimum supported runtime vs preferred build/test runtime. Version dates in the PDF must be rechecked at release, not copied as evergreen truth.
 3. **Date persistence/API:** architecture says explicit Ethiopian Y/M/D (or equivalent); PRD demands canonical strategy but leaves it open. Choose one schema and wire contract; avoid mixed Gregorian ISO business dates and Ethiopian display dates.
 4. **Workflow engine vs approval service:** boundaries are described but contract and ownership of state guards, approval decisions and transition transaction are not specified.
