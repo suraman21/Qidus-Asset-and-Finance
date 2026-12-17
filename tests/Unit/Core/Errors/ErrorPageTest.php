@@ -58,5 +58,25 @@ final class ErrorPageTest extends TestCase
         self::assertStringContainsString('Use HTTPS and reload.', $html);
         self::assertStringContainsString('Open the HTTPS version of the site.', $html);
         self::assertStringNotContainsString('class="error-action"', $html);
+        self::assertStringNotContainsString('action="/logout"', $html);
+    }
+
+    public function testRendersOptionalEscapedSignOutFormAlongsidePrimaryAction(): void
+    {
+        $html = ErrorPage::html(
+            'QIDUS-403-ABC123',
+            'You do not have access to this page',
+            'Your current account is not authorized.',
+            '/admin/users',
+            'Go to user accounts',
+            'Contact your Super Administrator.',
+            'tok"en<123>',
+        );
+
+        self::assertStringContainsString('class="error-actions"', $html);
+        self::assertStringContainsString('href="/admin/users"', $html);
+        self::assertStringContainsString('method="post" action="/logout"', $html);
+        self::assertStringContainsString('value="tok&quot;en&lt;123&gt;"', $html);
+        self::assertStringContainsString('Sign out', $html);
     }
 }

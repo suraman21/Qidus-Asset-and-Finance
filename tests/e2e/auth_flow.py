@@ -96,7 +96,12 @@ def main():
     assert re.search(r'<script\b|\sstyle\s*=|\son[a-z]+\s*=', html, re.I) is None
 
     status, _, html = request(admin, "/admin/users")
-    assert status == 200 and "User accounts" in html
+    assert status == 200 and "User accounts" in html and "Accounts directory" in html
+    assert re.search(r'<script\b|\sstyle\s*=|\son[a-z]+\s*=', html, re.I) is None
+    status, headers, body = request(admin, "/admin/users", {"_csrf": "invalid", "action": "create_role", "role_name": "bad"})
+    assert status == 403 and headers.get("Location") is None, (status, headers.get("Location"))
+    assert (headers.get("X-Error-Code") or "").startswith("QIDUS-CSRF-"), headers.get("X-Error-Code")
+    assert "expired" in body.lower()
     token = csrf(html)
     assert_redirect(request(admin, "/admin/users", {
         "_csrf": token, "action": "create_role", "role_name": "finance_officer",
@@ -112,13 +117,17 @@ def main():
         "roles[]": "finance_officer",
     }), "/admin/users")
 
+    status, _, filtered = request(admin, "/admin/users?q=finance_user&status=active")
+    assert status == 200 and "finance_user" in filtered and "@root_admin" not in filtered
+
     staff = client()
     status, _, html = request(staff, "/login")
     token = csrf(html)
     assert_redirect(request(staff, "/login", {"_csrf": token, "username": STAFF_USERNAME, "password": STAFF_PASSWORD}), "/admin/overview")
-    status, headers, _ = request(staff, "/admin/overview")
+    status, headers, body = request(staff, "/admin/overview")
     assert status == 403, f"Default-deny role unexpectedly entered technical account screen: {status}"
     assert (headers.get("X-Error-Code") or "").startswith("QIDUS-403-"), headers.get("X-Error-Code")
+    assert 'action="/logout"' in body and "Sign out" in body
 
     # An admin reset invalidates the account's existing browser session.
     status, _, html = request(admin, "/admin/users")

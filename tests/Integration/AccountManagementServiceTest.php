@@ -83,6 +83,51 @@ final class AccountManagementServiceTest extends TestCase
         self::assertContains('finance_officer', $roles);
     }
 
+    public function testDuplicateUsernameAndRoleThrowFriendlyDomainException(): void
+    {
+        try {
+            $this->service->create($this->adminId, 'STAFF_USER', 'Duplicate', null, 'Valid passphrase 2026!', 'Valid passphrase 2026!', ['staff'], bin2hex(random_bytes(16)), '127.0.0.1');
+            self::fail('Expected DomainException for duplicate username.');
+        } catch (\DomainException $error) {
+            self::assertStringContainsString('already in use', $error->getMessage());
+        }
+
+        try {
+            $this->service->createRole($this->adminId, 'staff', 'Duplicate role', bin2hex(random_bytes(16)), '127.0.0.1');
+            self::fail('Expected DomainException for duplicate role.');
+        } catch (\DomainException $error) {
+            self::assertStringContainsString('already exists', $error->getMessage());
+        }
+    }
+
+    public function testFiltersEscapeWildcardsAndReturnCountsSummaryAndRoleDetails(): void
+    {
+        $this->pdo->exec("UPDATE users SET status='disabled', last_login_at='2026-12-17 09:30:00.000000' WHERE id=" . $this->staffId);
+        $this->service->create($this->adminId, 'pct_user', '100% Auditor', null, 'Valid passphrase 2026!', 'Valid passphrase 2026!', ['staff'], bin2hex(random_bytes(16)), '127.0.0.1');
+
+        self::assertSame(3, $this->service->countAccounts());
+        self::assertSame(1, $this->service->countAccounts(null, 'disabled', null));
+        self::assertSame(2, $this->service->countAccounts(null, null, 'staff'));
+        self::assertSame(1, $this->service->countAccounts('100%', null, null));
+
+        $disabled = $this->service->listAccounts(25, 0, null, 'disabled', 'staff');
+        self::assertCount(1, $disabled);
+        self::assertSame('staff_user', $disabled[0]['username']);
+        self::assertSame('2026-12-17 09:30 UTC', $disabled[0]['last_login_at']);
+        self::assertNotNull($disabled[0]['created_at']);
+
+        $summary = $this->service->summaryCounts();
+        self::assertSame(['total' => 3, 'active' => 2, 'disabled' => 1, 'locked' => 0, 'super_admins_active' => 1, 'roles' => 2], $summary);
+
+        $details = $this->service->configuredRoleDetails();
+        self::assertSame('super_admin', $details[0]['name']);
+        self::assertTrue($details[0]['is_system']);
+        self::assertSame(1, $details[0]['user_count']);
+        self::assertSame('staff', $details[1]['name']);
+        self::assertFalse($details[1]['is_system']);
+        self::assertSame(2, $details[1]['user_count']);
+    }
+
     private function insertRule(string $type, array $fields): void
     {
         $values = array_pad($fields, 6, '');
