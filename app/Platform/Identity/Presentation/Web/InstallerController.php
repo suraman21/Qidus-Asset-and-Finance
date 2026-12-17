@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Platform\Identity\Presentation\Web;
 
 use App\Core\Config\Settings;
+use App\Platform\Access\PlatformPolicyUpgrader;
 use App\Platform\Audit\SecurityAuditWriter;
 use App\Platform\Identity\Authentication\LoginThrottle;
 use App\Platform\Identity\Authentication\SessionManager;
@@ -125,9 +126,22 @@ final class InstallerController
                     $this->insertPolicy('p', ['super_admin','platform:identity:roles',$action]);
                 }
                 $this->insertPolicy('p', ['super_admin','platform:system:overview','view']);
+                $assetRole = $this->pdo->prepare(
+                    'INSERT INTO roles (name,description,is_system) VALUES (:name,:description,1)'
+                );
+                $assetRole->execute([
+                    'name' => PlatformPolicyUpgrader::ASSET_MANAGER_ROLE,
+                    'description' => PlatformPolicyUpgrader::ASSET_MANAGER_DESCRIPTION,
+                ]);
+                $this->insertPolicy('p', [
+                    PlatformPolicyUpgrader::ASSET_MANAGER_ROLE,
+                    PlatformPolicyUpgrader::ASSETS_DASHBOARD_RESOURCE,
+                    'view',
+                ]);
+                PlatformPolicyUpgrader::seedDefaultAssetSequences($this->pdo);
                 $this->audit->record($userId, 'identity.installation.bootstrap_completed', 'user', (string)$userId, 'success', $requestId, is_string($ip) ? $ip : null);
-                $state = $this->pdo->prepare("INSERT INTO installation_state (id,installed_at,installed_by_user_id,schema_version) VALUES (1,UTC_TIMESTAMP(6),:user,'1.1.0')");
-                $state->execute(['user' => $userId]);
+                $state = $this->pdo->prepare('INSERT INTO installation_state (id,installed_at,installed_by_user_id,schema_version) VALUES (1,UTC_TIMESTAMP(6),:user,:version)');
+                $state->execute(['user' => $userId, 'version' => PlatformPolicyUpgrader::CURRENT_SCHEMA_VERSION]);
                 $this->pdo->commit();
             } catch (Throwable $error) {
                 if ($this->pdo->inTransaction()) { $this->pdo->rollBack(); }
@@ -163,6 +177,8 @@ final class InstallerController
                 $this->pdo->exec($statement);
             }
         }
+        require_once dirname(__DIR__, 3) . '/Access/PlatformPolicyUpgrader.php';
+        PlatformPolicyUpgrader::ensureAssetSchema($this->pdo);
     }
 
     private function isInstalled(): bool

@@ -12,6 +12,9 @@ use Throwable;
 /** Super Administrator use cases. Authorization is enforced by the route layer. */
 final class AccountManagementService
 {
+    /** Built-in department roles that stay strictly separated from technical super_admin. */
+    private const DEPARTMENT_ROLES = ['asset_manager'];
+
     public function __construct(
         private readonly PDO $pdo,
         private readonly SecurityAuditWriter $audit,
@@ -22,7 +25,7 @@ final class AccountManagementService
     {
         $name = strtolower(trim($name));
         $description = trim($description);
-        if (!preg_match('/^[a-z][a-z0-9_]{1,79}$/D', $name) || $name === 'super_admin') {
+        if (!preg_match('/^[a-z][a-z0-9_]{1,79}$/D', $name) || $name === 'super_admin' || in_array($name, self::DEPARTMENT_ROLES, true)) {
             throw new \InvalidArgumentException('Role name must be 2–80 lowercase letters, numbers or underscores; reserved role names are not allowed.');
         }
         if (mb_strlen($description, 'UTF-8') > 255) {
@@ -55,6 +58,7 @@ final class AccountManagementService
         if ($roles === []) {
             throw new \InvalidArgumentException('Assign at least one configured role.');
         }
+        $this->assertNoPrivilegedDepartmentMix($roles);
 
         try {
             return $this->transaction(function () use ($actorId, $username, $displayName, $email, $password, $roles, $requestId, $ip): int {
@@ -93,6 +97,7 @@ final class AccountManagementService
         if ($roles === []) {
             throw new \InvalidArgumentException('Assign at least one configured role.');
         }
+        $this->assertNoPrivilegedDepartmentMix($roles);
 
         try {
             $this->transaction(function () use ($actorId, $targetId, $username, $displayName, $email, $roles, $requestId, $ip): void {
@@ -346,6 +351,14 @@ final class AccountManagementService
         $activeIds = array_map('intval', $statement->fetchAll(PDO::FETCH_COLUMN));
         if (count(array_filter($activeIds, static fn(int $id): bool => $id !== $excludeId)) < 1) {
             throw new \DomainException('At least one active Super Administrator must remain.');
+        }
+    }
+
+    /** @param list<string> $roles */
+    private function assertNoPrivilegedDepartmentMix(array $roles): void
+    {
+        if (in_array('super_admin', $roles, true) && array_intersect($roles, self::DEPARTMENT_ROLES) !== []) {
+            throw new \DomainException('Super Administrator accounts are technical-only and cannot be combined with department roles. Create a separate account for department access.');
         }
     }
 

@@ -6,9 +6,12 @@ use App\Core\Config\Settings;
 use App\Core\Database\PdoFactory;
 use App\Core\Errors\ErrorPage;
 use App\Core\Security\AccessDeniedException;
+use App\Modules\Assets\Infrastructure\Persistence\AssetDashboardReadModel;
+use App\Modules\Assets\Presentation\Web\AssetDashboardController;
 use App\Platform\Access\AuthorizationGuard;
 use App\Platform\Access\CasbinAuthorizer;
 use App\Platform\Access\PlatformPolicyUpgrader;
+use App\Platform\Access\WorkspaceHomeResolver;
 use App\Platform\Audit\SecurityAuditWriter;
 use App\Platform\Identity\AccountManagementService;
 use App\Platform\Identity\Authentication\LoginThrottle;
@@ -294,7 +297,7 @@ $errorMiddleware->setErrorHandler(
         bool $displayErrorDetails,
         bool $logErrors,
         bool $logErrorDetails,
-    ) use ($newErrorCode, $logFailure, $errorResponse, $sessions, &$authorizer): ResponseInterface {
+    ) use ($newErrorCode, $logFailure, $errorResponse, $sessions, &$authorizer, $projectRoot): ResponseInterface {
         if (empty($_SESSION['user_id'])) {
             return (new Response())
                 ->withStatus(303)
@@ -304,17 +307,10 @@ $errorMiddleware->setErrorHandler(
         $referenceCode = $newErrorCode('403');
         $logFailure($referenceCode, $exception, $request->getMethod(), $request->getUri()->getPath());
         $userId = (int)$_SESSION['user_id'];
-        $actionUrl = null;
-        $actionLabel = null;
-        if ($authorizer instanceof CasbinAuthorizer) {
-            if ($authorizer->allows($userId, 'platform:identity:accounts', 'view')) {
-                $actionUrl = '/admin/users';
-                $actionLabel = 'Go to user accounts';
-            } elseif ($authorizer->allows($userId, 'platform:system:overview', 'view')) {
-                $actionUrl = '/admin/overview';
-                $actionLabel = 'Go to system overview';
-            }
-        }
+        require_once $projectRoot . '/app/Platform/Access/WorkspaceHomeResolver.php';
+        $fallback = WorkspaceHomeResolver::fallbackAction($authorizer, $userId);
+        $actionUrl = $fallback['url'];
+        $actionLabel = $fallback['label'];
         return $errorResponse(
             new Response(),
             403,
@@ -334,7 +330,11 @@ try {
     $rateKey = $settings->get('QIDUS_RATE_LIMIT_KEY', '');
     $throttle = new LoginThrottle($pdo, (string)$rateKey);
     $installer = new InstallerController($pdo, $settings, $sessions, $audit, $throttle);
-    $login = new LoginController($pdo, $sessions, $throttle, $audit, $settings);
+    $homeResolver = static function (int $userId) use (&$authorizer, $projectRoot): string {
+        require_once $projectRoot . '/app/Platform/Access/WorkspaceHomeResolver.php';
+        return WorkspaceHomeResolver::homePath($authorizer, $userId);
+    };
+    $login = new LoginController($pdo, $sessions, $throttle, $audit, $settings, $homeResolver);
 } catch (Throwable $error) {
     $referenceCode = $newErrorCode('BOOT');
     $logFailure($referenceCode, $error, (string)($_SERVER['REQUEST_METHOD'] ?? 'GET'), parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
@@ -360,19 +360,21 @@ $app->get('/login', static function ($request, $response) use ($installed, $logi
     return $installed ? $login->show($request, $response) : $response->withStatus(303)->withHeader('Location', '/install');
 });
 $app->post('/login', [$login, 'signIn']);
-$app->post('/logout', static function ($request, $response) use ($sessions, $newErrorCode, $errorResponse) {
+$app->post('/logout', static function ($request, $response) use ($sessions, $newErrorCode, $errorResponse, &$authorizer, $projectRoot) {
     $body = $request->getParsedBody();
     $body = is_array($body) ? $body : [];
     if (!$sessions->validCsrf($body['_csrf'] ?? null)) {
         $referenceCode = $newErrorCode('CSRF');
+        require_once $projectRoot . '/app/Platform/Access/WorkspaceHomeResolver.php';
+        $fallback = WorkspaceHomeResolver::fallbackAction($authorizer, (int)($_SESSION['user_id'] ?? 0));
         return $errorResponse(
             $response,
             403,
             $referenceCode,
             'This form has expired',
             'For your security, we did not complete the sign-out request. Reload the page and try again.',
-            '/admin/overview',
-            'Return to system overview',
+            $fallback['url'] ?? '/login',
+            $fallback['label'] ?? 'Return to sign in',
         );
     }
     $sessions->signOut();
@@ -380,7 +382,7 @@ $app->post('/logout', static function ($request, $response) use ($sessions, $new
 });
 
 if ($installed) {
-    if ($schemaVersion === '1.0.0') {
+    if (in_array($schemaVersion, ['1.0.0', '1.1.0'], true)) {
         require_once $projectRoot . '/app/Platform/Access/PlatformPolicyUpgrader.php';
         $schemaVersion = PlatformPolicyUpgrader::upgradeIfNeeded($pdo, $schemaVersion);
     }
@@ -419,6 +421,22 @@ if ($installed) {
     $app->get('/admin', static fn($request, $response) => $response->withStatus(303)->withHeader('Location', '/admin/overview'));
     $app->get('/admin/users', [$users, 'index']);
     $app->post('/admin/users', [$users, 'mutate']);
+
+    // Dedicated Asset & Inventory department workspace (lazy-loaded to remain
+    // resilient against stale Composer authoritative class maps on source-only deploys).
+    $app->get('/assets', static fn($request, $response) => $response->withStatus(303)->withHeader('Location', '/assets/dashboard'));
+    $app->get('/assets/dashboard', static function ($request, $response) use ($projectRoot, $pdo, $sessions, $guard, $authorizer) {
+        require_once $projectRoot . '/app/Modules/Assets/Application/DTOs/AssetDashboardSnapshot.php';
+        require_once $projectRoot . '/app/Modules/Assets/Infrastructure/Persistence/AssetDashboardReadModel.php';
+        require_once $projectRoot . '/app/Modules/Assets/Presentation/Web/AssetDashboardController.php';
+        $controller = new AssetDashboardController(
+            $sessions,
+            $guard,
+            $authorizer,
+            new AssetDashboardReadModel($pdo),
+        );
+        return $controller->index($request, $response);
+    });
 }
 
 $app->run();
