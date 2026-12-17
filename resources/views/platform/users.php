@@ -9,6 +9,11 @@ foreach (preg_split('/\s+/u', $actorName, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $par
     if (mb_strlen($initials, 'UTF-8') >= 2) { break; }
 }
 if ($initials === '') { $initials = 'QA'; }
+$assetPublicRoot = dirname(__DIR__, 3) . '/public';
+$assetUrl = static fn(string $path): string => $e(\App\Core\Http\AssetUrl::versioned($path, $assetPublicRoot));
+$iconSprite = $assetUrl('/assets/icons/system.svg');
+$loginStylesheet = $assetUrl('/assets/css/login.css');
+$adminStylesheet = $assetUrl('/assets/css/admin-users.css');
 ?>
 <!doctype html>
 <html lang="en">
@@ -17,46 +22,46 @@ if ($initials === '') { $initials = 'QA'; }
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0b1c2b">
     <title>Users &amp; roles · Qidus</title>
-    <link rel="stylesheet" href="/assets/css/login.css">
-    <link rel="stylesheet" href="/assets/css/admin-users.css">
+    <link rel="stylesheet" href="<?= $loginStylesheet ?>">
+    <link rel="stylesheet" href="<?= $adminStylesheet ?>">
 </head>
 <body class="platform-page">
 <div class="platform-shell">
     <aside class="platform-sidebar" aria-label="Main navigation">
         <a class="sidebar-brand" href="/admin/users" aria-label="Qidus platform home">
-            <span class="sidebar-brand-mark"><svg aria-hidden="true"><use href="/assets/icons/system.svg#brand"></use></svg></span>
+            <span class="sidebar-brand-mark"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#brand"></use></svg></span>
             <span class="sidebar-brand-copy"><strong>QIDUS</strong><small>Finance &amp; Asset</small></span>
-            <span class="sidebar-collapse" aria-hidden="true"><svg><use href="/assets/icons/system.svg#panel"></use></svg></span>
+            <span class="sidebar-collapse" aria-hidden="true"><svg><use href="<?= $iconSprite ?>#panel"></use></svg></span>
         </a>
         <nav class="sidebar-nav">
             <div class="nav-section-label">Main menu</div>
-            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="/assets/icons/system.svg#dashboard"></use></svg><span>Dashboard</span><span class="nav-soon">Soon</span></span>
-            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="/assets/icons/system.svg#wallet"></use></svg><span>Finance</span><svg class="nav-chevron"><use href="/assets/icons/system.svg#chevron"></use></svg><span class="nav-soon">Soon</span></span>
-            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="/assets/icons/system.svg#box"></use></svg><span>Assets &amp; Inventory</span><svg class="nav-chevron"><use href="/assets/icons/system.svg#chevron"></use></svg><span class="nav-soon">Soon</span></span>
-            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="/assets/icons/system.svg#check-square"></use></svg><span>Approvals</span><span class="nav-soon">Soon</span></span>
-            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="/assets/icons/system.svg#chart"></use></svg><span>Reports</span><span class="nav-soon">Soon</span></span>
+            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#dashboard"></use></svg><span>Dashboard</span><span class="nav-soon">Soon</span></span>
+            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#wallet"></use></svg><span>Finance</span><svg class="nav-chevron"><use href="<?= $iconSprite ?>#chevron"></use></svg><span class="nav-soon">Soon</span></span>
+            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#box"></use></svg><span>Assets &amp; Inventory</span><svg class="nav-chevron"><use href="<?= $iconSprite ?>#chevron"></use></svg><span class="nav-soon">Soon</span></span>
+            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#check-square"></use></svg><span>Approvals</span><span class="nav-soon">Soon</span></span>
+            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#chart"></use></svg><span>Reports</span><span class="nav-soon">Soon</span></span>
 
             <div class="nav-section-label nav-section-system">System</div>
-            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="/assets/icons/system.svg#history"></use></svg><span>Activity &amp; Audit</span><span class="nav-soon">Soon</span></span>
-            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="/assets/icons/system.svg#folder"></use></svg><span>Document Centre</span><span class="nav-soon">Soon</span></span>
-            <div class="nav-parent nav-parent-active"><span class="nav-item"><svg><use href="/assets/icons/system.svg#settings"></use></svg><span>Settings</span><svg class="nav-chevron nav-chevron-open"><use href="/assets/icons/system.svg#chevron"></use></svg></span>
+            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#history"></use></svg><span>Activity &amp; Audit</span><span class="nav-soon">Soon</span></span>
+            <span class="nav-item nav-disabled" aria-disabled="true"><svg><use href="<?= $iconSprite ?>#folder"></use></svg><span>Document Centre</span><span class="nav-soon">Soon</span></span>
+            <div class="nav-parent nav-parent-active"><span class="nav-item"><svg><use href="<?= $iconSprite ?>#settings"></use></svg><span>Settings</span><svg class="nav-chevron nav-chevron-open"><use href="<?= $iconSprite ?>#chevron"></use></svg></span>
                 <div class="nav-subitems"><a class="nav-subitem" aria-current="page" href="/admin/users">Users &amp; roles</a></div>
             </div>
         </nav>
         <div class="sidebar-bottom">
-            <div class="sidebar-environment"><span class="icon-calendar"><svg><use href="/assets/icons/system.svg#calendar"></use></svg></span><span><small>Platform area</small><strong>Identity &amp; access</strong></span><i aria-hidden="true"></i></div>
+            <div class="sidebar-environment"><span class="icon-calendar"><svg><use href="<?= $iconSprite ?>#calendar"></use></svg></span><span><small>Platform area</small><strong>Identity &amp; access</strong></span><i aria-hidden="true"></i></div>
             <div class="sidebar-profile"><span class="avatar avatar-small"><?= $e($initials) ?></span><span class="profile-copy"><strong><?= $e($actorName) ?></strong><small><?= $e($actor['username'] ?? '') ?></small></span></div>
         </div>
     </aside>
 
     <div class="platform-main">
         <header class="platform-topbar">
-            <div class="breadcrumbs"><svg><use href="/assets/icons/system.svg#home"></use></svg><span>Qidus</span><b>/</b><span>System</span><b>/</b><strong>Users &amp; roles</strong></div>
+            <div class="breadcrumbs"><svg><use href="<?= $iconSprite ?>#home"></use></svg><span>Qidus</span><b>/</b><span>System</span><b>/</b><strong>Users &amp; roles</strong></div>
             <div class="topbar-actions">
                 <span class="topbar-context"><span class="context-dot"></span>Platform administration</span>
                 <span class="avatar topbar-avatar" aria-hidden="true"><?= $e($initials) ?></span>
                 <span class="topbar-user"><strong><?= $e($actorName) ?></strong><small>Administrator</small></span>
-                <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>"><button type="submit" class="topbar-logout"><svg aria-hidden="true"><use href="/assets/icons/system.svg#logout"></use></svg><span>Sign out</span></button></form>
+                <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>"><button type="submit" class="topbar-logout"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#logout"></use></svg><span>Sign out</span></button></form>
             </div>
         </header>
 
@@ -67,14 +72,14 @@ if ($initials === '') { $initials = 'QA'; }
                     <h1>Users &amp; roles</h1>
                     <p>Manage platform sign-in accounts and role assignments. Business permissions remain default-deny until the authorization matrix is approved.</p>
                 </div>
-                <a class="button button-primary heading-action" href="#create-account"><svg aria-hidden="true"><use href="/assets/icons/system.svg#plus"></use></svg>Create account</a>
+                <a class="button button-primary heading-action" href="#create-account"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#plus"></use></svg>Create account</a>
             </div>
 
-            <?php if ($flashMessage !== ''): ?><div class="notice<?= $flashError ? ' error' : '' ?>" role="status"><svg aria-hidden="true"><use href="/assets/icons/system.svg#<?= $flashError ? 'alert' : 'check-circle' ?>"></use></svg><span><?= $e($flashMessage) ?></span></div><?php endif; ?>
+            <?php if ($flashMessage !== ''): ?><div class="notice<?= $flashError ? ' error' : '' ?>" role="status"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#<?= $flashError ? 'alert' : 'check-circle' ?>"></use></svg><span><?= $e($flashMessage) ?></span></div><?php endif; ?>
 
             <section class="management-grid" aria-label="Account and role setup">
                 <article class="panel create-panel" id="create-account">
-                    <div class="panel-heading"><span class="panel-icon"><svg><use href="/assets/icons/system.svg#user-plus"></use></svg></span><div><h2>Create account</h2><p>Add a person who can sign in to Qidus.</p></div></div>
+                    <div class="panel-heading"><span class="panel-icon"><svg><use href="<?= $iconSprite ?>#user-plus"></use></svg></span><div><h2>Create account</h2><p>Add a person who can sign in to Qidus.</p></div></div>
                     <form method="post" action="/admin/users" class="account-create-form">
                         <input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>"><input type="hidden" name="action" value="create">
                         <div class="form-grid">
@@ -86,45 +91,45 @@ if ($initials === '') { $initials = 'QA'; }
                         </div>
                         <fieldset class="role-fieldset"><legend>Assign configured roles</legend>
                             <?php if ($roles === []): ?><p class="empty-roles">No roles are configured yet.</p><?php else: ?><div class="role-checkboxes"><?php foreach ($roles as $role): ?><label class="role-choice"><input type="checkbox" name="roles[]" value="<?= $e($role) ?>"><span><?= $e($role) ?></span></label><?php endforeach; ?></div><?php endif; ?>
-                            <p class="field-hint"><svg aria-hidden="true"><use href="/assets/icons/system.svg#info"></use></svg>Roles do not grant business permissions by themselves.</p>
+                            <p class="field-hint"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#info"></use></svg>Roles do not grant business permissions by themselves.</p>
                         </fieldset>
-                        <div class="form-footer"><span>All fields marked <b>*</b> are required</span><button class="button button-primary" type="submit"><svg aria-hidden="true"><use href="/assets/icons/system.svg#user-plus"></use></svg>Create account</button></div>
+                        <div class="form-footer"><span>All fields marked <b>*</b> are required</span><button class="button button-primary" type="submit"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#user-plus"></use></svg>Create account</button></div>
                     </form>
                 </article>
 
                 <article class="panel role-panel">
-                    <div class="panel-heading"><span class="panel-icon panel-icon-blue"><svg><use href="/assets/icons/system.svg#users"></use></svg></span><div><h2>Role configuration</h2><p>Create role labels without granting permissions.</p></div></div>
-                    <div class="policy-callout"><span><svg><use href="/assets/icons/system.svg#shield"></use></svg></span><p><strong>Default-deny authorization</strong><br>New roles start with no access policies. Business permissions are intentionally not pre-granted.</p></div>
+                    <div class="panel-heading"><span class="panel-icon panel-icon-blue"><svg><use href="<?= $iconSprite ?>#users"></use></svg></span><div><h2>Role configuration</h2><p>Create role labels without granting permissions.</p></div></div>
+                    <div class="policy-callout"><span><svg><use href="<?= $iconSprite ?>#shield"></use></svg></span><p><strong>Default-deny authorization</strong><br>New roles start with no access policies. Business permissions are intentionally not pre-granted.</p></div>
                     <form method="post" action="/admin/users" class="role-create-form">
                         <input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>"><input type="hidden" name="action" value="create_role">
                         <div class="field"><label for="role-name">Role key <span>*</span></label><input id="role-name" name="role_name" required maxlength="80" pattern="[a-z][a-z0-9_]{1,79}" placeholder="finance_officer"></div>
                         <div class="field"><label for="role-description">Description</label><input id="role-description" name="role_description" maxlength="255" placeholder="Describe this role"></div>
-                        <div class="form-footer"><span>Role key uses lowercase letters and underscores</span><button class="button button-secondary" type="submit"><svg aria-hidden="true"><use href="/assets/icons/system.svg#plus"></use></svg>Add role</button></div>
+                        <div class="form-footer"><span>Role key uses lowercase letters and underscores</span><button class="button button-secondary" type="submit"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#plus"></use></svg>Add role</button></div>
                     </form>
                     <div class="configured-roles"><div class="subheading"><h3>Configured roles</h3><span><?= count($roles) ?></span></div>
-                        <?php if ($roles === []): ?><p class="empty-roles">No roles have been configured.</p><?php else: ?><div class="role-list"><?php foreach ($roles as $role): ?><span class="role-chip"><svg aria-hidden="true"><use href="/assets/icons/system.svg#tag"></use></svg><?= $e($role) ?></span><?php endforeach; ?></div><?php endif; ?>
+                        <?php if ($roles === []): ?><p class="empty-roles">No roles have been configured.</p><?php else: ?><div class="role-list"><?php foreach ($roles as $role): ?><span class="role-chip"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#tag"></use></svg><?= $e($role) ?></span><?php endforeach; ?></div><?php endif; ?>
                     </div>
                 </article>
             </section>
 
             <section class="panel accounts-panel" aria-labelledby="accounts-title">
-                <div class="accounts-heading"><div class="panel-heading"><span class="panel-icon panel-icon-slate"><svg><use href="/assets/icons/system.svg#users"></use></svg></span><div><h2 id="accounts-title">Accounts</h2><p>Update account details, reset credentials, or manage sign-in access.</p></div></div><span class="count-badge"><?= count($accounts) ?> on this page</span></div>
+                <div class="accounts-heading"><div class="panel-heading"><span class="panel-icon panel-icon-slate"><svg><use href="<?= $iconSprite ?>#users"></use></svg></span><div><h2 id="accounts-title">Accounts</h2><p>Update account details, reset credentials, or manage sign-in access.</p></div></div><span class="count-badge"><?= count($accounts) ?> on this page</span></div>
                 <div class="table-scroll"><table class="account-table"><thead><tr><th scope="col">Account</th><th scope="col">Status</th><th scope="col">Assigned roles</th><th scope="col" class="actions-heading">Manage</th></tr></thead><tbody>
                 <?php foreach ($accounts as $account): ?>
                     <tr>
                         <td><div class="account-identity"><span class="avatar account-avatar" aria-hidden="true"><?= $e(mb_strtoupper(mb_substr((string)$account['display_name'], 0, 1, 'UTF-8'), 'UTF-8')) ?></span><span><strong><?= $e($account['display_name']) ?></strong><small>@<?= $e($account['username']) ?><?= !empty($account['email']) ? ' · ' . $e($account['email']) : '' ?></small></span></div></td>
                         <td><span class="status-pill status-<?= $e($account['status']) ?>"><i></i><?= $e(ucfirst((string)$account['status'])) ?></span></td>
                         <td><?php if ($account['roles'] === []): ?><span class="no-roles">No roles assigned</span><?php else: ?><div class="assigned-roles"><?php foreach ($account['roles'] as $role): ?><span class="role-pill"><?= $e($role) ?></span><?php endforeach; ?></div><?php endif; ?></td>
-                        <td><details class="account-manage"><summary><svg aria-hidden="true"><use href="/assets/icons/system.svg#settings"></use></svg><span>Manage</span><svg class="manage-chevron" aria-hidden="true"><use href="/assets/icons/system.svg#chevron"></use></svg></summary><div class="manage-panel">
-                            <form class="manage-form" method="post" action="/admin/users"><h3><svg><use href="/assets/icons/system.svg#edit"></use></svg>Account details</h3><input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>"><input type="hidden" name="action" value="update"><input type="hidden" name="user_id" value="<?= (int)$account['id'] ?>"><div class="field"><label>Display name</label><input name="display_name" value="<?= $e($account['display_name']) ?>" required maxlength="160"></div><div class="field"><label>Username</label><input name="username" value="<?= $e($account['username']) ?>" required maxlength="64"></div><div class="field"><label>Email <span class="field-optional">Optional</span></label><input name="email" value="<?= $e($account['email'] ?? '') ?>" type="email" maxlength="254"></div><fieldset class="role-fieldset"><legend>Roles</legend><div class="role-checkboxes"><?php foreach ($roles as $role): ?><label class="role-choice"><input type="checkbox" name="roles[]" value="<?= $e($role) ?>"<?= in_array($role, $account['roles'], true) ? ' checked' : '' ?>><span><?= $e($role) ?></span></label><?php endforeach; ?></div></fieldset><button class="button button-secondary" type="submit">Save account</button></form>
-                            <form class="manage-form" method="post" action="/admin/users"><h3><svg><use href="/assets/icons/system.svg#key"></use></svg>Reset password</h3><p class="manage-help">All existing sessions for this account will be revoked.</p><input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>"><input type="hidden" name="action" value="reset_password"><input type="hidden" name="user_id" value="<?= (int)$account['id'] ?>"><div class="field"><label>New password</label><input name="password" type="password" required minlength="12" autocomplete="new-password"></div><div class="field"><label>Confirm new password</label><input name="password_confirmation" type="password" required minlength="12" autocomplete="new-password"></div><button class="button button-secondary" type="submit">Reset password &amp; revoke sessions</button></form>
-                            <form class="manage-form manage-access-form" method="post" action="/admin/users"><h3><svg><use href="/assets/icons/system.svg#<?= $account['status'] === 'active' ? 'user-minus' : 'user-check' ?>"></use></svg>Sign-in access</h3><p class="manage-help">Changing access revokes this account’s existing sessions.</p><input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>"><input type="hidden" name="user_id" value="<?= (int)$account['id'] ?>"><input type="hidden" name="action" value="<?= $account['status'] === 'active' ? 'deactivate' : 'activate' ?>"><button class="button <?= $account['status'] === 'active' ? 'button-danger' : 'button-secondary' ?>" type="submit"><?= $account['status'] === 'active' ? 'Deactivate account' : 'Activate account' ?></button></form>
+                        <td><details class="account-manage"><summary><svg aria-hidden="true"><use href="<?= $iconSprite ?>#settings"></use></svg><span>Manage</span><svg class="manage-chevron" aria-hidden="true"><use href="<?= $iconSprite ?>#chevron"></use></svg></summary><div class="manage-panel">
+                            <form class="manage-form" method="post" action="/admin/users"><h3><svg><use href="<?= $iconSprite ?>#edit"></use></svg>Account details</h3><input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>"><input type="hidden" name="action" value="update"><input type="hidden" name="user_id" value="<?= (int)$account['id'] ?>"><div class="field"><label>Display name</label><input name="display_name" value="<?= $e($account['display_name']) ?>" required maxlength="160"></div><div class="field"><label>Username</label><input name="username" value="<?= $e($account['username']) ?>" required maxlength="64"></div><div class="field"><label>Email <span class="field-optional">Optional</span></label><input name="email" value="<?= $e($account['email'] ?? '') ?>" type="email" maxlength="254"></div><fieldset class="role-fieldset"><legend>Roles</legend><div class="role-checkboxes"><?php foreach ($roles as $role): ?><label class="role-choice"><input type="checkbox" name="roles[]" value="<?= $e($role) ?>"<?= in_array($role, $account['roles'], true) ? ' checked' : '' ?>><span><?= $e($role) ?></span></label><?php endforeach; ?></div></fieldset><button class="button button-secondary" type="submit">Save account</button></form>
+                            <form class="manage-form" method="post" action="/admin/users"><h3><svg><use href="<?= $iconSprite ?>#key"></use></svg>Reset password</h3><p class="manage-help">All existing sessions for this account will be revoked.</p><input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>"><input type="hidden" name="action" value="reset_password"><input type="hidden" name="user_id" value="<?= (int)$account['id'] ?>"><div class="field"><label>New password</label><input name="password" type="password" required minlength="12" autocomplete="new-password"></div><div class="field"><label>Confirm new password</label><input name="password_confirmation" type="password" required minlength="12" autocomplete="new-password"></div><button class="button button-secondary" type="submit">Reset password &amp; revoke sessions</button></form>
+                            <form class="manage-form manage-access-form" method="post" action="/admin/users"><h3><svg><use href="<?= $iconSprite ?>#<?= $account['status'] === 'active' ? 'user-minus' : 'user-check' ?>"></use></svg>Sign-in access</h3><p class="manage-help">Changing access revokes this account’s existing sessions.</p><input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>"><input type="hidden" name="user_id" value="<?= (int)$account['id'] ?>"><input type="hidden" name="action" value="<?= $account['status'] === 'active' ? 'deactivate' : 'activate' ?>"><button class="button <?= $account['status'] === 'active' ? 'button-danger' : 'button-secondary' ?>" type="submit"><?= $account['status'] === 'active' ? 'Deactivate account' : 'Activate account' ?></button></form>
                         </div></details></td>
                     </tr>
                 <?php endforeach; ?>
-                <?php if ($accounts === []): ?><tr><td colspan="4"><div class="empty-state"><span><svg><use href="/assets/icons/system.svg#user-search"></use></svg></span><strong>No accounts on this page</strong><p>Accounts will appear here after they are created.</p></div></td></tr><?php endif; ?>
+                <?php if ($accounts === []): ?><tr><td colspan="4"><div class="empty-state"><span><svg><use href="<?= $iconSprite ?>#user-search"></use></svg></span><strong>No accounts on this page</strong><p>Accounts will appear here after they are created.</p></div></td></tr><?php endif; ?>
                 </tbody></table></div>
-                <footer class="table-footer"><span>Page <?= (int)$page ?> <span class="footer-separator">·</span> <?= count($accounts) ?> account<?= count($accounts) === 1 ? '' : 's' ?> shown</span><nav class="pagination" aria-label="Account pages"><a href="/admin/users?page=<?= max(1, $page - 1) ?>"<?= $page <= 1 ? ' aria-disabled="true" tabindex="-1"' : '' ?>><svg><use href="/assets/icons/system.svg#arrow-left"></use></svg><span>Previous</span></a><a href="/admin/users?page=<?= $page + 1 ?>">Next<svg><use href="/assets/icons/system.svg#arrow-right"></use></svg></a></nav></footer>
+                <footer class="table-footer"><span>Page <?= (int)$page ?> <span class="footer-separator">·</span> <?= count($accounts) ?> account<?= count($accounts) === 1 ? '' : 's' ?> shown</span><nav class="pagination" aria-label="Account pages"><a href="/admin/users?page=<?= max(1, $page - 1) ?>"<?= $page <= 1 ? ' aria-disabled="true" tabindex="-1"' : '' ?>><svg><use href="<?= $iconSprite ?>#arrow-left"></use></svg><span>Previous</span></a><a href="/admin/users?page=<?= $page + 1 ?>">Next<svg><use href="<?= $iconSprite ?>#arrow-right"></use></svg></a></nav></footer>
             </section>
             <footer class="platform-footer"><span>Qidus Finance &amp; Asset <span>·</span> Identity administration</span><span>Access is evaluated on the server for every protected request.</span></footer>
         </main>

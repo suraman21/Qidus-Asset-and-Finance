@@ -12,10 +12,11 @@ This runbook assumes the repository is cloned outside the public web root and th
 
 ## 1. Create the subdomain and database in cPanel
 
-1. Create the subdomain and set its document root to the checkout's `public/` directory (for example, `/home/CPANEL_USER/qidus/public`).
-2. In **MySQL Databases**, create a dedicated database and a dedicated application user; use cPanel's displayed prefixed names exactly.
-3. Grant the application user the privileges needed for initial schema creation (`CREATE`, `ALTER`, `INDEX`, `INSERT`, `SELECT`, `UPDATE`, `DELETE`, and `REFERENCES` as supported). The one-time installer creates tables, so bootstrap privileges are required. After successful installation, reduce privileges to the minimum needed at runtime where the host allows it; do not grant global privileges.
-4. Enable a valid TLS certificate for the subdomain and force HTTPS using cPanel's supported HTTPS redirect setting.
+1. Create the subdomain and set its document root to the checkout's `public/` directory (for example, `/home/CPANEL_USER/qidus/public`). Keep `app/`, `config/`, `database/`, `docs/`, `resources/`, `storage/`, `tests/`, `vendor/`, Composer files, and the Git metadata outside the document root. Do not flatten the repository into the web root.
+2. CSS and SVG files under `/assets/` are intentionally public browser assets; they contain presentation only and must never contain credentials or private data. Protect account and business data with server-side authorization, not by hiding CSS. The application adds a SHA-256 fingerprint to asset URLs, so browsers/CDNs fetch changed asset contents under a new URL.
+3. In **MySQL Databases**, create a dedicated database and a dedicated application user; use cPanel's displayed prefixed names exactly.
+4. Grant the application user the privileges needed for initial schema creation (`CREATE`, `ALTER`, `INDEX`, `INSERT`, `SELECT`, `UPDATE`, `DELETE`, and `REFERENCES` as supported). The one-time installer creates tables, so bootstrap privileges are required. After successful installation, reduce privileges to the minimum needed at runtime where the host allows it; do not grant global privileges.
+5. Enable a valid TLS certificate for the subdomain and force HTTPS using cPanel's supported HTTPS redirect setting.
 
 ## 2. Clone and install dependencies outside `public/`
 
