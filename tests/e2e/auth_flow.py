@@ -111,8 +111,9 @@ def main():
     status, _, html = request(staff, "/login")
     token = csrf(html)
     assert_redirect(request(staff, "/login", {"_csrf": token, "username": STAFF_USERNAME, "password": STAFF_PASSWORD}), "/admin/overview")
-    status, _, _ = request(staff, "/admin/overview")
+    status, headers, _ = request(staff, "/admin/overview")
     assert status == 403, f"Default-deny role unexpectedly entered technical account screen: {status}"
+    assert (headers.get("X-Error-Code") or "").startswith("QIDUS-403-"), headers.get("X-Error-Code")
 
     # An admin reset invalidates the account's existing browser session.
     status, _, html = request(admin, "/admin/users")
@@ -157,6 +158,8 @@ def main():
     token = csrf(html)
     assert_redirect(request(admin, "/logout", {"_csrf": token}), "/login")
     status, headers, _ = request(admin, "/admin/users")
+    assert status == 303 and headers.get("Location") == "/login"
+    status, headers, _ = request(admin, "/admin/overview")
     assert status == 303 and headers.get("Location") == "/login"
     print("Identity E2E passed: installer, username login, CSRF, default-deny, admin account lifecycle, password reset and session revocation.")
 
