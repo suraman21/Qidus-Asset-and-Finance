@@ -89,6 +89,11 @@ def main():
 
     status, _, html = request(admin, "/admin/overview")
     assert status == 200 and "System overview" in html and "Business records" in html
+    assert "Platform services" in html and "Account security posture" in html
+    assert "Recent technical activity" in html and "Account sign-in succeeded" in html
+    assert "Installation key is still configured" in html
+    assert INSTALL_KEY not in html and ADMIN_INITIAL_PASSWORD not in html and ADMIN_EMAIL not in html
+    assert re.search(r'<script\b|\sstyle\s*=|\son[a-z]+\s*=', html, re.I) is None
 
     status, _, html = request(admin, "/admin/users")
     assert status == 200 and "User accounts" in html
