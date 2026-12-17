@@ -92,7 +92,7 @@ final class Locale
         if ($trimmed === '' || strlen($trimmed) > 512) {
             return $fallback;
         }
-        if (preg_match('~\A/(?!/)(?!\\\\)[A-Za-z0-9/._?=&+%~-]*\z~D', $trimmed) !== 1) {
+        if (preg_match('#\A/(?!/)(?!\\\\)[A-Za-z0-9/._?=&+%~-]*\z#D', $trimmed) !== 1) {
             return $fallback;
         }
         $pathOnly = parse_url($trimmed, PHP_URL_PATH);
