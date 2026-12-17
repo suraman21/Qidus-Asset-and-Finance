@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Modules\Assets\Application\DTOs\AssetDashboardSnapshot as Snap;
+use App\Platform\I18n\Locale;
+use App\Platform\I18n\Translator;
 
 /**
  * Asset Dashboard (A-01) — dedicated Asset & Inventory department landing screen.
@@ -13,9 +15,16 @@ use App\Modules\Assets\Application\DTOs\AssetDashboardSnapshot as Snap;
  * @var string $csrfToken
  * @var string $iconSprite
  * @var string $stylesheet
+ * @var ?string $i18nStylesheet
  */
 
 $e = static fn(mixed $value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$t = static fn(string $key, array $params = []): string => Translator::text($key, $params);
+$te = static fn(string $key, array $params = []): string => Translator::e($key, $params);
+$isAm = Locale::isAmharic();
+$locEra = static fn(string $value): string => $isAm ? str_replace('E.C.', 'ዓ.ም.', $value) : $value;
+$unit = static fn(int $count, string $oneKey, string $manyKey): string => $t($count === 1 ? $oneKey : $manyKey);
+$currency = $t('common.currency');
 
 $makeInitials = static function (string $name): string {
     $out = '';
@@ -28,9 +37,9 @@ $makeInitials = static function (string $name): string {
     return $out !== '' ? $out : 'AM';
 };
 
-$actorDisplay = trim($actorName) !== '' ? trim($actorName) : 'Asset Manager';
+$actorDisplay = trim($actorName) !== '' ? trim($actorName) : $t('assets.role_asset_manager');
 $initials = $makeInitials($actorDisplay);
-$fiscalYearLabel = $snapshot->fiscalYearLabel;
+$fiscalYearLabel = $locEra($snapshot->fiscalYearLabel);
 $pendingApprovalsCount = $snapshot->awaitingCount;
 
 $nbvShareOfCost = Snap::percent($snapshot->totalNbvCents, $snapshot->totalCostCents);
@@ -47,50 +56,68 @@ foreach ($snapshot->categories as $cat) {
 }
 
 $periodLabels = [
-    Snap::PERIOD_MONTH => 'This month',
-    Snap::PERIOD_YEAR => 'Current year',
-    Snap::PERIOD_ALL => 'All time',
+    Snap::PERIOD_MONTH => $t('assets.period_month'),
+    Snap::PERIOD_YEAR => $t('assets.period_year'),
+    Snap::PERIOD_ALL => $t('assets.period_all'),
 ];
 
-$eventMeta = static function (string $type): array {
+$eventMeta = static function (string $type) use ($t): array {
     return match ($type) {
-        'service' => ['icon' => 'truck', 'tone' => 'teal', 'label' => 'Service'],
-        'custody' => ['icon' => 'users', 'tone' => 'blue', 'label' => 'Custody'],
-        'disposal' => ['icon' => 'archive', 'tone' => 'amber', 'label' => 'Disposal'],
-        'repair' => ['icon' => 'wrench', 'tone' => 'red', 'label' => 'Repair'],
-        'retire' => ['icon' => 'archive', 'tone' => 'slate', 'label' => 'Retired'],
-        'import' => ['icon' => 'layers', 'tone' => 'green', 'label' => 'Register'],
-        'update' => ['icon' => 'edit', 'tone' => 'slate', 'label' => 'Update'],
-        default => ['icon' => 'monitor', 'tone' => 'green', 'label' => 'Register'],
+        'service' => ['icon' => 'truck', 'tone' => 'teal', 'label' => $t('assets.ev_service')],
+        'custody' => ['icon' => 'users', 'tone' => 'blue', 'label' => $t('assets.ev_custody')],
+        'disposal' => ['icon' => 'archive', 'tone' => 'amber', 'label' => $t('assets.ev_disposal')],
+        'repair' => ['icon' => 'wrench', 'tone' => 'red', 'label' => $t('assets.ev_repair')],
+        'retire' => ['icon' => 'archive', 'tone' => 'slate', 'label' => $t('assets.ev_retire')],
+        'import' => ['icon' => 'layers', 'tone' => 'green', 'label' => $t('assets.ev_register')],
+        'update' => ['icon' => 'edit', 'tone' => 'slate', 'label' => $t('assets.ev_update')],
+        default => ['icon' => 'monitor', 'tone' => 'green', 'label' => $t('assets.ev_register')],
     };
 };
 
-$pageTitle = 'Asset Dashboard';
-$pageDescription = 'Dedicated Qidus Asset & Inventory department overview: net book value, operational state, category breakdown, activity, and pending decisions.';
+$awaitingSummaryText = $snapshot->awaitingSummary;
+if ($isAm && $snapshot->awaitingRequests !== []) {
+    $parts = [];
+    foreach (array_slice($snapshot->awaitingRequests, 0, 2) as $req) {
+        $typeKey = 'assets.req_type_' . $req['request_type'];
+        $typeLabel = $t($typeKey);
+        if ($typeLabel === $typeKey) {
+            $typeLabel = $req['request_type'];
+        }
+        $chunk = $req['reference_code'] . ' ' . $typeLabel;
+        if ($req['amount_cents'] !== null) {
+            $chunk .= ' · ' . Snap::formatMoney($req['amount_cents']) . ' ' . $currency;
+        }
+        $parts[] = $chunk;
+    }
+    $awaitingSummaryText = implode(' · ', $parts);
+}
+
+$pageTitle = $t('assets.dash_title');
+$pageDescription = $t('assets.dash_desc');
 $activeNav = 'dashboard';
 $extraStylesheet = null;
 $breadcrumbs = [
-    ['label' => 'Qidus', 'href' => '/asset/dashboard'],
-    ['label' => 'Assets & Inventory', 'href' => null],
-    ['label' => 'Fixed assets', 'href' => null],
-    ['label' => 'Asset Dashboard', 'href' => null],
+    ['label' => $t('common.brand_name'), 'href' => '/asset/dashboard'],
+    ['label' => $t('assets.nav_assets_inventory'), 'href' => null],
+    ['label' => $t('assets.nav_fixed_assets'), 'href' => null],
+    ['label' => $t('assets.dash_title'), 'href' => null],
 ];
 
 require dirname(__DIR__) . '/layouts/asset-shell-start.php';
 ?>
             <section class="ad-heading" aria-labelledby="ad-page-title">
-                <p class="ad-eyebrow"><span class="ad-eyebrow-rule" aria-hidden="true"></span>ASSET DEPARTMENT · FIXED ASSETS</p>
-                <h1 id="ad-page-title">Asset Dashboard</h1>
+                <p class="ad-eyebrow"><span class="ad-eyebrow-rule" aria-hidden="true"></span><?= $te('assets.dash_eyebrow') ?></p>
+                <h1 id="ad-page-title"><?= $te('assets.dash_title') ?></h1>
                 <p class="ad-subtitle">
-                    What the organization owns, what it is worth and what is waiting on a decision.
-                    Net book value <strong><?= $e(Snap::formatMoney($snapshot->totalNbvCents)) ?> ETB</strong> across
-                    <strong><?= number_format($snapshot->totalAssets) ?></strong> <?= $snapshot->totalAssets === 1 ? 'registered asset' : 'registered assets' ?>.
+                    <?= $te('assets.dash_subtitle_lead') ?>
+                    <?= $te('assets.dash_subtitle_nbv') ?> <strong><?= $e(Snap::formatMoney($snapshot->totalNbvCents)) ?> <?= $e($currency) ?></strong> <?= $te('assets.dash_subtitle_across') ?>
+                    <strong><?= number_format($snapshot->totalAssets) ?></strong> <?= $e($unit($snapshot->totalAssets, 'assets.registered_asset_one', 'assets.registered_asset_many')) ?>.
                 </p>
 
                 <div class="ad-action-bar">
-                    <form method="get" action="/asset/dashboard" class="ad-period-form" aria-label="Filter recent activity period">
-                        <span class="ad-period-tag">PERIOD</span>
-                        <label for="ad-period-select" class="ad-sr-only">Activity period</label>
+                    <form method="get" action="/asset/dashboard" class="ad-period-form" aria-label="<?= $te('assets.period_form_aria') ?>">
+                        <span class="ad-period-tag"><?= $te('assets.period_tag') ?></span>
+                        <label for="ad-period-select" class="ad-sr-only"><?= $te('assets.period_select_label') ?></label>
                         <span class="ad-period-input">
                             <svg aria-hidden="true"><use href="<?= $iconSprite ?>#calendar"></use></svg>
                             <select id="ad-period-select" name="period">
@@ -99,22 +126,22 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                                 <?php endforeach; ?>
                             </select>
                         </span>
-                        <button type="submit" class="ad-period-apply">Apply</button>
+                        <button type="submit" class="ad-period-apply"><?= $te('common.apply') ?></button>
                     </form>
 
                     <a class="ad-btn ad-btn-primary" href="/asset/register/new">
                         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#plus"></use></svg>
-                        <span>Register asset</span>
+                        <span><?= $te('assets.btn_register_asset') ?></span>
                     </a>
 
-                    <span class="ad-btn ad-btn-secondary is-disabled" aria-disabled="true" title="Purchase request screen (A-18) will be added next">
+                    <span class="ad-btn ad-btn-secondary is-disabled" aria-disabled="true" title="<?= $te('assets.btn_purchase_request_title') ?>">
                         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#shopping-cart"></use></svg>
-                        <span>Purchase request</span>
+                        <span><?= $te('assets.btn_purchase_request') ?></span>
                     </span>
 
                     <a class="ad-btn ad-btn-ghost" href="/asset/register">
                         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#monitor"></use></svg>
-                        <span>Asset register</span>
+                        <span><?= $te('assets.btn_asset_register') ?></span>
                         <svg class="ad-btn-arrow" aria-hidden="true"><use href="<?= $iconSprite ?>#arrow-right"></use></svg>
                     </a>
                 </div>
@@ -124,30 +151,30 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                 <div class="ad-banner ad-banner-warn" role="status">
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#alert"></use></svg>
                     <div>
-                        <strong>Asset register base schema is not ready yet.</strong>
-                        <span>Tables have not been created in this database yet. Numbers below remain zero until the 1.2.0 upgrade or Asset migration finishes.</span>
+                        <strong><?= $te('assets.schema_warn_title') ?></strong>
+                        <span><?= $te('assets.schema_warn_body') ?></span>
                     </div>
                 </div>
             <?php endif; ?>
 
-            <section class="ad-kpi-grid" aria-label="Key asset metrics">
+            <section class="ad-kpi-grid" aria-label="<?= $te('assets.kpi_aria') ?>">
                 <article class="ad-kpi-card ad-kpi-hero">
                     <div class="ad-kpi-head">
-                        <span>Net book value</span>
+                        <span><?= $te('assets.kpi_nbv') ?></span>
                         <span class="ad-kpi-icon is-hero" aria-hidden="true">
                             <svg aria-hidden="true"><use href="<?= $iconSprite ?>#monitor"></use></svg>
                         </span>
                     </div>
                     <div class="ad-kpi-value">
                         <strong><?= $e(Snap::formatWholeOrMoney($snapshot->totalNbvCents)) ?></strong>
-                        <span class="ad-kpi-unit">ETB</span>
+                        <span class="ad-kpi-unit"><?= $e($currency) ?></span>
                     </div>
                     <p class="ad-kpi-sub">
                         <?php if ($snapshot->totalAssets > 0): ?>
-                            <?= number_format($snapshot->totalAssets) ?> <?= $snapshot->totalAssets === 1 ? 'asset' : 'assets' ?> ·
-                            <strong><?= $e(Snap::formatPercent($nbvShareOfCost)) ?></strong> of acquisition cost
+                            <?= number_format($snapshot->totalAssets) ?> <?= $e($unit($snapshot->totalAssets, 'assets.asset_one', 'assets.asset_many')) ?> ·
+                            <strong><?= $e(Snap::formatPercent($nbvShareOfCost)) ?></strong> <?= $te('assets.kpi_of_acq_cost') ?>
                         <?php else: ?>
-                            0 assets · no register entries yet
+                            <?= $te('assets.kpi_nbv_empty') ?>
                         <?php endif; ?>
                     </p>
                     <svg class="ad-kpi-spark" viewBox="0 0 110 28" aria-hidden="true">
@@ -157,83 +184,88 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
 
                 <article class="ad-kpi-card">
                     <div class="ad-kpi-head">
-                        <span>Acquisition cost</span>
+                        <span><?= $te('assets.kpi_acq_cost') ?></span>
                         <span class="ad-kpi-icon is-blue" aria-hidden="true">
                             <svg aria-hidden="true"><use href="<?= $iconSprite ?>#wallet"></use></svg>
                         </span>
                     </div>
                     <div class="ad-kpi-value">
                         <strong><?= $e(Snap::formatWholeOrMoney($snapshot->totalCostCents)) ?></strong>
-                        <span class="ad-kpi-unit">ETB</span>
+                        <span class="ad-kpi-unit"><?= $e($currency) ?></span>
                     </div>
                     <p class="ad-kpi-sub">
                         <?php if ($snapshot->totalCostCents > 0): ?>
-                            Depreciation to date <?= $e(Snap::formatWholeOrMoney($snapshot->totalDepreciationCents)) ?> ·
+                            <?= $te('assets.kpi_dep_to_date') ?> <?= $e(Snap::formatWholeOrMoney($snapshot->totalDepreciationCents)) ?> ·
                             <strong><?= $e(Snap::formatPercent($depShareOfCost)) ?></strong>
                         <?php else: ?>
-                            Depreciation to date 0 · <strong>0.0%</strong>
+                            <?= $te('assets.kpi_dep_to_date') ?> 0 · <strong>0.0%</strong>
                         <?php endif; ?>
                     </p>
                 </article>
 
                 <article class="ad-kpi-card">
                     <div class="ad-kpi-head">
-                        <span>In service</span>
+                        <span><?= $te('assets.status_in_service') ?></span>
                         <span class="ad-kpi-icon is-teal" aria-hidden="true">
                             <svg aria-hidden="true"><use href="<?= $iconSprite ?>#check-circle"></use></svg>
                         </span>
                     </div>
                     <div class="ad-kpi-value">
                         <strong><?= number_format($snapshot->inServiceCount) ?></strong>
-                        <span class="ad-kpi-unit">of <?= number_format($snapshot->totalAssets) ?></span>
+                        <span class="ad-kpi-unit"><?= $te('assets.kpi_of_total', ['total' => number_format($snapshot->totalAssets)]) ?></span>
                     </div>
                     <p class="ad-kpi-sub">
-                        <?= number_format($snapshot->underRepairCount) ?> under repair ·
-                        <?= number_format($snapshot->retiredCount) ?> retired awaiting disposal
+                        <?= $te('assets.kpi_in_service_sub', [
+                            'repair' => number_format($snapshot->underRepairCount),
+                            'retired' => number_format($snapshot->retiredCount),
+                        ]) ?>
                     </p>
                 </article>
 
                 <article class="ad-kpi-card">
                     <div class="ad-kpi-head">
-                        <span>Awaiting decision</span>
+                        <span><?= $te('assets.kpi_awaiting') ?></span>
                         <span class="ad-kpi-icon is-amber" aria-hidden="true">
                             <svg aria-hidden="true"><use href="<?= $iconSprite ?>#clock"></use></svg>
                         </span>
                     </div>
                     <div class="ad-kpi-value">
                         <strong><?= number_format($snapshot->awaitingCount) ?></strong>
-                        <span class="ad-kpi-unit"><?= $snapshot->awaitingCount === 1 ? 'request' : 'requests' ?></span>
+                        <span class="ad-kpi-unit"><?= $e($unit($snapshot->awaitingCount, 'assets.request_one', 'assets.request_many')) ?></span>
                     </div>
                     <p class="ad-kpi-sub">
-                        <?php if ($snapshot->awaitingSummary !== null): ?>
-                            <?= $e($snapshot->awaitingSummary) ?>
+                        <?php if ($awaitingSummaryText !== null): ?>
+                            <?= $e($awaitingSummaryText) ?>
                         <?php else: ?>
-                            No pending disposal, custody or purchase requests
+                            <?= $te('assets.kpi_awaiting_empty') ?>
                         <?php endif; ?>
                     </p>
                 </article>
             </section>
 
-            <section class="ad-row-2" aria-label="Asset valuation and operational status">
+            <section class="ad-row-2" aria-label="<?= $te('assets.row2_aria') ?>">
                 <article class="ad-card">
                     <header class="ad-card-head">
                         <div>
-                            <h2>Net book value by category</h2>
+                            <h2><?= $te('assets.nbv_by_cat_title') ?></h2>
                             <p class="ad-card-sub">
-                                <?= $e($snapshot->fiscalYearLabel) ?> ·
-                                <?= $e(Snap::formatMoney($snapshot->totalNbvCents)) ?> ETB across
-                                <?= number_format($snapshot->activeCategoryCount) ?> <?= $snapshot->activeCategoryCount === 1 ? 'category' : 'categories' ?>
+                                <?= $te('assets.nbv_by_cat_sub', [
+                                    'fy' => $fiscalYearLabel,
+                                    'amount' => Snap::formatMoney($snapshot->totalNbvCents),
+                                    'count' => number_format($snapshot->activeCategoryCount),
+                                    'unit' => $unit($snapshot->activeCategoryCount, 'assets.category_one', 'assets.category_many'),
+                                ]) ?>
                             </p>
                         </div>
-                        <a class="ad-inline-link" href="/asset/register">Asset register →</a>
+                        <a class="ad-inline-link" href="/asset/register"><?= $te('assets.link_asset_register') ?></a>
                     </header>
 
                     <div class="ad-card-body">
                         <?php if ($snapshot->categories === []): ?>
                             <div class="ad-empty">
                                 <span class="ad-empty-icon" aria-hidden="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#layers"></use></svg></span>
-                                <strong>No asset categories recorded yet</strong>
-                                <p>Once categories and fixed assets are added to the register, net book value bars will appear here automatically.</p>
+                                <strong><?= $te('assets.cat_empty_title') ?></strong>
+                                <p><?= $te('assets.cat_empty_body') ?></p>
                             </div>
                         <?php else: ?>
                             <ul class="ad-cat-list">
@@ -248,7 +280,7 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                                         <div class="ad-cat-meta">
                                             <span class="ad-cat-name">
                                                 <strong><?= $e($cat['name']) ?></strong>
-                                                <small><?= number_format($cat['asset_count']) ?> <?= $cat['asset_count'] === 1 ? 'asset' : 'assets' ?></small>
+                                                <small><?= number_format($cat['asset_count']) ?> <?= $e($unit($cat['asset_count'], 'assets.asset_one', 'assets.asset_many')) ?></small>
                                             </span>
                                             <span class="ad-cat-val ad-num">
                                                 <strong><?= $e(Snap::formatWholeOrMoney($cat['nbv_cents'])) ?></strong>
@@ -265,22 +297,22 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                     </div>
 
                     <footer class="ad-card-foot">
-                        <span>Bar = net book value · depreciated portion not shown</span>
-                        <span class="ad-inline-link is-disabled" aria-disabled="true">Asset report →</span>
+                        <span><?= $te('assets.cat_foot_note') ?></span>
+                        <span class="ad-inline-link is-disabled" aria-disabled="true"><?= $te('assets.link_asset_report') ?></span>
                     </footer>
                 </article>
 
                 <article class="ad-card ad-card-self">
                     <header class="ad-card-head ad-card-head-line">
-                        <h2>Operational state</h2>
-                        <span class="ad-head-count ad-num"><?= number_format($snapshot->totalAssets) ?> <?= $snapshot->totalAssets === 1 ? 'asset' : 'assets' ?></span>
+                        <h2><?= $te('assets.op_state_title') ?></h2>
+                        <span class="ad-head-count ad-num"><?= number_format($snapshot->totalAssets) ?> <?= $e($unit($snapshot->totalAssets, 'assets.asset_one', 'assets.asset_many')) ?></span>
                     </header>
 
                     <div class="ad-card-body">
                         <div class="ad-state-list">
                             <div class="ad-state-item">
                                 <div class="ad-state-meta">
-                                    <span>In service</span>
+                                    <span><?= $te('assets.status_in_service') ?></span>
                                     <span class="ad-num"><strong><?= number_format($snapshot->inServiceCount) ?></strong> <small><?= $e(Snap::formatPercent($inServicePct)) ?></small></span>
                                 </div>
                                 <div class="ad-bar-track is-thin" aria-hidden="true">
@@ -290,7 +322,7 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
 
                             <div class="ad-state-item">
                                 <div class="ad-state-meta">
-                                    <span>Under repair</span>
+                                    <span><?= $te('assets.status_under_repair') ?></span>
                                     <span class="ad-num"><strong><?= number_format($snapshot->underRepairCount) ?></strong> <small><?= $e(Snap::formatPercent($underRepairPct)) ?></small></span>
                                 </div>
                                 <div class="ad-bar-track is-thin" aria-hidden="true">
@@ -300,7 +332,7 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
 
                             <div class="ad-state-item">
                                 <div class="ad-state-meta">
-                                    <span>Retired</span>
+                                    <span><?= $te('assets.status_retired') ?></span>
                                     <span class="ad-num"><strong><?= number_format($snapshot->retiredCount) ?></strong> <small><?= $e(Snap::formatPercent($retiredPct)) ?></small></span>
                                 </div>
                                 <div class="ad-bar-track is-thin" aria-hidden="true">
@@ -311,24 +343,24 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
 
                         <dl class="ad-facts">
                             <div class="ad-fact-row">
-                                <dt>Register opened</dt>
-                                <dd class="ad-num"><?= $snapshot->registerOpenedLabel !== null ? $e($snapshot->registerOpenedLabel) : 'Not opened yet' ?></dd>
+                                <dt><?= $te('assets.fact_register_opened') ?></dt>
+                                <dd class="ad-num"><?= $snapshot->registerOpenedLabel !== null ? $e($locEra($snapshot->registerOpenedLabel)) : $te('assets.fact_not_opened') ?></dd>
                             </div>
                             <div class="ad-fact-row">
-                                <dt>Last number issued</dt>
-                                <dd class="ad-num"><?= $snapshot->lastIssuedLabel !== null ? $e($snapshot->lastIssuedLabel) : 'None issued yet' ?></dd>
+                                <dt><?= $te('assets.fact_last_issued') ?></dt>
+                                <dd class="ad-num"><?= $snapshot->lastIssuedLabel !== null ? $e($locEra($snapshot->lastIssuedLabel)) : $te('assets.fact_none_issued') ?></dd>
                             </div>
                             <div class="ad-fact-row">
-                                <dt>Next number</dt>
+                                <dt><?= $te('assets.fact_next_number') ?></dt>
                                 <dd class="ad-num ad-mono"><?= $e($snapshot->nextAssetNumber) ?></dd>
                             </div>
                             <div class="ad-fact-row">
-                                <dt>Fully depreciated</dt>
+                                <dt><?= $te('assets.fact_fully_dep') ?></dt>
                                 <dd>
                                     <?php if ($snapshot->fullyDepreciatedCount === 0): ?>
-                                        0 assets
+                                        <?= $te('assets.fact_zero_assets') ?>
                                     <?php else: ?>
-                                        <?= number_format($snapshot->fullyDepreciatedCount) ?> <?= $snapshot->fullyDepreciatedCount === 1 ? 'asset' : 'assets' ?>
+                                        <?= number_format($snapshot->fullyDepreciatedCount) ?> <?= $e($unit($snapshot->fullyDepreciatedCount, 'assets.asset_one', 'assets.asset_many')) ?>
                                     <?php endif; ?>
                                 </dd>
                             </div>
@@ -337,19 +369,19 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                 </article>
             </section>
 
-            <section class="ad-row-3" aria-label="Recent activity, approvals and additions pipeline">
+            <section class="ad-row-3" aria-label="<?= $te('assets.row3_aria') ?>">
                 <article class="ad-card">
                     <header class="ad-card-head ad-card-head-line">
-                        <h2>Recent asset activity</h2>
-                        <a class="ad-inline-link" href="/asset/register">Asset register →</a>
+                        <h2><?= $te('assets.recent_activity_title') ?></h2>
+                        <a class="ad-inline-link" href="/asset/register"><?= $te('assets.link_asset_register') ?></a>
                     </header>
 
                     <?php if ($snapshot->recentEvents === []): ?>
                         <div class="ad-card-body">
                             <div class="ad-empty is-compact">
                                 <span class="ad-empty-icon" aria-hidden="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#history"></use></svg></span>
-                                <strong>No asset activity recorded<?= $snapshot->period !== Snap::PERIOD_ALL ? ' for this period' : ' yet' ?></strong>
-                                <p>Registrations, custody transfers, repairs and disposals will appear here in chronological order.</p>
+                                <strong><?= $te($snapshot->period !== Snap::PERIOD_ALL ? 'assets.recent_empty_period' : 'assets.recent_empty_all') ?></strong>
+                                <p><?= $te('assets.recent_empty_body') ?></p>
                             </div>
                         </div>
                     <?php else: ?>
@@ -360,7 +392,7 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                                 $details = array_values(array_filter([
                                     $event['asset_number'],
                                     $event['reference_code'],
-                                    $event['occurred_ec'],
+                                    $locEra((string) $event['occurred_ec']),
                                     $event['actor_name'],
                                 ], static fn(?string $v): bool => $v !== null && $v !== '' && $v !== '—'));
                                 ?>
@@ -382,16 +414,16 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                     <?php endif; ?>
 
                     <footer class="ad-card-foot">
-                        <span>Latest six changes · custody, register and repair</span>
-                        <span class="ad-inline-link is-disabled" aria-disabled="true">All activity →</span>
+                        <span><?= $te('assets.recent_foot_note') ?></span>
+                        <span class="ad-inline-link is-disabled" aria-disabled="true"><?= $te('assets.link_all_activity') ?></span>
                     </footer>
                 </article>
 
                 <article class="ad-card ad-card-self">
                     <header class="ad-card-head ad-card-head-line">
-                        <h2>Awaiting decision</h2>
+                        <h2><?= $te('assets.kpi_awaiting') ?></h2>
                         <span class="ad-pill <?= $snapshot->awaitingCount > 0 ? 'is-amber' : 'is-slate' ?>">
-                            <i aria-hidden="true"></i><?= number_format($snapshot->awaitingCount) ?> <?= $snapshot->awaitingCount === 1 ? 'request' : 'requests' ?>
+                            <i aria-hidden="true"></i><?= number_format($snapshot->awaitingCount) ?> <?= $e($unit($snapshot->awaitingCount, 'assets.request_one', 'assets.request_many')) ?>
                         </span>
                     </header>
 
@@ -399,8 +431,8 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                         <div class="ad-card-body">
                             <div class="ad-empty is-compact">
                                 <span class="ad-empty-icon" aria-hidden="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#check-circle"></use></svg></span>
-                                <strong>No requests waiting</strong>
-                                <p>Pending disposals, custody transfers and purchase requests will queue here.</p>
+                                <strong><?= $te('assets.awaiting_empty_title') ?></strong>
+                                <p><?= $te('assets.awaiting_empty_body') ?></p>
                             </div>
                         </div>
                     <?php else: ?>
@@ -415,8 +447,8 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                                 };
                                 $subParts = array_values(array_filter([
                                     $req['reference_code'],
-                                    $req['age_label'],
-                                    $req['stage_label'] !== null ? 'awaiting ' . $req['stage_label'] : null,
+                                    Translator::message((string) $req['age_label']),
+                                    $req['stage_label'] !== null ? $t('assets.awaiting_stage', ['stage' => Translator::message($req['stage_label'])]) : null,
                                 ], static fn(?string $v): bool => $v !== null && $v !== ''));
                                 ?>
                                 <li class="ad-feed-row">
@@ -428,7 +460,7 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                                         <small><?= $e(implode(' · ', $subParts)) ?></small>
                                     </div>
                                     <div class="ad-feed-end ad-num">
-                                        <strong><?= $req['amount_cents'] !== null ? $e(Snap::formatWholeOrMoney($req['amount_cents'])) . ' ETB' : '—' ?></strong>
+                                        <strong><?= $req['amount_cents'] !== null ? $e(Snap::formatWholeOrMoney($req['amount_cents'])) . ' ' . $e($currency) : '—' ?></strong>
                                     </div>
                                 </li>
                             <?php endforeach; ?>
@@ -436,22 +468,22 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                     <?php endif; ?>
 
                     <footer class="ad-card-foot">
-                        <span><?= number_format($snapshot->urgentAwaitingCount) ?> urgent</span>
-                        <span class="ad-inline-link is-disabled" aria-disabled="true">Open approval inbox →</span>
+                        <span><?= $te('assets.urgent_count', ['count' => number_format($snapshot->urgentAwaitingCount)]) ?></span>
+                        <span class="ad-inline-link is-disabled" aria-disabled="true"><?= $te('assets.link_approval_inbox') ?></span>
                     </footer>
                 </article>
 
                 <article class="ad-card ad-card-self">
                     <header class="ad-card-head ad-card-head-line">
-                        <h2>Additions in the pipeline</h2>
+                        <h2><?= $te('assets.pipeline_title') ?></h2>
                     </header>
 
                     <?php if ($snapshot->pipelineAdditions === []): ?>
                         <div class="ad-card-body">
                             <div class="ad-empty is-compact">
                                 <span class="ad-empty-icon" aria-hidden="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#shopping-cart"></use></svg></span>
-                                <strong>No pending additions</strong>
-                                <p>Approved or in-flight purchase requests ready to become fixed assets will show here.</p>
+                                <strong><?= $te('assets.pipeline_empty_title') ?></strong>
+                                <p><?= $te('assets.pipeline_empty_body') ?></p>
                             </div>
                         </div>
                     <?php else: ?>
@@ -460,8 +492,11 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                                 <?php
                                 $isApproved = $item['status'] === 'approved';
                                 $sub = $item['summary'] !== null
-                                    ? $item['summary'] . ' · ' . $item['submitted_ec']
-                                    : $item['reference_code'] . ' · ' . ($isApproved ? 'approved' : 'awaiting approval') . ' since ' . $item['submitted_ec'];
+                                    ? $item['summary'] . ' · ' . $locEra((string) $item['submitted_ec'])
+                                    : $t($isApproved ? 'assets.pipeline_since_approved' : 'assets.pipeline_since_pending', [
+                                        'ref' => $item['reference_code'],
+                                        'date' => $locEra((string) $item['submitted_ec']),
+                                    ]);
                                 ?>
                                 <li class="ad-feed-row">
                                     <span class="ad-row-icon is-<?= $isApproved ? 'blue' : 'amber' ?>" aria-hidden="true">
@@ -473,9 +508,9 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                                     </div>
                                     <div class="ad-feed-end ad-num">
                                         <?php if ($isApproved): ?>
-                                            <span class="ad-pill is-green">Approved</span>
+                                            <span class="ad-pill is-green"><?= $te('assets.req_status_approved') ?></span>
                                         <?php elseif ($item['amount_cents'] !== null): ?>
-                                            <strong><?= $e(Snap::formatWholeOrMoney($item['amount_cents'])) ?> ETB</strong>
+                                            <strong><?= $e(Snap::formatWholeOrMoney($item['amount_cents'])) ?> <?= $e($currency) ?></strong>
                                         <?php else: ?>
                                             <strong>—</strong>
                                         <?php endif; ?>
@@ -486,7 +521,7 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                     <?php endif; ?>
 
                     <footer class="ad-card-foot ad-card-foot-wrap">
-                        <span>Assets are registered from the paid expense — no re-typing. Next number <strong class="ad-mono"><?= $e($snapshot->nextAssetNumber) ?></strong>.</span>
+                        <span><?= $te('assets.pipeline_foot_before') ?> <strong class="ad-mono"><?= $e($snapshot->nextAssetNumber) ?></strong>.</span>
                     </footer>
                 </article>
             </section>
@@ -494,8 +529,8 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
             <section class="ad-card ad-card-block" aria-labelledby="ad-numbers-title">
                 <header class="ad-card-head">
                     <div>
-                        <h2 id="ad-numbers-title">The numbers</h2>
-                        <p class="ad-card-sub">ETB · exact figures reconcile to the Asset Register</p>
+                        <h2 id="ad-numbers-title"><?= $te('assets.numbers_title') ?></h2>
+                        <p class="ad-card-sub"><?= $te('assets.numbers_sub') ?></p>
                     </div>
                 </header>
 
@@ -503,18 +538,18 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                     <table class="ad-table">
                         <thead>
                             <tr>
-                                <th scope="col">Category</th>
-                                <th scope="col" class="ad-col-num">Assets</th>
-                                <th scope="col" class="ad-col-num">Acquisition cost</th>
-                                <th scope="col" class="ad-col-num">Depreciation to date</th>
-                                <th scope="col" class="ad-col-num">Net book value</th>
-                                <th scope="col" class="ad-col-num">Share of NBV</th>
+                                <th scope="col"><?= $te('assets.col_category') ?></th>
+                                <th scope="col" class="ad-col-num"><?= $te('assets.col_assets') ?></th>
+                                <th scope="col" class="ad-col-num"><?= $te('assets.col_acq_cost') ?></th>
+                                <th scope="col" class="ad-col-num"><?= $te('assets.col_dep_to_date') ?></th>
+                                <th scope="col" class="ad-col-num"><?= $te('assets.col_nbv') ?></th>
+                                <th scope="col" class="ad-col-num"><?= $te('assets.col_share_nbv') ?></th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php if ($snapshot->categories === []): ?>
                                 <tr class="ad-table-empty">
-                                    <td colspan="6">No asset categories or registered assets yet.</td>
+                                    <td colspan="6"><?= $te('assets.numbers_empty') ?></td>
                                 </tr>
                             <?php else: ?>
                                 <?php foreach ($snapshot->categories as $cat): ?>
@@ -531,7 +566,10 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                         </tbody>
                         <tfoot>
                             <tr>
-                                <th scope="row">Total · <?= number_format($snapshot->activeCategoryCount) ?> <?= $snapshot->activeCategoryCount === 1 ? 'category' : 'categories' ?></th>
+                                <th scope="row"><?= $te('assets.total_categories', [
+                                    'count' => number_format($snapshot->activeCategoryCount),
+                                    'unit' => $unit($snapshot->activeCategoryCount, 'assets.category_one', 'assets.category_many'),
+                                ]) ?></th>
                                 <td class="ad-col-num ad-num"><?= number_format($snapshot->totalAssets) ?></td>
                                 <td class="ad-col-num ad-num"><?= $e(Snap::formatMoney($snapshot->totalCostCents)) ?></td>
                                 <td class="ad-col-num ad-num"><?= $e(Snap::formatMoney($snapshot->totalDepreciationCents)) ?></td>
@@ -543,24 +581,26 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                 </div>
 
                 <footer class="ad-card-foot">
-                    <span>Net book value = acquisition cost − depreciation to date. Retired assets stay in the register until a disposal is approved and never drop out of the history.</span>
+                    <span><?= $te('assets.numbers_foot') ?></span>
                 </footer>
             </section>
 
             <section class="ad-card ad-card-block" aria-labelledby="ad-attention-title">
                 <header class="ad-card-head ad-card-head-line">
-                    <h2 id="ad-attention-title">Needs attention</h2>
+                    <h2 id="ad-attention-title"><?= $te('assets.attention_title') ?></h2>
                     <span class="ad-head-count ad-num">
-                        <?= number_format($snapshot->pendingDisposalCount) ?> disposal ·
-                        <?= number_format($snapshot->underRepairCount) ?> repair ·
-                        <?= number_format($snapshot->fullyDepreciatedCount) ?> fully depreciated
+                        <?= $te('assets.attention_counts', [
+                            'disposal' => number_format($snapshot->pendingDisposalCount),
+                            'repair' => number_format($snapshot->underRepairCount),
+                            'dep' => number_format($snapshot->fullyDepreciatedCount),
+                        ]) ?>
                     </span>
                 </header>
 
                 <?php if ($snapshot->attentionItems === []): ?>
                     <div class="ad-attention-clear">
                         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#check-circle"></use></svg>
-                        <span>No pending disposals, assets under repair, or fully depreciated items waiting on review.</span>
+                        <span><?= $te('assets.attention_clear') ?></span>
                     </div>
                 <?php else: ?>
                     <ul class="ad-attention-list">
@@ -570,8 +610,8 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#<?= $e($alert['icon']) ?>"></use></svg>
                                 </span>
                                 <div class="ad-att-copy">
-                                    <strong><?= $e($alert['title']) ?></strong>
-                                    <small><?= $e($alert['detail']) ?></small>
+                                    <strong><?= $e(Translator::message($alert['title'])) ?></strong>
+                                    <small><?= $e(Translator::message($alert['detail'])) ?></small>
                                 </div>
                             </li>
                         <?php endforeach; ?>
@@ -579,16 +619,18 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                 <?php endif; ?>
 
                 <footer class="ad-card-foot">
-                    <span>Disposal route: Asset Manager → Approver</span>
-                    <span class="ad-inline-link is-disabled" aria-disabled="true">Open approval inbox →</span>
+                    <span><?= $te('assets.attention_foot') ?></span>
+                    <span class="ad-inline-link is-disabled" aria-disabled="true"><?= $te('assets.link_approval_inbox') ?></span>
                 </footer>
             </section>
 <?php
-$footerLeft = sprintf(
-    'Qidus Asset Department · Asset & Inventory workspace · %s %s · next number %s.',
-    number_format($snapshot->totalAssets),
-    $snapshot->totalAssets === 1 ? 'asset' : 'assets',
-    $snapshot->nextAssetNumber,
-);
-$footerRight = sprintf('Generated %s · Financial period %s', $snapshot->generatedEc, $snapshot->fiscalYearLabel);
+$footerLeft = $t('assets.dash_footer_left', [
+    'count' => number_format($snapshot->totalAssets),
+    'unit' => $unit($snapshot->totalAssets, 'assets.asset_one', 'assets.asset_many'),
+    'next' => $snapshot->nextAssetNumber,
+]);
+$footerRight = $t('assets.dash_footer_right', [
+    'gen' => $locEra($snapshot->generatedEc),
+    'fy' => $fiscalYearLabel,
+]);
 require dirname(__DIR__) . '/layouts/asset-shell-end.php';

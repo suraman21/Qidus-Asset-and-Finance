@@ -13,6 +13,8 @@ use App\Platform\Access\CasbinAuthorizer;
 use App\Platform\Access\PlatformPolicyUpgrader;
 use App\Platform\Access\WorkspaceHomeResolver;
 use App\Platform\Audit\SecurityAuditWriter;
+use App\Platform\I18n\Locale;
+use App\Platform\I18n\Translator;
 use App\Platform\Identity\AccountManagementService;
 use App\Platform\Identity\Authentication\LoginThrottle;
 use App\Platform\Identity\Authentication\SessionManager;
@@ -40,11 +42,14 @@ $newErrorCode = static function (string $category): string {
     return 'QIDUS-' . strtoupper($category) . '-' . $token;
 };
 
-// Require these dependency-free error/asset helpers directly so stale Composer
+// Require these dependency-free error/asset/i18n helpers directly so stale Composer
 // class maps cannot break error rendering after a source-only deployment.
 try {
     require_once $projectRoot . '/app/Core/Http/AssetUrl.php';
+    require_once $projectRoot . '/app/Platform/I18n/Locale.php';
+    require_once $projectRoot . '/app/Platform/I18n/Translator.php';
     require_once $projectRoot . '/app/Core/Errors/ErrorPage.php';
+    Locale::set(Locale::detectFromGlobals());
 } catch (Throwable $error) {
     $referenceCode = $newErrorCode('DEP');
     error_log('QIDUS startup failure ' . json_encode([
@@ -103,7 +108,7 @@ $emitStartupError = static function (
     string $message,
     ?string $actionUrl,
     ?string $actionLabel,
-    string $helpText = 'If the problem continues, contact your system administrator and provide the reference code above.',
+    ?string $helpText = null,
 ) use ($securityHeaders): never {
     http_response_code($status);
     header('Content-Type: text/html; charset=utf-8');
@@ -132,11 +137,11 @@ if (!is_file($autoload)) {
     $emitStartupError(
         503,
         $referenceCode,
-        'Qidus is not ready yet',
-        'The application dependencies are not installed for this release.',
+        Translator::text('errors.dep_missing_title'),
+        Translator::text('errors.dep_missing_msg'),
         '/',
-        'Try again',
-        'If this message continues, ask the system administrator to complete the release setup and provide the reference code above.',
+        Translator::text('errors.try_again'),
+        Translator::text('errors.dep_missing_help'),
     );
 }
 try {
@@ -144,7 +149,7 @@ try {
 } catch (Throwable $error) {
     $referenceCode = $newErrorCode('DEP');
     $logFailure($referenceCode, $error);
-    $emitStartupError(503, $referenceCode, 'Qidus could not start', 'The application release could not load its dependencies.', '/', 'Try again');
+    $emitStartupError(503, $referenceCode, Translator::text('errors.dep_load_title'), Translator::text('errors.dep_load_msg'), '/', Translator::text('errors.try_again'));
 }
 
 try {
@@ -156,11 +161,11 @@ try {
         $emitStartupError(
             400,
             $referenceCode,
-            'Secure connection required',
-            'For your security, this application is available only over HTTPS. Change the site address to begin with https://, then reload.',
+            Translator::text('errors.https_title'),
+            Translator::text('errors.https_msg'),
             null,
             null,
-            'If you are already using HTTPS, ask your hosting administrator to check how the web server reports secure requests to PHP. Reference code: ' . $referenceCode,
+            Translator::text('errors.https_help', ['code' => $referenceCode]),
         );
     }
 
@@ -174,6 +179,7 @@ try {
     $pdo = $container->get(PDO::class);
     $sessions = $container->get(SessionManager::class);
     $sessions->start($settings);
+    Locale::set(Locale::detectFromGlobals());
 } catch (Throwable $error) {
     $referenceCode = $newErrorCode('BOOT');
     $path = parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/';
@@ -181,11 +187,11 @@ try {
     $emitStartupError(
         503,
         $referenceCode,
-        'Qidus is temporarily unavailable',
-        'We could not connect to the services needed to start this page. Please try again shortly.',
+        Translator::text('errors.boot_title'),
+        Translator::text('errors.boot_msg'),
         '/',
-        'Try again',
-        'If the problem continues, contact your system administrator and share this reference code: ' . $referenceCode,
+        Translator::text('errors.try_again'),
+        Translator::text('errors.boot_help', ['code' => $referenceCode]),
     );
 }
 
@@ -197,7 +203,7 @@ try {
 } catch (Throwable $error) {
     $referenceCode = $newErrorCode('DEP');
     $logFailure($referenceCode, $error);
-    $emitStartupError(503, $referenceCode, 'Qidus could not start', 'A required application component could not be loaded.', '/', 'Try again');
+    $emitStartupError(503, $referenceCode, Translator::text('errors.dep_load_title'), Translator::text('errors.dep_component_msg'), '/', Translator::text('errors.try_again'));
 }
 
 $errorResponse = static function (
@@ -208,10 +214,18 @@ $errorResponse = static function (
     string $message,
     ?string $actionUrl,
     ?string $actionLabel,
-    string $helpText = 'If the problem continues, contact your system administrator and provide the reference code above.',
+    ?string $helpText = null,
     ?string $signOutCsrf = null,
-): ResponseInterface {
-    $response->getBody()->write(ErrorPage::html($referenceCode, $title, $message, $actionUrl, $actionLabel, $helpText, $signOutCsrf));
+) use ($sessions): ResponseInterface {
+    $localeCsrf = null;
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        try {
+            $localeCsrf = $sessions->csrfToken();
+        } catch (Throwable) {
+            $localeCsrf = null;
+        }
+    }
+    $response->getBody()->write(ErrorPage::html($referenceCode, $title, $message, $actionUrl, $actionLabel, $helpText, $signOutCsrf, $localeCsrf));
     $response = $response
         ->withStatus($status)
         ->withHeader('Content-Type', 'text/html; charset=utf-8')
@@ -246,10 +260,10 @@ $errorMiddleware->setDefaultErrorHandler(
             new Response(),
             500,
             $referenceCode,
-            'Something went wrong',
-            'Qidus could not complete this request. Your account information has not been shown on this error page.',
+            Translator::text('errors.e500_title'),
+            Translator::text('errors.e500_msg'),
             '/',
-            'Return to start',
+            Translator::text('errors.return_start'),
         );
     }
 );
@@ -262,11 +276,11 @@ $errorMiddleware->setErrorHandler(
             new Response(),
             404,
             $referenceCode,
-            'Page not found',
-            'The address may be incorrect, or this page may have moved.',
+            Translator::text('errors.e404_title'),
+            Translator::text('errors.e404_msg'),
             '/login',
-            'Go to sign in',
-            'Check the address and try again. If you followed a link from inside Qidus, contact your administrator and share the reference code.',
+            Translator::text('errors.go_sign_in'),
+            Translator::text('errors.e404_help'),
         );
     }
 );
@@ -279,10 +293,10 @@ $errorMiddleware->setErrorHandler(
             new Response(),
             405,
             $referenceCode,
-            'Action not available',
-            'This page does not support that kind of request. Return to the sign-in page and try the action again.',
+            Translator::text('errors.e405_title'),
+            Translator::text('errors.e405_msg'),
             '/login',
-            'Go to sign in',
+            Translator::text('errors.go_sign_in'),
         );
         if ($exception instanceof HttpMethodNotAllowedException) {
             $response = $response->withHeader('Allow', implode(', ', $exception->getAllowedMethods()));
@@ -314,16 +328,16 @@ $errorMiddleware->setErrorHandler(
         require_once $projectRoot . '/app/Platform/Access/WorkspaceHomeResolver.php';
         $fallback = WorkspaceHomeResolver::fallbackAction($authorizer, $userId);
         $actionUrl = $fallback['url'];
-        $actionLabel = $fallback['label'];
+        $actionLabel = $fallback['label'] !== null ? Translator::message($fallback['label']) : null;
         return $errorResponse(
             new Response(),
             403,
             $referenceCode,
-            'You do not have access to this page',
-            'Your current account is not authorized to perform this action.',
+            Translator::text('errors.e403_title'),
+            Translator::text('errors.e403_msg'),
             $actionUrl,
             $actionLabel,
-            'Contact your Super Administrator if you believe your account should have access. Share the reference code above.',
+            Translator::text('errors.e403_help'),
             $sessions->csrfToken(),
         );
     }
@@ -342,7 +356,7 @@ try {
 } catch (Throwable $error) {
     $referenceCode = $newErrorCode('BOOT');
     $logFailure($referenceCode, $error, (string)($_SERVER['REQUEST_METHOD'] ?? 'GET'), parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
-    $emitStartupError(503, $referenceCode, 'Qidus is temporarily unavailable', 'We could not prepare the services needed to handle this page.', '/', 'Try again');
+    $emitStartupError(503, $referenceCode, Translator::text('errors.boot_title'), Translator::text('errors.boot_services_msg'), '/', Translator::text('errors.try_again'));
 }
 
 $installed = false;
@@ -375,14 +389,55 @@ $app->post('/logout', static function ($request, $response) use ($sessions, $new
             $response,
             403,
             $referenceCode,
-            'This form has expired',
-            'For your security, we did not complete the sign-out request. Reload the page and try again.',
+            Translator::text('errors.csrf_title'),
+            Translator::text('errors.csrf_logout_msg'),
             $fallback['url'] ?? '/login',
-            $fallback['label'] ?? 'Return to sign in',
+            $fallback['label'] !== null ? Translator::message($fallback['label']) : Translator::text('errors.return_sign_in'),
         );
     }
     $sessions->signOut();
     return $response->withStatus(303)->withHeader('Location', '/login')->withHeader('Cache-Control', 'no-store');
+});
+
+$app->post('/locale', static function ($request, $response) use ($sessions, $settings, $installed, $newErrorCode, $errorResponse) {
+    $body = $request->getParsedBody();
+    $body = is_array($body) ? $body : [];
+    $fallback = $installed ? '/login' : '/install';
+    $returnTo = Locale::safeReturnPath($body['next'] ?? null, $fallback);
+    if (!$sessions->validCsrf($body['_csrf'] ?? null)) {
+        return $errorResponse(
+            $response,
+            403,
+            $newErrorCode('CSRF'),
+            Translator::text('errors.csrf_title'),
+            Translator::text('errors.csrf_locale_msg'),
+            $returnTo,
+            Translator::text('errors.reload_page'),
+        );
+    }
+    $requested = $body['locale'] ?? null;
+    if (!Locale::isSupported($requested)) {
+        return $errorResponse(
+            $response,
+            422,
+            $newErrorCode('LOCALE'),
+            Translator::text('errors.locale_invalid_title'),
+            Translator::text('errors.locale_invalid_msg'),
+            $returnTo,
+            Translator::text('errors.reload_page'),
+        );
+    }
+    $locale = (string) $requested;
+    Locale::set($locale);
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        $_SESSION[Locale::SESSION_KEY] = $locale;
+    }
+    $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    return $response
+        ->withStatus(303)
+        ->withHeader('Location', $returnTo)
+        ->withHeader('Cache-Control', 'no-store, private')
+        ->withAddedHeader('Set-Cookie', Locale::buildSetCookieHeader($locale, $isHttps || $settings->isProduction()));
 });
 
 if ($installed) {

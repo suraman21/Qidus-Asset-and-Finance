@@ -6,6 +6,7 @@ use App\Modules\Assets\Application\DTOs\AssetDashboardSnapshot as Snap;
 use App\Modules\Assets\Domain\AssetStatusWorkflow;
 use App\Modules\Assets\Presentation\Web\AssetWorkspaceContext as Ctx;
 use App\Platform\Calendar\EthiopianCalendar;
+use App\Platform\I18n\Translator;
 use App\Platform\Money\EtbMoney;
 
 /**
@@ -25,6 +26,16 @@ use App\Platform\Money\EtbMoney;
  * @var string $iconSprite
  * @var callable(mixed): string $e
  */
+
+$t = static fn (string $k, array $p = []): string => Translator::text($k, $p);
+$te = static fn (string $k, array $p = []): string => Translator::e($k, $p);
+$unit = static fn (int $n, string $one, string $many): string => $t($n === 1 ? $one : $many);
+$statusLabel = static function (string $status, string $fallback) use ($t): string {
+    $key = 'assets.status_' . $status;
+    $resolved = $t($key);
+    return $resolved !== $key ? $resolved : $fallback;
+};
+$currency = $t('common.currency');
 
 $baseQuery = [
     'q' => $filters['q'],
@@ -47,13 +58,17 @@ $exportUrl = '/asset/register/export.csv' . Ctx::queryString([
     <div class="ap-head-main">
         <div>
             <div class="ap-title-row">
-                <h1 class="ap-title">Asset Register</h1>
-                <span class="ap-code"><?= $e($nextAssetNumber) ?> next</span>
+                <h1 class="ap-title"><?= $te('assets.reg_title') ?></h1>
+                <span class="ap-code"><?= $te('assets.reg_next_badge', ['code' => $nextAssetNumber]) ?></span>
             </div>
             <p class="ap-subtitle">
-                <?= number_format($summary['total_active']) ?> active fixed <?= $summary['total_active'] === 1 ? 'asset' : 'assets' ?>
-                across <?= number_format($summary['category_count']) ?> <?= $summary['category_count'] === 1 ? 'category' : 'categories' ?>
-                <?php if ($summary['disposed'] > 0): ?> · <?= number_format($summary['disposed']) ?> disposed archived<?php endif; ?>
+                <?= $te('assets.reg_subtitle', [
+                    'count' => number_format($summary['total_active']),
+                    'unit' => $unit($summary['total_active'], 'assets.asset_one', 'assets.asset_many'),
+                    'cats' => number_format($summary['category_count']),
+                    'cat_unit' => $unit($summary['category_count'], 'assets.category_one', 'assets.category_many'),
+                ]) ?>
+                <?php if ($summary['disposed'] > 0): ?> · <?= $te('assets.reg_disposed_archived', ['count' => number_format($summary['disposed'])]) ?><?php endif; ?>
             </p>
         </div>
     </div>
@@ -61,13 +76,13 @@ $exportUrl = '/asset/register/export.csv' . Ctx::queryString([
         <?php if ($canExport): ?>
             <a class="ad-btn ad-btn-secondary" href="<?= $e($exportUrl) ?>">
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#download"></use></svg>
-                <span>Export CSV</span>
+                <span><?= $te('assets.btn_export_csv') ?></span>
             </a>
         <?php endif; ?>
         <?php if ($canCreate): ?>
             <a class="ad-btn ad-btn-primary" href="/asset/register/new">
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#plus"></use></svg>
-                <span>Register asset</span>
+                <span><?= $te('assets.btn_register_asset') ?></span>
             </a>
         <?php endif; ?>
     </div>
@@ -76,44 +91,51 @@ $exportUrl = '/asset/register/export.csv' . Ctx::queryString([
 <?php if ($flash !== null): ?>
     <div class="ap-flash ap-flash-<?= $e($flash['tone']) ?>" role="status">
         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#<?= $flash['tone'] === 'ok' ? 'check-circle' : 'alert' ?>"></use></svg>
-        <div><?= $e($flash['message']) ?></div>
+        <div><?= $e(Translator::message($flash['message'])) ?></div>
     </div>
 <?php endif; ?>
 
-<section class="ap-kpi-band" aria-label="Asset register totals">
+<section class="ap-kpi-band" aria-label="<?= $te('assets.reg_totals_aria') ?>">
     <div class="ap-kpi-cell ap-kpi-hero">
-        <span class="ap-kpi-label">Net book value</span>
+        <span class="ap-kpi-label"><?= $te('assets.kpi_nbv') ?></span>
         <div class="ap-kpi-value">
-            <?= $e(EtbMoney::ofMinor($summary['total_nbv_cents'])->format()) ?><span class="ap-kpi-unit">ETB</span>
+            <?= $e(EtbMoney::ofMinor($summary['total_nbv_cents'])->format()) ?><span class="ap-kpi-unit"><?= $e($currency) ?></span>
         </div>
         <span class="ap-kpi-sub">
-            Acquisition cost <?= $e(EtbMoney::ofMinor($summary['total_cost_cents'])->format()) ?> ETB
+            <?= $te('assets.reg_acq_cost_sub', ['amount' => EtbMoney::ofMinor($summary['total_cost_cents'])->format()]) ?>
         </span>
     </div>
     <div class="ap-kpi-cell">
-        <span class="ap-kpi-label">Active assets</span>
+        <span class="ap-kpi-label"><?= $te('assets.reg_active_assets') ?></span>
         <div class="ap-kpi-value"><?= number_format($summary['total_active']) ?></div>
         <span class="ap-kpi-sub">
-            <?= number_format($summary['in_service']) ?> in service · <?= number_format($summary['retired']) ?> retired
+            <?= $te('assets.reg_active_sub', [
+                'service' => number_format($summary['in_service']),
+                'retired' => number_format($summary['retired']),
+            ]) ?>
         </span>
     </div>
     <div class="ap-kpi-cell">
-        <span class="ap-kpi-label">Accumulated depreciation</span>
+        <span class="ap-kpi-label"><?= $te('assets.reg_acc_dep') ?></span>
         <div class="ap-kpi-value">
-            <?= $e(EtbMoney::ofMinor($summary['total_depreciation_cents'])->format()) ?><span class="ap-kpi-unit">ETB</span>
+            <?= $e(EtbMoney::ofMinor($summary['total_depreciation_cents'])->format()) ?><span class="ap-kpi-unit"><?= $e($currency) ?></span>
         </div>
-        <span class="ap-kpi-sub">Opening &amp; recorded depreciation (auto-posting off)</span>
+        <span class="ap-kpi-sub"><?= $te('assets.reg_acc_dep_sub') ?></span>
     </div>
     <div class="ap-kpi-cell">
-        <span class="ap-kpi-label">Needs attention</span>
+        <span class="ap-kpi-label"><?= $te('assets.attention_title') ?></span>
         <div class="ap-kpi-value"><?= number_format($summary['under_repair'] + $summary['missing'] + $summary['pending_disposals']) ?></div>
         <span class="ap-kpi-sub">
-            <?= number_format($summary['under_repair']) ?> repair · <?= number_format($summary['missing']) ?> missing · <?= number_format($summary['pending_disposals']) ?> disposal
+            <?= $te('assets.reg_attention_sub', [
+                'repair' => number_format($summary['under_repair']),
+                'missing' => number_format($summary['missing']),
+                'disposal' => number_format($summary['pending_disposals']),
+            ]) ?>
         </span>
     </div>
 </section>
 
-<section class="ap-card" aria-label="Asset register table">
+<section class="ap-card" aria-label="<?= $te('assets.reg_table_aria') ?>">
     <div class="ap-toolbar">
         <form method="get" action="/asset/register" class="ap-filters">
             <input type="hidden" name="view" value="<?= $e($viewMode) ?>">
@@ -121,56 +143,56 @@ $exportUrl = '/asset/register/export.csv' . Ctx::queryString([
                 type="search"
                 name="q"
                 value="<?= $e($filters['q']) ?>"
-                placeholder="Search code, name, serial, custodian…"
+                placeholder="<?= $te('assets.reg_search_ph') ?>"
                 class="ap-input ap-search-input"
-                aria-label="Search assets"
+                aria-label="<?= $te('assets.search_assets_aria') ?>"
                 maxlength="100"
             >
-            <select name="category" class="ap-select" aria-label="Filter by category">
-                <option value="">All categories</option>
+            <select name="category" class="ap-select" aria-label="<?= $te('assets.filter_cat_aria') ?>">
+                <option value=""><?= $te('assets.all_categories') ?></option>
                 <?php foreach ($categories as $cat): ?>
                     <option value="<?= (int) $cat['id'] ?>"<?= (int) $filters['category_id'] === (int) $cat['id'] ? ' selected' : '' ?>>
-                        <?= $e($cat['name']) ?><?= !$cat['is_active'] ? ' (inactive)' : '' ?>
+                        <?= $e($cat['name']) ?><?= !$cat['is_active'] ? ' ' . $te('common.inactive_paren') : '' ?>
                     </option>
                 <?php endforeach; ?>
             </select>
-            <select name="location" class="ap-select" aria-label="Filter by location">
-                <option value="">All locations</option>
+            <select name="location" class="ap-select" aria-label="<?= $te('assets.filter_loc_aria') ?>">
+                <option value=""><?= $te('assets.all_locations') ?></option>
                 <?php foreach ($locations as $loc): ?>
                     <option value="<?= (int) $loc['id'] ?>"<?= (int) $filters['location_id'] === (int) $loc['id'] ? ' selected' : '' ?>>
-                        <?= $e($loc['name']) ?><?= !$loc['is_active'] ? ' (inactive)' : '' ?>
+                        <?= $e($loc['name']) ?><?= !$loc['is_active'] ? ' ' . $te('common.inactive_paren') : '' ?>
                     </option>
                 <?php endforeach; ?>
             </select>
-            <select name="status" class="ap-select" aria-label="Filter by status">
-                <option value="active"<?= $filters['status'] === 'active' ? ' selected' : '' ?>>Active (excl. disposed)</option>
-                <option value="in_service"<?= $filters['status'] === 'in_service' ? ' selected' : '' ?>>In service</option>
-                <option value="under_repair"<?= $filters['status'] === 'under_repair' ? ' selected' : '' ?>>Under repair</option>
-                <option value="missing"<?= $filters['status'] === 'missing' ? ' selected' : '' ?>>Missing</option>
-                <option value="retired"<?= $filters['status'] === 'retired' ? ' selected' : '' ?>>Retired</option>
-                <option value="disposed"<?= $filters['status'] === 'disposed' ? ' selected' : '' ?>>Disposed</option>
-                <option value="all"<?= $filters['status'] === 'all' ? ' selected' : '' ?>>All statuses</option>
+            <select name="status" class="ap-select" aria-label="<?= $te('assets.filter_status_aria') ?>">
+                <option value="active"<?= $filters['status'] === 'active' ? ' selected' : '' ?>><?= $te('assets.status_active_excl') ?></option>
+                <option value="in_service"<?= $filters['status'] === 'in_service' ? ' selected' : '' ?>><?= $te('assets.status_in_service') ?></option>
+                <option value="under_repair"<?= $filters['status'] === 'under_repair' ? ' selected' : '' ?>><?= $te('assets.status_under_repair') ?></option>
+                <option value="missing"<?= $filters['status'] === 'missing' ? ' selected' : '' ?>><?= $te('assets.status_missing') ?></option>
+                <option value="retired"<?= $filters['status'] === 'retired' ? ' selected' : '' ?>><?= $te('assets.status_retired') ?></option>
+                <option value="disposed"<?= $filters['status'] === 'disposed' ? ' selected' : '' ?>><?= $te('assets.status_disposed') ?></option>
+                <option value="all"<?= $filters['status'] === 'all' ? ' selected' : '' ?>><?= $te('assets.all_statuses') ?></option>
             </select>
-            <select name="sort" class="ap-select" aria-label="Sort assets">
-                <option value="number_desc"<?= $filters['sort'] === 'number_desc' ? ' selected' : '' ?>>Newest first</option>
-                <option value="number_asc"<?= $filters['sort'] === 'number_asc' ? ' selected' : '' ?>>Code A–Z</option>
-                <option value="name_asc"<?= $filters['sort'] === 'name_asc' ? ' selected' : '' ?>>Name A–Z</option>
-                <option value="nbv_desc"<?= $filters['sort'] === 'nbv_desc' ? ' selected' : '' ?>>Book value: high–low</option>
-                <option value="cost_desc"<?= $filters['sort'] === 'cost_desc' ? ' selected' : '' ?>>Cost: high–low</option>
-                <option value="acquired_desc"<?= $filters['sort'] === 'acquired_desc' ? ' selected' : '' ?>>Acquired: newest</option>
-                <option value="acquired_asc"<?= $filters['sort'] === 'acquired_asc' ? ' selected' : '' ?>>Acquired: oldest</option>
+            <select name="sort" class="ap-select" aria-label="<?= $te('assets.sort_assets_aria') ?>">
+                <option value="number_desc"<?= $filters['sort'] === 'number_desc' ? ' selected' : '' ?>><?= $te('assets.sort_newest') ?></option>
+                <option value="number_asc"<?= $filters['sort'] === 'number_asc' ? ' selected' : '' ?>><?= $te('assets.sort_code_asc') ?></option>
+                <option value="name_asc"<?= $filters['sort'] === 'name_asc' ? ' selected' : '' ?>><?= $te('assets.sort_name_asc') ?></option>
+                <option value="nbv_desc"<?= $filters['sort'] === 'nbv_desc' ? ' selected' : '' ?>><?= $te('assets.sort_nbv_desc') ?></option>
+                <option value="cost_desc"<?= $filters['sort'] === 'cost_desc' ? ' selected' : '' ?>><?= $te('assets.sort_cost_desc') ?></option>
+                <option value="acquired_desc"<?= $filters['sort'] === 'acquired_desc' ? ' selected' : '' ?>><?= $te('assets.sort_acq_desc') ?></option>
+                <option value="acquired_asc"<?= $filters['sort'] === 'acquired_asc' ? ' selected' : '' ?>><?= $te('assets.sort_acq_asc') ?></option>
             </select>
-            <button type="submit" class="ap-btn-sm ap-btn-primary-sm">Filter</button>
+            <button type="submit" class="ap-btn-sm ap-btn-primary-sm"><?= $te('common.filter') ?></button>
             <?php if ($hasActiveFilters): ?>
-                <a class="ap-btn-sm" href="/asset/register<?= $viewMode === 'cards' ? '?view=cards' : '' ?>">Reset</a>
+                <a class="ap-btn-sm" href="/asset/register<?= $viewMode === 'cards' ? '?view=cards' : '' ?>"><?= $te('common.reset') ?></a>
             <?php endif; ?>
         </form>
 
-        <div class="ap-view-toggle" role="group" aria-label="Display mode">
-            <a class="ap-view-btn<?= $viewMode === 'table' ? ' is-active' : '' ?>" href="/asset/register<?= $e(Ctx::queryString([...$baseQuery, 'view' => null])) ?>" title="Table view" aria-label="Table view">
+        <div class="ap-view-toggle" role="group" aria-label="<?= $te('common.display_mode_aria') ?>">
+            <a class="ap-view-btn<?= $viewMode === 'table' ? ' is-active' : '' ?>" href="/asset/register<?= $e(Ctx::queryString([...$baseQuery, 'view' => null])) ?>" title="<?= $te('common.table_view') ?>" aria-label="<?= $te('common.table_view') ?>">
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#list"></use></svg>
             </a>
-            <a class="ap-view-btn<?= $viewMode === 'cards' ? ' is-active' : '' ?>" href="/asset/register<?= $e(Ctx::queryString([...$baseQuery, 'view' => 'cards'])) ?>" title="Card view" aria-label="Card view">
+            <a class="ap-view-btn<?= $viewMode === 'cards' ? ' is-active' : '' ?>" href="/asset/register<?= $e(Ctx::queryString([...$baseQuery, 'view' => 'cards'])) ?>" title="<?= $te('common.card_view') ?>" aria-label="<?= $te('common.card_view') ?>">
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#grid"></use></svg>
             </a>
         </div>
@@ -182,14 +204,14 @@ $exportUrl = '/asset/register/export.csv' . Ctx::queryString([
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#box"></use></svg>
             </span>
             <?php if ($hasActiveFilters): ?>
-                <h3>No assets match your filters</h3>
-                <p>Adjust your search term, category, location, or status filter to view more fixed assets.</p>
-                <a class="ad-btn ad-btn-secondary" href="/asset/register">Clear filters</a>
+                <h3><?= $te('assets.reg_empty_filtered_title') ?></h3>
+                <p><?= $te('assets.reg_empty_filtered_body') ?></p>
+                <a class="ad-btn ad-btn-secondary" href="/asset/register"><?= $te('common.clear_filters') ?></a>
             <?php else: ?>
-                <h3>Your asset register is empty</h3>
-                <p>Start by adding at least one <a href="/asset/categories">asset category</a> and <a href="/asset/locations">location</a>, then register your first fixed asset. Qidus assigns permanent sequential codes starting at <strong><?= $e($nextAssetNumber) ?></strong>.</p>
+                <h3><?= $te('assets.reg_empty_title') ?></h3>
+                <p><?= $te('assets.reg_empty_p1') ?> <a href="/asset/categories"><?= $te('assets.reg_empty_cat_link') ?></a> <?= $te('assets.reg_empty_and') ?> <a href="/asset/locations"><?= $te('assets.reg_empty_loc_link') ?></a><?= $te('assets.reg_empty_p2') ?> <strong><?= $e($nextAssetNumber) ?></strong><?= \App\Platform\I18n\Locale::isAmharic() ? '።' : '.' ?></p>
                 <?php if ($canCreate): ?>
-                    <a class="ad-btn ad-btn-primary" href="/asset/register/new">Register first asset</a>
+                    <a class="ad-btn ad-btn-primary" href="/asset/register/new"><?= $te('assets.btn_register_first') ?></a>
                 <?php endif; ?>
             <?php endif; ?>
         </div>
@@ -202,7 +224,7 @@ $exportUrl = '/asset/register/export.csv' . Ctx::queryString([
                         <a class="ap-code-link" href="/asset/items/<?= (int) $row['id'] ?>">
                             <span class="ap-code"><?= $e($row['asset_number']) ?></span>
                         </a>
-                        <span class="ap-pill ap-pill-<?= $e($st['tone']) ?>"><?= $e($st['label']) ?></span>
+                        <span class="ap-pill ap-pill-<?= $e($st['tone']) ?>"><?= $e($statusLabel((string) $row['status'], $st['label'])) ?></span>
                     </div>
                     <div>
                         <a class="ap-item-title" href="/asset/items/<?= (int) $row['id'] ?>"><?= $e($row['name']) ?></a>
@@ -215,25 +237,25 @@ $exportUrl = '/asset/register/export.csv' . Ctx::queryString([
                     </div>
                     <dl class="ap-grid-meta">
                         <div>
-                            <dt>Book value</dt>
-                            <dd><?= $e(EtbMoney::ofMinor((int) $row['nbv_cents'])->format()) ?> ETB</dd>
+                            <dt><?= $te('assets.book_value') ?></dt>
+                            <dd><?= $e(EtbMoney::ofMinor((int) $row['nbv_cents'])->format()) ?> <?= $e($currency) ?></dd>
                         </div>
                         <div>
-                            <dt>Acquired</dt>
+                            <dt><?= $te('assets.acquired') ?></dt>
                             <dd><?= $e(EthiopianCalendar::formatStoredDate($row['acquisition_date_ec'])) ?></dd>
                         </div>
                         <div>
-                            <dt>Location</dt>
-                            <dd><?= $e($row['location_name'] ?? 'Unassigned') ?></dd>
+                            <dt><?= $te('assets.col_location') ?></dt>
+                            <dd><?= $e($row['location_name'] ?? $t('common.unassigned')) ?></dd>
                         </div>
                         <div>
-                            <dt>Custodian</dt>
-                            <dd><?= $e($row['custodian_name'] ?? 'Unassigned') ?></dd>
+                            <dt><?= $te('assets.custodian') ?></dt>
+                            <dd><?= $e($row['custodian_name'] ?? $t('common.unassigned')) ?></dd>
                         </div>
                     </dl>
                     <div class="ap-row-actions">
-                        <a class="ap-btn-sm" href="/asset/items/<?= (int) $row['id'] ?>">View details</a>
-                        <a class="ap-btn-sm" href="/asset/items/<?= (int) $row['id'] ?>/label">Label</a>
+                        <a class="ap-btn-sm" href="/asset/items/<?= (int) $row['id'] ?>"><?= $te('common.view_details') ?></a>
+                        <a class="ap-btn-sm" href="/asset/items/<?= (int) $row['id'] ?>/label"><?= $te('assets.label_short') ?></a>
                     </div>
                 </article>
             <?php endforeach; ?>
@@ -243,15 +265,15 @@ $exportUrl = '/asset/register/export.csv' . Ctx::queryString([
             <table class="ap-table">
                 <thead>
                     <tr>
-                        <th>Code</th>
-                        <th>Asset</th>
-                        <th>Category</th>
-                        <th>Location / Custodian</th>
-                        <th>Acquired (E.C.)</th>
-                        <th class="ap-num">Cost (ETB)</th>
-                        <th class="ap-num">Book value</th>
-                        <th>Status</th>
-                        <th class="ap-num">Actions</th>
+                        <th><?= $te('common.code') ?></th>
+                        <th><?= $te('assets.col_asset') ?></th>
+                        <th><?= $te('assets.col_category') ?></th>
+                        <th><?= $te('assets.col_loc_cust') ?></th>
+                        <th><?= $te('assets.col_acquired_ec') ?></th>
+                        <th class="ap-num"><?= $te('assets.col_cost_etb') ?></th>
+                        <th class="ap-num"><?= $te('assets.book_value') ?></th>
+                        <th><?= $te('common.status') ?></th>
+                        <th class="ap-num"><?= $te('common.actions') ?></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -265,7 +287,7 @@ $exportUrl = '/asset/register/export.csv' . Ctx::queryString([
                             </td>
                             <td>
                                 <a class="ap-item-title" href="/asset/items/<?= (int) $row['id'] ?>"><?= $e($row['name']) ?></a>
-                                <?php $subParts = array_filter([$row['brand'] ?? null, $row['model'] ?? null, !empty($row['serial_number']) ? 'S/N ' . $row['serial_number'] : null]); ?>
+                                <?php $subParts = array_filter([$row['brand'] ?? null, $row['model'] ?? null, !empty($row['serial_number']) ? $t('assets.sn_prefix', ['sn' => (string) $row['serial_number']]) : null]); ?>
                                 <?php if ($subParts !== []): ?>
                                     <div class="ap-item-sub"><?= $e(implode(' · ', $subParts)) ?></div>
                                 <?php endif; ?>
@@ -277,17 +299,17 @@ $exportUrl = '/asset/register/export.csv' . Ctx::queryString([
                                 </span>
                             </td>
                             <td>
-                                <div><?= $e($row['location_name'] ?? 'Unassigned') ?></div>
-                                <div class="ap-item-sub"><?= $e($row['custodian_name'] ?? 'No custodian') ?></div>
+                                <div><?= $e($row['location_name'] ?? $t('common.unassigned')) ?></div>
+                                <div class="ap-item-sub"><?= $e($row['custodian_name'] ?? $t('assets.no_custodian')) ?></div>
                             </td>
                             <td><?= $e($row['acquisition_date_ec'] ?? '—') ?></td>
                             <td class="ap-num"><?= $e(EtbMoney::ofMinor((int) $row['acquisition_cost_cents'])->format()) ?></td>
                             <td class="ap-num"><strong><?= $e(EtbMoney::ofMinor((int) $row['nbv_cents'])->format()) ?></strong></td>
-                            <td><span class="ap-pill ap-pill-<?= $e($st['tone']) ?>"><?= $e($st['label']) ?></span></td>
+                            <td><span class="ap-pill ap-pill-<?= $e($st['tone']) ?>"><?= $e($statusLabel((string) $row['status'], $st['label'])) ?></span></td>
                             <td class="ap-num">
                                 <span class="ap-row-actions">
-                                    <a class="ap-btn-sm" href="/asset/items/<?= (int) $row['id'] ?>" title="View asset details">View</a>
-                                    <a class="ap-btn-sm" href="/asset/items/<?= (int) $row['id'] ?>/label" title="Print QR label" aria-label="Print QR label">
+                                    <a class="ap-btn-sm" href="/asset/items/<?= (int) $row['id'] ?>" title="<?= $te('assets.view_asset_title') ?>"><?= $te('common.view') ?></a>
+                                    <a class="ap-btn-sm" href="/asset/items/<?= (int) $row['id'] ?>/label" title="<?= $te('assets.print_qr_title') ?>" aria-label="<?= $te('assets.print_qr_title') ?>">
                                         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#qr-code"></use></svg>
                                     </a>
                                 </span>
@@ -298,7 +320,10 @@ $exportUrl = '/asset/register/export.csv' . Ctx::queryString([
                 <tfoot>
                     <tr>
                         <td colspan="5">
-                            Page subtotal (<?= count($result['items']) ?> of <?= number_format($result['total']) ?> matching)
+                            <?= $te('assets.page_subtotal', [
+                                'shown' => count($result['items']),
+                                'total' => number_format($result['total']),
+                            ]) ?>
                         </td>
                         <td class="ap-num"><?= $e(EtbMoney::ofMinor((int) $result['page_cost_cents'])->format()) ?></td>
                         <td class="ap-num"><?= $e(EtbMoney::ofMinor((int) $result['page_nbv_cents'])->format()) ?></td>
@@ -317,16 +342,16 @@ $exportUrl = '/asset/register/export.csv' . Ctx::queryString([
         ?>
         <div class="ap-pager">
             <span>
-                Showing <strong><?= number_format($from) ?>–<?= number_format($to) ?></strong> of <strong><?= number_format($result['total']) ?></strong>
-                · Matching NBV: <strong><?= $e(EtbMoney::ofMinor((int) $result['filtered_nbv_cents'])->format()) ?> ETB</strong>
+                <?= $te('admin.showing_range_prefix') ?> <strong><?= number_format($from) ?>–<?= number_format($to) ?></strong> <?= $te('admin.showing_range_of') ?> <strong><?= number_format($result['total']) ?></strong>
+                · <?= $te('assets.matching_nbv') ?> <strong><?= $e(EtbMoney::ofMinor((int) $result['filtered_nbv_cents'])->format()) ?> <?= $e($currency) ?></strong>
             </span>
             <div class="ap-pager-links">
                 <?php if ($result['page'] > 1): ?>
-                    <a class="ap-btn-sm" href="/asset/register<?= $e(Ctx::queryString([...$pagerBase, 'page' => $result['page'] - 1])) ?>">← Previous</a>
+                    <a class="ap-btn-sm" href="/asset/register<?= $e(Ctx::queryString([...$pagerBase, 'page' => $result['page'] - 1])) ?>"><?= $te('assets.prev_arrow') ?></a>
                 <?php endif; ?>
-                <span>Page <?= (int) $result['page'] ?> of <?= (int) $result['total_pages'] ?></span>
+                <span><?= $te('common.page_of', ['page' => (int) $result['page'], 'total' => (int) $result['total_pages']]) ?></span>
                 <?php if ($result['page'] < $result['total_pages']): ?>
-                    <a class="ap-btn-sm" href="/asset/register<?= $e(Ctx::queryString([...$pagerBase, 'page' => $result['page'] + 1])) ?>">Next →</a>
+                    <a class="ap-btn-sm" href="/asset/register<?= $e(Ctx::queryString([...$pagerBase, 'page' => $result['page'] + 1])) ?>"><?= $te('assets.next_arrow') ?></a>
                 <?php endif; ?>
             </div>
         </div>

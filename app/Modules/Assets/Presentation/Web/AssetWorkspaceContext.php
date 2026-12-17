@@ -9,6 +9,7 @@ use App\Core\Security\AccessDeniedException;
 use App\Platform\Access\AuthorizationGuard;
 use App\Platform\Access\CasbinAuthorizer;
 use App\Platform\Calendar\EthiopianCalendar;
+use App\Platform\I18n\Translator;
 use App\Platform\Identity\Authentication\SessionManager;
 use PDO;
 use Psr\Http\Message\ResponseInterface;
@@ -22,6 +23,7 @@ final class AssetWorkspaceContext
 {
     private const string SA_OVERVIEW_RESOURCE = 'platform:system:overview';
     private const string FLASH_KEY = '_qidus_asset_flash';
+    private const string CSP_DATEPICKER = "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self'; style-src 'self'";
 
     public function __construct(
         private readonly PDO $pdo,
@@ -117,6 +119,7 @@ final class AssetWorkspaceContext
         array $vars = [],
         int $status = 200,
         bool $useShell = true,
+        bool $includeDatepickerJs = false,
     ): ResponseInterface {
         $projectRoot = dirname(__DIR__, 5);
         $assetRoot = $projectRoot . '/public';
@@ -130,15 +133,18 @@ final class AssetWorkspaceContext
         $iconSprite = $assetUrl('/assets/icons/system.svg');
         $stylesheet = $assetUrl('/assets/css/asset-dashboard.css');
         $extraStylesheet = $assetUrl('/assets/css/asset-pages.css');
+        $i18nStylesheet = $assetUrl('/assets/css/i18n.css');
+        $datepickerStylesheet = $includeDatepickerJs ? $assetUrl('/assets/css/ethiopian-datepicker.css') : null;
+        $datepickerScript = $includeDatepickerJs ? $assetUrl('/assets/js/ethiopian-datepicker.js') : null;
         $csrfToken = $this->csrfToken();
-        $roleLabel = 'Asset Manager';
+        $roleLabel = Translator::text('assets.role_asset_manager');
         $initials = self::initials($actorDisplay);
         $todayEc = EthiopianCalendar::today();
-        $fiscalYearLabel = $todayEc->year . ' E.C.';
+        $fiscalYearLabel = $todayEc->year . ' ' . Translator::text('common.era');
         $pendingApprovalsCount = $useShell ? $this->pendingApprovalsCount() : 0;
         $flash = $this->pullFlash();
-        $footerLeft = 'Qidus Asset & Inventory · Ethiopian calendar (' . $fiscalYearLabel . ') · ETB';
-        $footerRight = 'All numbers permanent & gap-free · Straight-line schedule (auto-posting off)';
+        $footerLeft = Translator::text('assets.footer_left_default', ['fy' => $fiscalYearLabel]);
+        $footerRight = Translator::text('assets.footer_right_default');
 
         extract($vars, EXTR_SKIP);
 
@@ -158,10 +164,14 @@ final class AssetWorkspaceContext
         }
 
         $response->getBody()->write($html);
-        return $response
+        $out = $response
             ->withStatus($status)
             ->withHeader('Content-Type', 'text/html; charset=utf-8')
             ->withHeader('Cache-Control', 'no-store, private');
+        if ($includeDatepickerJs) {
+            $out = $out->withHeader('Content-Security-Policy', self::CSP_DATEPICKER);
+        }
+        return $out;
     }
 
     public static function initials(string $name): string

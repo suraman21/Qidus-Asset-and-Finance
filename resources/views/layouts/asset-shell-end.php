@@ -7,6 +7,7 @@ declare(strict_types=1);
  *
  * @var string $footerLeft
  * @var string $footerRight
+ * @var ?string $datepickerScript
  * @var callable(mixed): string $e
  */
 ?>
@@ -17,5 +18,8 @@ declare(strict_types=1);
         </main>
     </div>
 </div>
+<?php if (is_string($datepickerScript ?? null) && $datepickerScript !== ''): ?>
+<script src="<?= $datepickerScript ?>" defer></script>
+<?php endif; ?>
 </body>
 </html>

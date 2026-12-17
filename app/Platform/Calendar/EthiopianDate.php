@@ -67,7 +67,7 @@ final class EthiopianDate
     public static function parse(string $raw): self
     {
         $clean = trim($raw);
-        $clean = preg_replace('/\s*E\.?\s*C\.?$/i', '', $clean) ?? $clean;
+        $clean = preg_replace('/\s*(?:E\.?\s*C\.?|ዓ\.?\s*ም\.?)$/iu', '', $clean) ?? $clean;
         $clean = trim($clean);
 
         if (preg_match('/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/', $clean, $m) === 1) {
@@ -86,10 +86,13 @@ final class EthiopianDate
         return sprintf('%02d/%02d/%04d', $this->day, $this->month, $this->year);
     }
 
-    /** User-facing display form (DD/MM/YYYY E.C.). */
-    public function formatDisplay(): string
+    /** User-facing display form (DD/MM/YYYY E.C. or DD/MM/YYYY ዓ.ም.). */
+    public function formatDisplay(?string $locale = null): string
     {
-        return sprintf('%02d/%02d/%04d E.C.', $this->day, $this->month, $this->year);
+        $era = class_exists(\App\Platform\I18n\Locale::class) && \App\Platform\I18n\Locale::isAmharic($locale)
+            ? 'ዓ.ም.'
+            : 'E.C.';
+        return sprintf('%02d/%02d/%04d %s', $this->day, $this->month, $this->year, $era);
     }
 
     /** Short month/day display form (DD/MM). */

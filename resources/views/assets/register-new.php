@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Platform\I18n\Translator;
 use App\Platform\Money\EtbMoney;
 
 /**
@@ -22,16 +23,26 @@ use App\Platform\Money\EtbMoney;
  * @var string $iconSprite
  * @var callable(mixed): string $e
  */
+
+$t = static fn (string $k, array $p = []): string => Translator::text($k, $p);
+$te = static fn (string $k, array $p = []): string => Translator::e($k, $p);
+$tm = static fn (string $msg): string => $e(Translator::message($msg));
+$currency = $t('common.currency');
+$condLabel = static function (string $cond) use ($t): string {
+    $key = 'assets.cond_' . $cond;
+    $resolved = $t($key);
+    return $resolved !== $key ? $resolved : $cond;
+};
 ?>
 
 <section class="ap-head">
     <div class="ap-head-main">
-        <a class="ap-back-btn" href="/asset/register" aria-label="Back to asset register">
+        <a class="ap-back-btn" href="/asset/register" aria-label="<?= $te('assets.back_to_register') ?>">
             <svg aria-hidden="true"><use href="<?= $iconSprite ?>#arrow-left"></use></svg>
         </a>
         <div>
-            <h1 class="ap-title">Register New Asset</h1>
-            <p class="ap-subtitle">Assign permanent sequential AST numbers on save. Quantities above 1 expand into individual serialized records.</p>
+            <h1 class="ap-title"><?= $te('assets.new_title') ?></h1>
+            <p class="ap-subtitle"><?= $te('assets.new_subtitle') ?></p>
         </div>
     </div>
 </section>
@@ -40,7 +51,7 @@ use App\Platform\Money\EtbMoney;
     <div class="ap-flash ap-flash-warn" role="status">
         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#alert"></use></svg>
         <div>
-            No active asset categories exist yet. <a href="/asset/categories?panel=create"><strong>Create a category first</strong></a> before registering fixed assets.
+            <?= $te('assets.no_cats_warn_before') ?> <a href="/asset/categories?panel=create"><strong><?= $te('assets.no_cats_warn_link') ?></strong></a> <?= $te('assets.no_cats_warn_after') ?>
         </div>
     </div>
 <?php endif; ?>
@@ -49,10 +60,10 @@ use App\Platform\Money\EtbMoney;
     <div class="ap-flash ap-flash-danger" role="alert">
         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#alert"></use></svg>
         <div>
-            Please correct the following before registering:
+            <?= $te('assets.fix_errors_intro') ?>
             <ul class="ap-flash-list">
                 <?php foreach ($errors as $msg): ?>
-                    <li><?= $e($msg) ?></li>
+                    <li><?= $tm((string) $msg) ?></li>
                 <?php endforeach; ?>
             </ul>
         </div>
@@ -69,49 +80,58 @@ use App\Platform\Money\EtbMoney;
                 <header class="ap-step-head">
                     <span class="ap-step-letter">A</span>
                     <div>
-                        <h2>Source &amp; acquisition record</h2>
-                        <p>Record how the asset was acquired. Direct links to Finance expenses and Purchase Requests unlock when those modules arrive.</p>
+                        <h2><?= $te('assets.step_a_title') ?></h2>
+                        <p><?= $te('assets.step_a_sub') ?></p>
                     </div>
                 </header>
                 <div class="ap-step-body">
-                    <div class="ap-source-grid" role="radiogroup" aria-label="Acquisition source type">
+                    <div class="ap-source-grid" role="radiogroup" aria-label="<?= $te('assets.source_group_aria') ?>">
                         <label class="ap-source-opt">
                             <input type="radio" name="source_type" value="manual"<?= $draft['source_type'] === 'manual' ? ' checked' : '' ?>>
-                            <strong>Manual / Opening</strong>
-                            <small>Direct entry, donation, or legacy register</small>
+                            <strong><?= $te('assets.src_manual') ?></strong>
+                            <small><?= $te('assets.src_manual_sub') ?></small>
                         </label>
                         <label class="ap-source-opt">
                             <input type="radio" name="source_type" value="expense"<?= $draft['source_type'] === 'expense' ? ' checked' : '' ?>>
-                            <strong>Paid expense ref</strong>
-                            <small>Enter manual EXP reference code</small>
+                            <strong><?= $te('assets.src_expense') ?></strong>
+                            <small><?= $te('assets.src_expense_sub') ?></small>
                         </label>
                         <label class="ap-source-opt">
                             <input type="radio" name="source_type" value="purchase"<?= $draft['source_type'] === 'purchase' ? ' checked' : '' ?>>
-                            <strong>Purchase request ref</strong>
-                            <small>Enter manual PR / GRN reference code</small>
+                            <strong><?= $te('assets.src_purchase') ?></strong>
+                            <small><?= $te('assets.src_purchase_sub') ?></small>
                         </label>
                     </div>
 
                     <div class="ap-form-grid">
                         <div class="ap-field">
-                            <label class="ap-label" for="f-acq-date">Acquisition date (E.C.) <span class="ap-req">*</span></label>
-                            <input id="f-acq-date" type="text" name="acquisition_date_ec" value="<?= $e($draft['acquisition_date_ec']) ?>" placeholder="DD/MM/YYYY" class="ap-input ap-input-full" required>
-                            <span class="ap-help">Ethiopian calendar only (e.g. 08/04/2019). Pagume 13/01–05 (or 06 in leap years) supported.</span>
-                            <?php if (isset($errors['acquisition_date_ec'])): ?><span class="ap-err"><?= $e($errors['acquisition_date_ec']) ?></span><?php endif; ?>
+                            <label class="ap-label" for="f-acq-date"><?= $te('assets.field_acq_date') ?> <span class="ap-req">*</span></label>
+                            <?php
+                            $dpId = 'f-acq-date';
+                            $dpName = 'acquisition_date_ec';
+                            $dpValue = (string) $draft['acquisition_date_ec'];
+                            $dpRequired = true;
+                            $dpPlaceholder = $t('calendar.placeholder');
+                            $dpDescribedBy = 'f-acq-date-help';
+                            $dpInputClass = 'ap-input ap-input-full';
+                            require dirname(__DIR__) . '/components/ethiopian-datepicker.php';
+                            ?>
+                            <span id="f-acq-date-help" class="ap-help"><?= $te('assets.help_acq_date') ?></span>
+                            <?php if (isset($errors['acquisition_date_ec'])): ?><span class="ap-err"><?= $tm($errors['acquisition_date_ec']) ?></span><?php endif; ?>
                         </div>
                         <div class="ap-field">
-                            <label class="ap-label" for="f-source-ref">Source / voucher reference</label>
-                            <input id="f-source-ref" type="text" name="source_reference" value="<?= $e($draft['source_reference']) ?>" placeholder="e.g. EXP-000012 or INV-204" class="ap-input ap-input-full" maxlength="40">
+                            <label class="ap-label" for="f-source-ref"><?= $te('assets.field_source_ref') ?></label>
+                            <input id="f-source-ref" type="text" name="source_reference" value="<?= $e($draft['source_reference']) ?>" placeholder="<?= $te('assets.ph_source_ref') ?>" class="ap-input ap-input-full" maxlength="40">
                         </div>
                         <div class="ap-field">
-                            <label class="ap-label" for="f-supplier">Supplier / donor name</label>
+                            <label class="ap-label" for="f-supplier"><?= $te('assets.field_supplier') ?></label>
                             <input id="f-supplier" type="text" name="supplier_name" value="<?= $e($draft['supplier_name']) ?>" class="ap-input ap-input-full" maxlength="160">
                         </div>
                         <div class="ap-field">
-                            <label class="ap-label" for="f-condition">Initial condition</label>
+                            <label class="ap-label" for="f-condition"><?= $te('assets.field_initial_condition') ?></label>
                             <select id="f-condition" name="condition_label" class="ap-select ap-select-full">
                                 <?php foreach (['New', 'Good', 'Fair', 'Worn'] as $cond): ?>
-                                    <option value="<?= $e($cond) ?>"<?= $draft['condition_label'] === $cond ? ' selected' : '' ?>><?= $e($cond) ?></option>
+                                    <option value="<?= $e($cond) ?>"<?= $draft['condition_label'] === $cond ? ' selected' : '' ?>><?= $e($condLabel($cond)) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -124,28 +144,28 @@ use App\Platform\Money\EtbMoney;
                 <header class="ap-step-head">
                     <span class="ap-step-letter">B</span>
                     <div>
-                        <h2>Classification &amp; asset lines</h2>
-                        <p>Choose the shared category and default location, then list each item (up to <?= (int) $maxTotalAssets ?> total assets per submission).</p>
+                        <h2><?= $te('assets.step_b_title') ?></h2>
+                        <p><?= $te('assets.step_b_sub', ['max' => (int) $maxTotalAssets]) ?></p>
                     </div>
                 </header>
                 <div class="ap-step-body">
                     <div class="ap-form-grid ap-mb-12">
                         <div class="ap-field">
-                            <label class="ap-label" for="f-category">Asset category <span class="ap-req">*</span></label>
+                            <label class="ap-label" for="f-category"><?= $te('assets.field_asset_category') ?> <span class="ap-req">*</span></label>
                             <select id="f-category" name="category_id" class="ap-select ap-select-full" required>
-                                <option value="">Select category…</option>
+                                <option value=""><?= $te('assets.select_category') ?></option>
                                 <?php foreach ($categories as $cat): ?>
                                     <option value="<?= (int) $cat['id'] ?>"<?= (string) $draft['category_id'] === (string) $cat['id'] ? ' selected' : '' ?>>
-                                        <?= $e($cat['name']) ?> (<?= $e($cat['code']) ?>)<?= $cat['default_useful_life_months'] ? ' · ' . (int) $cat['default_useful_life_months'] . ' mo' : '' ?>
+                                        <?= $e($cat['name']) ?> (<?= $e($cat['code']) ?>)<?= $cat['default_useful_life_months'] ? ' · ' . $te('common.months_short', ['count' => (int) $cat['default_useful_life_months']]) : '' ?>
                                     </option>
                                 <?php endforeach; ?>
                             </select>
-                            <?php if (isset($errors['category_id'])): ?><span class="ap-err"><?= $e($errors['category_id']) ?></span><?php endif; ?>
+                            <?php if (isset($errors['category_id'])): ?><span class="ap-err"><?= $tm($errors['category_id']) ?></span><?php endif; ?>
                         </div>
                         <div class="ap-field">
-                            <label class="ap-label" for="f-default-loc">Default location</label>
+                            <label class="ap-label" for="f-default-loc"><?= $te('assets.field_default_location') ?></label>
                             <select id="f-default-loc" name="default_location_id" class="ap-select ap-select-full">
-                                <option value="">Unassigned (or pick per line)</option>
+                                <option value=""><?= $te('assets.opt_unassigned_or_line') ?></option>
                                 <?php foreach ($locations as $loc): ?>
                                     <option value="<?= (int) $loc['id'] ?>"<?= (string) $draft['default_location_id'] === (string) $loc['id'] ? ' selected' : '' ?>>
                                         <?= $e($loc['name']) ?> (<?= $e($loc['code']) ?>)
@@ -158,32 +178,32 @@ use App\Platform\Money\EtbMoney;
                     <?php foreach ($draft['lines'] as $idx => $line): ?>
                         <div class="ap-line-box">
                             <div class="ap-line-head">
-                                <span class="ap-line-title">Line <?= $idx + 1 ?></span>
+                                <span class="ap-line-title"><?= $te('assets.line_heading', ['num' => $idx + 1]) ?></span>
                                 <?php if (count($draft['lines']) > 1): ?>
-                                    <button type="submit" name="intent" value="remove_line_<?= $idx ?>" class="ap-btn-sm ap-btn-danger" formnovalidate>Remove</button>
+                                    <button type="submit" name="intent" value="remove_line_<?= $idx ?>" class="ap-btn-sm ap-btn-danger" formnovalidate><?= $te('common.remove') ?></button>
                                 <?php endif; ?>
                             </div>
                             <div class="ap-form-grid">
                                 <div class="ap-field ap-form-span-2">
-                                    <label class="ap-label" for="f-l<?= $idx ?>-name">Asset name / description <span class="ap-req">*</span></label>
-                                    <input id="f-l<?= $idx ?>-name" type="text" name="lines[<?= $idx ?>][name]" value="<?= $e($line['name']) ?>" placeholder="e.g. HP ProBook 450 G10 Laptop" class="ap-input ap-input-full" maxlength="180" required>
-                                    <?php if (isset($errors["line_{$idx}_name"])): ?><span class="ap-err"><?= $e($errors["line_{$idx}_name"]) ?></span><?php endif; ?>
+                                    <label class="ap-label" for="f-l<?= $idx ?>-name"><?= $te('assets.field_asset_name_desc') ?> <span class="ap-req">*</span></label>
+                                    <input id="f-l<?= $idx ?>-name" type="text" name="lines[<?= $idx ?>][name]" value="<?= $e($line['name']) ?>" placeholder="<?= $te('assets.ph_asset_name') ?>" class="ap-input ap-input-full" maxlength="180" required>
+                                    <?php if (isset($errors["line_{$idx}_name"])): ?><span class="ap-err"><?= $tm($errors["line_{$idx}_name"]) ?></span><?php endif; ?>
                                 </div>
                                 <div class="ap-field">
-                                    <label class="ap-label" for="f-l<?= $idx ?>-cost">Unit cost (ETB) <span class="ap-req">*</span></label>
+                                    <label class="ap-label" for="f-l<?= $idx ?>-cost"><?= $te('assets.field_unit_cost') ?> <span class="ap-req">*</span></label>
                                     <input id="f-l<?= $idx ?>-cost" type="text" name="lines[<?= $idx ?>][unit_cost]" value="<?= $e($line['unit_cost']) ?>" placeholder="0.00" class="ap-input ap-input-full" inputmode="decimal" required>
-                                    <?php if (isset($errors["line_{$idx}_unit_cost"])): ?><span class="ap-err"><?= $e($errors["line_{$idx}_unit_cost"]) ?></span><?php endif; ?>
+                                    <?php if (isset($errors["line_{$idx}_unit_cost"])): ?><span class="ap-err"><?= $tm($errors["line_{$idx}_unit_cost"]) ?></span><?php endif; ?>
                                 </div>
                                 <div class="ap-field">
-                                    <label class="ap-label" for="f-l<?= $idx ?>-qty">Quantity (1–<?= (int) $maxQtyPerLine ?>) <span class="ap-req">*</span></label>
+                                    <label class="ap-label" for="f-l<?= $idx ?>-qty"><?= $te('assets.field_qty', ['max' => (int) $maxQtyPerLine]) ?> <span class="ap-req">*</span></label>
                                     <input id="f-l<?= $idx ?>-qty" type="number" name="lines[<?= $idx ?>][qty]" value="<?= $e($line['qty']) ?>" min="1" max="<?= (int) $maxQtyPerLine ?>" class="ap-input ap-input-full" required>
-                                    <span class="ap-help">Each unit receives its own AST number.</span>
-                                    <?php if (isset($errors["line_{$idx}_qty"])): ?><span class="ap-err"><?= $e($errors["line_{$idx}_qty"]) ?></span><?php endif; ?>
+                                    <span class="ap-help"><?= $te('assets.help_qty') ?></span>
+                                    <?php if (isset($errors["line_{$idx}_qty"])): ?><span class="ap-err"><?= $tm($errors["line_{$idx}_qty"]) ?></span><?php endif; ?>
                                 </div>
                                 <div class="ap-field">
-                                    <label class="ap-label" for="f-l<?= $idx ?>-loc">Location override</label>
+                                    <label class="ap-label" for="f-l<?= $idx ?>-loc"><?= $te('assets.field_loc_override') ?></label>
                                     <select id="f-l<?= $idx ?>-loc" name="lines[<?= $idx ?>][location_id]" class="ap-select ap-select-full">
-                                        <option value="">Use default location</option>
+                                        <option value=""><?= $te('assets.opt_use_default_loc') ?></option>
                                         <?php foreach ($locations as $loc): ?>
                                             <option value="<?= (int) $loc['id'] ?>"<?= (string) $line['location_id'] === (string) $loc['id'] ? ' selected' : '' ?>>
                                                 <?= $e($loc['name']) ?>
@@ -192,23 +212,23 @@ use App\Platform\Money\EtbMoney;
                                     </select>
                                 </div>
                                 <div class="ap-field">
-                                    <label class="ap-label" for="f-l<?= $idx ?>-cust">Custodian name</label>
-                                    <input id="f-l<?= $idx ?>-cust" type="text" name="lines[<?= $idx ?>][custodian_name]" value="<?= $e($line['custodian_name']) ?>" placeholder="Staff member responsible" class="ap-input ap-input-full" maxlength="160">
+                                    <label class="ap-label" for="f-l<?= $idx ?>-cust"><?= $te('assets.field_custodian_name') ?></label>
+                                    <input id="f-l<?= $idx ?>-cust" type="text" name="lines[<?= $idx ?>][custodian_name]" value="<?= $e($line['custodian_name']) ?>" placeholder="<?= $te('assets.ph_custodian') ?>" class="ap-input ap-input-full" maxlength="160">
                                 </div>
                             </div>
                             <div class="ap-form-grid-3 ap-mt-12">
                                 <div class="ap-field">
-                                    <label class="ap-label" for="f-l<?= $idx ?>-brand">Brand</label>
+                                    <label class="ap-label" for="f-l<?= $idx ?>-brand"><?= $te('assets.field_brand') ?></label>
                                     <input id="f-l<?= $idx ?>-brand" type="text" name="lines[<?= $idx ?>][brand]" value="<?= $e($line['brand']) ?>" class="ap-input ap-input-full" maxlength="120">
                                 </div>
                                 <div class="ap-field">
-                                    <label class="ap-label" for="f-l<?= $idx ?>-model">Model</label>
+                                    <label class="ap-label" for="f-l<?= $idx ?>-model"><?= $te('assets.field_model') ?></label>
                                     <input id="f-l<?= $idx ?>-model" type="text" name="lines[<?= $idx ?>][model]" value="<?= $e($line['model']) ?>" class="ap-input ap-input-full" maxlength="120">
                                 </div>
                                 <div class="ap-field">
-                                    <label class="ap-label" for="f-l<?= $idx ?>-serial">Serial number</label>
-                                    <input id="f-l<?= $idx ?>-serial" type="text" name="lines[<?= $idx ?>][serial_number]" value="<?= $e($line['serial_number']) ?>" placeholder="Qty 1 only" class="ap-input ap-input-full" maxlength="120">
-                                    <?php if (isset($errors["line_{$idx}_serial"])): ?><span class="ap-err"><?= $e($errors["line_{$idx}_serial"]) ?></span><?php endif; ?>
+                                    <label class="ap-label" for="f-l<?= $idx ?>-serial"><?= $te('assets.field_serial') ?></label>
+                                    <input id="f-l<?= $idx ?>-serial" type="text" name="lines[<?= $idx ?>][serial_number]" value="<?= $e($line['serial_number']) ?>" placeholder="<?= $te('assets.ph_serial') ?>" class="ap-input ap-input-full" maxlength="120">
+                                    <?php if (isset($errors["line_{$idx}_serial"])): ?><span class="ap-err"><?= $tm($errors["line_{$idx}_serial"]) ?></span><?php endif; ?>
                                 </div>
                             </div>
                         </div>
@@ -217,7 +237,7 @@ use App\Platform\Money\EtbMoney;
                     <?php if (count($draft['lines']) < $maxLines): ?>
                         <button type="submit" name="intent" value="add_line" class="ap-btn-sm" formnovalidate>
                             <svg aria-hidden="true"><use href="<?= $iconSprite ?>#plus"></use></svg>
-                            <span>Add another asset line</span>
+                            <span><?= $te('assets.btn_add_line') ?></span>
                         </button>
                     <?php endif; ?>
                 </div>
@@ -228,40 +248,40 @@ use App\Platform\Money\EtbMoney;
                 <header class="ap-step-head">
                     <span class="ap-step-letter">C</span>
                     <div>
-                        <h2>Depreciation schedule &amp; useful life</h2>
-                        <p>Straight-line schedule calculated with exact ETB decimal rounding (Half-Up). Automated monthly posting stays off until period-close is enabled.</p>
+                        <h2><?= $te('assets.step_c_title') ?></h2>
+                        <p><?= $te('assets.step_c_sub') ?></p>
                     </div>
                 </header>
                 <div class="ap-step-body">
                     <div class="ap-form-grid">
                         <div class="ap-field">
-                            <label class="ap-label" for="f-dep-method">Depreciation method</label>
+                            <label class="ap-label" for="f-dep-method"><?= $te('assets.field_dep_method') ?></label>
                             <select id="f-dep-method" name="depreciation_method" class="ap-select ap-select-full">
-                                <option value="straight_line"<?= $draft['depreciation_method'] === 'straight_line' ? ' selected' : '' ?>>Straight-line (schedule)</option>
-                                <option value="none"<?= $draft['depreciation_method'] === 'none' ? ' selected' : '' ?>>No depreciation</option>
+                                <option value="straight_line"<?= $draft['depreciation_method'] === 'straight_line' ? ' selected' : '' ?>><?= $te('assets.dep_straight_line_sched') ?></option>
+                                <option value="none"<?= $draft['depreciation_method'] === 'none' ? ' selected' : '' ?>><?= $te('assets.dep_none') ?></option>
                             </select>
                         </div>
                         <div class="ap-field">
-                            <label class="ap-label" for="f-life">Useful life (months)</label>
-                            <input id="f-life" type="number" name="useful_life_months" value="<?= $e($draft['useful_life_months']) ?>" min="1" max="1200" placeholder="Leave blank for category default" class="ap-input ap-input-full">
-                            <span class="ap-help">36 = 3 yrs · 60 = 5 yrs · 120 = 10 yrs.</span>
-                            <?php if (isset($errors['useful_life_months'])): ?><span class="ap-err"><?= $e($errors['useful_life_months']) ?></span><?php endif; ?>
+                            <label class="ap-label" for="f-life"><?= $te('assets.field_useful_life') ?></label>
+                            <input id="f-life" type="number" name="useful_life_months" value="<?= $e($draft['useful_life_months']) ?>" min="1" max="1200" placeholder="<?= $te('assets.ph_useful_life') ?>" class="ap-input ap-input-full">
+                            <span class="ap-help"><?= $te('assets.help_useful_life') ?></span>
+                            <?php if (isset($errors['useful_life_months'])): ?><span class="ap-err"><?= $tm($errors['useful_life_months']) ?></span><?php endif; ?>
                         </div>
                         <div class="ap-field">
-                            <label class="ap-label" for="f-residual">Residual / salvage value per unit (ETB)</label>
+                            <label class="ap-label" for="f-residual"><?= $te('assets.field_residual_unit') ?></label>
                             <input id="f-residual" type="text" name="residual_value" value="<?= $e($draft['residual_value']) ?>" class="ap-input ap-input-full" inputmode="decimal">
-                            <?php if (isset($errors['residual_value'])): ?><span class="ap-err"><?= $e($errors['residual_value']) ?></span><?php endif; ?>
+                            <?php if (isset($errors['residual_value'])): ?><span class="ap-err"><?= $tm($errors['residual_value']) ?></span><?php endif; ?>
                         </div>
                         <div class="ap-field">
-                            <label class="ap-label" for="f-opening-acc">Opening accumulated depreciation (ETB)</label>
+                            <label class="ap-label" for="f-opening-acc"><?= $te('assets.field_opening_acc') ?></label>
                             <input id="f-opening-acc" type="text" name="opening_accumulated_depreciation" value="<?= $e($draft['opening_accumulated_depreciation']) ?>" class="ap-input ap-input-full" inputmode="decimal">
-                            <span class="ap-help">Per unit. Use only when bringing in legacy/pre-owned assets.</span>
-                            <?php if (isset($errors['opening_accumulated_depreciation'])): ?><span class="ap-err"><?= $e($errors['opening_accumulated_depreciation']) ?></span><?php endif; ?>
+                            <span class="ap-help"><?= $te('assets.help_opening_acc') ?></span>
+                            <?php if (isset($errors['opening_accumulated_depreciation'])): ?><span class="ap-err"><?= $tm($errors['opening_accumulated_depreciation']) ?></span><?php endif; ?>
                         </div>
                         <div class="ap-field ap-form-span-2">
                             <label class="ap-check-row">
                                 <input type="checkbox" name="is_legacy" value="1"<?= !empty($draft['is_legacy']) ? ' checked' : '' ?>>
-                                <span><strong>Legacy / opening balance asset</strong> — marks this record as imported from prior records on the asset timeline.</span>
+                                <span><strong><?= $te('assets.legacy_check_title') ?></strong> — <?= $te('assets.legacy_check_desc') ?></span>
                             </label>
                         </div>
                     </div>
@@ -273,20 +293,29 @@ use App\Platform\Money\EtbMoney;
                 <header class="ap-step-head">
                     <span class="ap-step-letter">D</span>
                     <div>
-                        <h2>Warranty &amp; notes</h2>
-                        <p>Optional warranty date and operational notes. File attachments will appear once the Document Centre (S-03) is added.</p>
+                        <h2><?= $te('assets.step_d_title') ?></h2>
+                        <p><?= $te('assets.step_d_sub') ?></p>
                     </div>
                 </header>
                 <div class="ap-step-body">
                     <div class="ap-form-grid">
                         <div class="ap-field">
-                            <label class="ap-label" for="f-warranty">Warranty expiry (E.C.)</label>
-                            <input id="f-warranty" type="text" name="warranty_expiry_ec" value="<?= $e($draft['warranty_expiry_ec']) ?>" placeholder="DD/MM/YYYY" class="ap-input ap-input-full">
-                            <?php if (isset($errors['warranty_expiry_ec'])): ?><span class="ap-err"><?= $e($errors['warranty_expiry_ec']) ?></span><?php endif; ?>
+                            <label class="ap-label" for="f-warranty"><?= $te('assets.field_warranty') ?></label>
+                            <?php
+                            $dpId = 'f-warranty';
+                            $dpName = 'warranty_expiry_ec';
+                            $dpValue = (string) $draft['warranty_expiry_ec'];
+                            $dpRequired = false;
+                            $dpPlaceholder = $t('calendar.placeholder');
+                            $dpDescribedBy = null;
+                            $dpInputClass = 'ap-input ap-input-full';
+                            require dirname(__DIR__) . '/components/ethiopian-datepicker.php';
+                            ?>
+                            <?php if (isset($errors['warranty_expiry_ec'])): ?><span class="ap-err"><?= $tm($errors['warranty_expiry_ec']) ?></span><?php endif; ?>
                         </div>
                         <div class="ap-field ap-form-span-2">
-                            <label class="ap-label" for="f-notes">Notes</label>
-                            <textarea id="f-notes" name="notes" class="ap-textarea ap-textarea-full" maxlength="2000" placeholder="Optional remarks, room placement details, or accessories included…"><?= $e($draft['notes']) ?></textarea>
+                            <label class="ap-label" for="f-notes"><?= $te('common.notes') ?></label>
+                            <textarea id="f-notes" name="notes" class="ap-textarea ap-textarea-full" maxlength="2000" placeholder="<?= $te('assets.ph_notes') ?>"><?= $e($draft['notes']) ?></textarea>
                         </div>
                     </div>
                 </div>
@@ -294,36 +323,36 @@ use App\Platform\Money\EtbMoney;
         </div>
 
         <!-- Sticky right preview rail -->
-        <aside class="ap-sticky-rail" aria-label="Registration summary">
+        <aside class="ap-sticky-rail" aria-label="<?= $te('assets.summary_rail_aria') ?>">
             <div class="ap-card">
                 <div class="ap-preview-hero">
-                    <small>Estimated total cost</small>
-                    <strong><?= $e(EtbMoney::ofMinor($totalCostCents)->format()) ?> ETB</strong>
-                    <div class="ap-kpi-sub ap-mt-8"><?= number_format($totalQty) ?> individual <?= $totalQty === 1 ? 'asset' : 'assets' ?> will be created</div>
+                    <small><?= $te('assets.est_total_cost') ?></small>
+                    <strong><?= $e(EtbMoney::ofMinor($totalCostCents)->format()) ?> <?= $e($currency) ?></strong>
+                    <div class="ap-kpi-sub ap-mt-8"><?= $e(Translator::choice('assets.will_create_one', 'assets.will_create_many', $totalQty)) ?></div>
                 </div>
                 <div class="ap-card-pad">
-                    <div class="ap-label">Next codes to reserve (preview)</div>
-                    <p class="ap-help ap-mt-8">Exact codes are locked atomically on save so no gaps or duplicates occur.</p>
+                    <div class="ap-label"><?= $te('assets.next_codes_label') ?></div>
+                    <p class="ap-help ap-mt-8"><?= $te('assets.next_codes_help') ?></p>
                     <div class="ap-preview-codes">
                         <?php foreach ($previewCodes as $code): ?>
                             <span class="ap-code"><?= $e($code) ?></span>
                         <?php endforeach; ?>
                         <?php if ($totalQty > count($previewCodes)): ?>
-                            <span class="ap-pill ap-pill-muted">+<?= number_format($totalQty - count($previewCodes)) ?> more</span>
+                            <span class="ap-pill ap-pill-muted"><?= $te('assets.more_codes', ['count' => number_format($totalQty - count($previewCodes))]) ?></span>
                         <?php endif; ?>
                     </div>
 
                     <?php if ($depPreview !== null && $depPreview['depreciable_cents'] > 0): ?>
                         <div class="ap-mt-16">
-                            <div class="ap-label">Straight-line preview (Line 1, per unit)</div>
+                            <div class="ap-label"><?= $te('assets.sl_preview_label') ?></div>
                             <dl class="ap-dl ap-mt-8">
                                 <div>
-                                    <dt>Monthly</dt>
-                                    <dd><?= $e(EtbMoney::ofMinor($depPreview['monthly_cents'])->format()) ?> ETB</dd>
+                                    <dt><?= $te('assets.monthly') ?></dt>
+                                    <dd><?= $e(EtbMoney::ofMinor($depPreview['monthly_cents'])->format()) ?> <?= $e($currency) ?></dd>
                                 </div>
                                 <div>
-                                    <dt>Annual</dt>
-                                    <dd><?= $e(EtbMoney::ofMinor($depPreview['annual_cents'])->format()) ?> ETB</dd>
+                                    <dt><?= $te('assets.annual') ?></dt>
+                                    <dd><?= $e(EtbMoney::ofMinor($depPreview['annual_cents'])->format()) ?> <?= $e($currency) ?></dd>
                                 </div>
                             </dl>
                         </div>
@@ -332,30 +361,30 @@ use App\Platform\Money\EtbMoney;
                     <div class="ap-mt-16">
                         <button type="submit" name="intent" value="preview" class="ap-btn-sm ap-btn-block" formnovalidate>
                             <svg aria-hidden="true"><use href="<?= $iconSprite ?>#refresh"></use></svg>
-                            <span>Refresh preview totals</span>
+                            <span><?= $te('assets.btn_refresh_preview') ?></span>
                         </button>
                     </div>
                 </div>
             </div>
 
             <div class="ap-card ap-card-pad">
-                <div class="ap-label">Before you submit</div>
+                <div class="ap-label"><?= $te('assets.before_submit_label') ?></div>
                 <ul class="ap-flash-list ap-note-muted ap-mt-8">
-                    <li>Asset numbers are permanent and never reused.</li>
-                    <li>Records cannot be hard-deleted after registration.</li>
-                    <li>QR labels encode only <code>QIDUS:ASSET:AST-XXXXXX</code> (no confidential data).</li>
+                    <li><?= $te('assets.before_submit_1') ?></li>
+                    <li><?= $te('assets.before_submit_2') ?></li>
+                    <li><?= $te('assets.before_submit_3_before') ?> <code>QIDUS:ASSET:AST-XXXXXX</code> <?= $te('assets.before_submit_3_after') ?></li>
                 </ul>
             </div>
         </aside>
     </div>
 
     <div class="ap-form-footer">
-        <a class="ad-btn ad-btn-secondary" href="/asset/register">Cancel</a>
+        <a class="ad-btn ad-btn-secondary" href="/asset/register"><?= $te('common.cancel') ?></a>
         <div class="ap-actions">
-            <button type="submit" name="intent" value="preview" class="ad-btn ad-btn-secondary" formnovalidate>Recalculate</button>
+            <button type="submit" name="intent" value="preview" class="ad-btn ad-btn-secondary" formnovalidate><?= $te('assets.btn_recalculate') ?></button>
             <button type="submit" name="intent" value="submit" class="ad-btn ad-btn-primary"<?= $categories === [] ? ' disabled' : '' ?>>
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#check"></use></svg>
-                <span>Register &amp; issue <?= $totalQty === 1 ? 'asset' : number_format($totalQty) . ' assets' ?></span>
+                <span><?= $e(Translator::choice('assets.btn_submit_one', 'assets.btn_submit_many', $totalQty)) ?></span>
             </button>
         </div>
     </div>

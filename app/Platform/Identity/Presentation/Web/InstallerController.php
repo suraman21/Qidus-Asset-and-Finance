@@ -7,6 +7,7 @@ namespace App\Platform\Identity\Presentation\Web;
 use App\Core\Config\Settings;
 use App\Platform\Access\PlatformPolicyUpgrader;
 use App\Platform\Audit\SecurityAuditWriter;
+use App\Platform\I18n\Translator;
 use App\Platform\Identity\Authentication\LoginThrottle;
 use App\Platform\Identity\Authentication\SessionManager;
 use App\Platform\Identity\PasswordPolicy;
@@ -42,7 +43,7 @@ final class InstallerController
             return $response->withStatus(303)->withHeader('Location', '/login')->withHeader('Cache-Control', 'no-store');
         }
         if (!$this->sessions->validCsrf($data['_csrf'] ?? null)) {
-            return $this->render($response, 'Setup form expired. Reload and try again.', 403);
+            return $this->render($response, Translator::text('auth.install_err_csrf'), 403);
         }
         $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
         $requestId = bin2hex(random_bytes(16));
@@ -51,7 +52,7 @@ final class InstallerController
             $providedKey = $data['install_key'] ?? null;
             if (!is_string($expectedKey) || strlen($expectedKey) < 32 || !is_string($providedKey)
                 || !hash_equals($expectedKey, $providedKey)) {
-                return $this->render($response, 'Setup could not be authorized. Check the installation instructions.', 403);
+                return $this->render($response, Translator::text('auth.install_err_key'), 403);
             }
             $this->ensureSchema();
             $key = $this->settings->required('QIDUS_RATE_LIMIT_KEY');
@@ -59,7 +60,7 @@ final class InstallerController
             $rate = $throttle->checkAndConsume('installer', (string)$ip, 5, 900);
             if (!$rate['allowed']) {
                 $response = $response->withHeader('Retry-After', (string)max(1, $rate['retry_after']));
-                return $this->render($response, 'Too many setup attempts. Wait before trying again.', 429);
+                return $this->render($response, Translator::text('auth.install_err_rate'), 429);
             }
 
             $username = $data['username'] ?? null;
@@ -69,25 +70,25 @@ final class InstallerController
             $confirmation = $data['password_confirmation'] ?? null;
             foreach ([$username,$displayName,$password,$confirmation] as $value) {
                 if (!is_string($value)) {
-                    return $this->render($response, 'Complete all required fields with valid text.', 422);
+                    return $this->render($response, Translator::text('auth.install_err_fields'), 422);
                 }
             }
             if ($email !== null && !is_string($email)) {
-                return $this->render($response, 'Email must be text.', 422);
+                return $this->render($response, Translator::text('auth.install_err_email_type'), 422);
             }
             $username = trim($username);
             $displayName = trim($displayName);
             if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$/D', $username)) {
-                return $this->render($response, 'Choose a username of 3–64 letters, numbers, dots, dashes or underscores.', 422);
+                return $this->render($response, Translator::text('auth.install_err_username'), 422);
             }
             if ($displayName === '' || mb_strlen($displayName, 'UTF-8') > 160) {
-                return $this->render($response, 'Display name is required and must be 160 characters or fewer.', 422);
+                return $this->render($response, Translator::text('auth.install_err_display_name'), 422);
             }
             if ($email !== null && trim($email) !== '' && (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL))) {
-                return $this->render($response, 'Email address is invalid.', 422);
+                return $this->render($response, Translator::text('auth.install_err_email'), 422);
             }
             if (!hash_equals($password, $confirmation)) {
-                return $this->render($response, 'Password confirmation does not match.', 422);
+                return $this->render($response, Translator::text('auth.install_err_confirm'), 422);
             }
             PasswordPolicy::validate($password);
 
@@ -154,7 +155,7 @@ final class InstallerController
             return $response->withStatus(303)->withHeader('Location', '/login?setup=complete')->withHeader('Cache-Control', 'no-store');
         } catch (Throwable $error) {
             error_log('Qidus first-admin setup failed; request=' . $requestId . '; type=' . get_class($error));
-            return $this->render($response, 'Setup could not be completed. Verify the database and installation settings.', 503);
+            return $this->render($response, Translator::text('auth.install_err_failed'), 503);
         }
     }
 

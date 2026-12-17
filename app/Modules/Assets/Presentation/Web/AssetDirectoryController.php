@@ -8,6 +8,7 @@ use App\Modules\Assets\Application\UseCases\ManageLocationsAndCategoriesUseCase;
 use App\Modules\Assets\Domain\AssetValidationException;
 use App\Modules\Assets\Infrastructure\Repositories\AssetCategoryRepository;
 use App\Modules\Assets\Infrastructure\Repositories\AssetLocationRepository;
+use App\Platform\I18n\Translator;
 use App\Platform\Numbering\SequenceNumberGenerator;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -68,31 +69,31 @@ final class AssetDirectoryController
         $actor = $this->ctx->requireAccess('assets:locations', $perm);
 
         if (!$this->ctx->validCsrf($body['_csrf'] ?? null)) {
-            $this->ctx->flash('danger', 'Form session expired. Please try again.');
+            $this->ctx->flash('danger', Translator::text('assets.flash_dir_csrf'));
             return $this->ctx->redirect($response, '/asset/locations');
         }
 
         try {
             if ($action === 'create') {
                 $this->useCase->saveLocation(null, $body, $actor['id'], $actor['display_name']);
-                $this->ctx->flash('ok', sprintf('Location "%s" added.', trim((string) ($body['name'] ?? ''))));
+                $this->ctx->flash('ok', Translator::text('assets.flash_loc_added', ['name' => trim((string) ($body['name'] ?? ''))]));
                 return $this->ctx->redirect($response, '/asset/locations');
             }
             if ($action === 'update') {
                 $id = max(0, (int) ($body['id'] ?? 0));
                 $this->useCase->saveLocation($id, $body, $actor['id'], $actor['display_name']);
-                $this->ctx->flash('ok', sprintf('Location "%s" updated.', trim((string) ($body['name'] ?? ''))));
+                $this->ctx->flash('ok', Translator::text('assets.flash_loc_updated', ['name' => trim((string) ($body['name'] ?? ''))]));
                 return $this->ctx->redirect($response, '/asset/locations');
             }
             if ($action === 'deactivate' || $action === 'reactivate') {
                 $id = max(0, (int) ($body['id'] ?? 0));
                 $this->useCase->toggleLocation($id, $action === 'reactivate', $actor['id'], $actor['display_name']);
-                $this->ctx->flash('ok', $action === 'reactivate' ? 'Location reactivated.' : 'Location deactivated.');
+                $this->ctx->flash('ok', Translator::text($action === 'reactivate' ? 'assets.flash_loc_reactivated' : 'assets.flash_loc_deactivated'));
                 return $this->ctx->redirect($response, '/asset/locations');
             }
         } catch (AssetValidationException $e) {
             if ($action === 'deactivate' || $action === 'reactivate') {
-                $this->ctx->flash('danger', $e->firstError());
+                $this->ctx->flash('danger', Translator::message($e->firstError()));
                 return $this->ctx->redirect($response, '/asset/locations');
             }
             $editId = $action === 'update' ? max(0, (int) ($body['id'] ?? 0)) : 0;
@@ -143,26 +144,26 @@ final class AssetDirectoryController
         $actor = $this->ctx->requireAccess('assets:categories', $perm);
 
         if (!$this->ctx->validCsrf($body['_csrf'] ?? null)) {
-            $this->ctx->flash('danger', 'Form session expired. Please try again.');
+            $this->ctx->flash('danger', Translator::text('assets.flash_dir_csrf'));
             return $this->ctx->redirect($response, '/asset/categories');
         }
 
         try {
             if ($action === 'create') {
                 $this->useCase->saveCategory(null, $body, $actor['id'], $actor['display_name']);
-                $this->ctx->flash('ok', sprintf('Category "%s" added.', trim((string) ($body['name'] ?? ''))));
+                $this->ctx->flash('ok', Translator::text('assets.flash_cat_added', ['name' => trim((string) ($body['name'] ?? ''))]));
                 return $this->ctx->redirect($response, '/asset/categories');
             }
             if ($action === 'update') {
                 $id = max(0, (int) ($body['id'] ?? 0));
                 $this->useCase->saveCategory($id, $body, $actor['id'], $actor['display_name']);
-                $this->ctx->flash('ok', sprintf('Category "%s" updated.', trim((string) ($body['name'] ?? ''))));
+                $this->ctx->flash('ok', Translator::text('assets.flash_cat_updated', ['name' => trim((string) ($body['name'] ?? ''))]));
                 return $this->ctx->redirect($response, '/asset/categories');
             }
             if ($action === 'deactivate' || $action === 'reactivate') {
                 $id = max(0, (int) ($body['id'] ?? 0));
                 $this->useCase->toggleCategory($id, $action === 'reactivate', $actor['id'], $actor['display_name']);
-                $this->ctx->flash('ok', $action === 'reactivate' ? 'Category reactivated.' : 'Category deactivated (existing assets keep this category).');
+                $this->ctx->flash('ok', Translator::text($action === 'reactivate' ? 'assets.flash_cat_reactivated' : 'assets.flash_cat_deactivated'));
                 return $this->ctx->redirect($response, '/asset/categories');
             }
         } catch (AssetValidationException $e) {
@@ -191,12 +192,12 @@ final class AssetDirectoryController
             'assets/numbering.php',
             $actor['display_name'],
             'numbering',
-            'Numbering Series',
-            'Permanent, gap-free document and asset numbering counters for the Asset department.',
+            Translator::text('assets.num_title'),
+            Translator::text('assets.num_desc'),
             [
-                ['label' => 'Qidus', 'href' => '/asset/dashboard'],
-                ['label' => 'Workspace', 'href' => null],
-                ['label' => 'Numbering series', 'href' => null],
+                ['label' => Translator::text('common.brand_name'), 'href' => '/asset/dashboard'],
+                ['label' => Translator::text('assets.group_workspace'), 'href' => null],
+                ['label' => Translator::text('assets.nav_numbering'), 'href' => null],
             ],
             ['series' => $series],
         );
@@ -250,12 +251,12 @@ final class AssetDirectoryController
             'assets/locations.php',
             $actor['display_name'],
             'locations',
-            'Locations',
-            'Physical locations holding fixed assets, with asset counts, net book values, and leads.',
+            Translator::text('assets.loc_title'),
+            Translator::text('assets.loc_desc'),
             [
-                ['label' => 'Qidus', 'href' => '/asset/dashboard'],
-                ['label' => 'Assets & Inventory', 'href' => '/asset/dashboard'],
-                ['label' => 'Locations', 'href' => null],
+                ['label' => Translator::text('common.brand_name'), 'href' => '/asset/dashboard'],
+                ['label' => Translator::text('assets.nav_assets_inventory'), 'href' => '/asset/dashboard'],
+                ['label' => Translator::text('assets.nav_locations'), 'href' => null],
             ],
             [
                 'items' => $items,
@@ -305,12 +306,12 @@ final class AssetDirectoryController
             'assets/categories.php',
             $actor['display_name'],
             'categories',
-            'Asset Categories',
-            'Classify fixed assets with codes, palette colors, and default straight-line useful lives.',
+            Translator::text('assets.cat_title'),
+            Translator::text('assets.cat_desc'),
             [
-                ['label' => 'Qidus', 'href' => '/asset/dashboard'],
-                ['label' => 'Assets & Inventory', 'href' => '/asset/dashboard'],
-                ['label' => 'Categories', 'href' => null],
+                ['label' => Translator::text('common.brand_name'), 'href' => '/asset/dashboard'],
+                ['label' => Translator::text('assets.nav_assets_inventory'), 'href' => '/asset/dashboard'],
+                ['label' => Translator::text('assets.nav_categories'), 'href' => null],
             ],
             [
                 'items' => $items,

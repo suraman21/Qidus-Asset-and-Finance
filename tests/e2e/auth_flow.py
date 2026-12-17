@@ -2,7 +2,9 @@
 """Browser-level smoke flow for the Qidus identity slice (synthetic test data only)."""
 from __future__ import annotations
 
+import html as html_lib
 import http.cookiejar
+import json
 import os
 import re
 import subprocess
@@ -201,9 +203,32 @@ def main():
     assert status == 200 and 'value="year" selected' in html_year and "Current year" in html_year
 
     # Fixed Assets Core end-to-end flow (categories, locations, A-02..A-04, A-21, QR, CSV, numbering).
-    def assert_strict_csp_html(page: str, label: str) -> None:
+    def assert_strict_csp_html(page: str, label: str, headers=None) -> None:
         assert re.search(r'<script\b|\sstyle\s*=|\son[a-z]+\s*=', page, re.I) is None, f"CSP violation on {label}"
         assert "/admin/overview" not in page and "/finance" not in page, f"Isolation leak on {label}"
+        if headers is not None:
+            csp = headers.get("Content-Security-Policy") or ""
+            assert "script-src 'none'" in csp, (label, csp)
+
+    def assert_datepicker_csp_html(page: str, headers, label: str) -> dict:
+        csp = headers.get("Content-Security-Policy") or ""
+        assert "script-src 'self'" in csp and "script-src 'none'" not in csp and "unsafe-inline" not in csp, (label, csp)
+        assert re.search(r'\sstyle\s*=|\son[a-z]+\s*=', page, re.I) is None, f"Inline style/handler on {label}"
+        scripts = re.findall(r'<script\b[^>]*>.*?</script>', page, re.I | re.S)
+        assert len(scripts) == 1 and re.fullmatch(
+            r'<script\s+src="/assets/js/ethiopian-datepicker\.js\?v=[0-9a-f]{64}"\s+defer></script>',
+            scripts[0],
+        ), (label, scripts)
+        assert len(re.findall(r'<script\b', page, re.I)) == 1, f"Extra script tag on {label}"
+        assert "/assets/css/ethiopian-datepicker.css?v=" in page, f"Missing datepicker CSS on {label}"
+        assert page.count('id="qdp-locale-config"') == 1, f"Expected single #qdp-locale-config on {label}"
+        assert "/admin/overview" not in page and "/finance" not in page, f"Isolation leak on {label}"
+        m = re.search(r'id="qdp-locale-config"\s+hidden\s+data-config="([^"]+)"', page)
+        assert m, f"Missing data-config on {label}"
+        cfg = json.loads(html_lib.unescape(m.group(1)))
+        assert len(cfg["months"]) == 13 and len(cfg["weekdays"]) == 7 and cfg["weekStart"] == 1
+        assert "gregorian" not in cfg
+        return cfg
 
     # 1. Create a category and a location.
     status, _, html_cat = request(asset, "/asset/categories?panel=create")
@@ -227,16 +252,20 @@ def main():
     assert status == 200 and "LAB-01" in html_loc and "Computer Lab 1" in html_loc
 
     # 2. Register 2 laptops (qty=2 expands to AST-000001 and AST-000002).
-    status, _, html_new = request(asset, "/asset/register/new")
+    status, headers_new, html_new = request(asset, "/asset/register/new")
     assert status == 200 and "Register New Asset" in html_new
-    assert_strict_csp_html(html_new, "/asset/register/new")
-    # Invalid Ethiopian date must return 422 without advancing sequence.
-    status, _, html_bad = request(asset, "/asset/register/new", {
+    cfg_en = assert_datepicker_csp_html(html_new, headers_new, "/asset/register/new")
+    assert cfg_en["locale"] == "en" and cfg_en["months"][12] == "Pagume"
+    assert html_new.count('data-qdp="ethiopian"') == 2
+    assert "01–05/13" in html_new
+    # Invalid Ethiopian date must return 422 without advancing sequence, keeping datepicker CSP active.
+    status, headers_bad, html_bad = request(asset, "/asset/register/new", {
         "_csrf": csrf(html_new), "intent": "submit", "source_type": "manual",
         "acquisition_date_ec": "06/13/2018", "category_id": "1",
         "lines[0][name]": "Bad Date", "lines[0][qty]": "1", "lines[0][unit_cost]": "1000",
     })
     assert status == 422 and "Invalid day 6" in html_bad, status
+    assert_datepicker_csp_html(html_bad, headers_bad, "/asset/register/new [422]")
 
     assert_redirect(request(asset, "/asset/register/new", {
         "_csrf": csrf(html_new), "intent": "submit", "source_type": "manual",
@@ -260,9 +289,13 @@ def main():
     assert "AST-000001" in csv_body and "45000.50" in csv_body
 
     # 4. Asset Detail (A-04): overview, QR SVG, printable label, edit, transition, disposal request.
-    status, _, html_det = request(asset, "/asset/items/1")
+    status, headers_det, html_det = request(asset, "/asset/items/1")
     assert status == 200 and "AST-000001" in html_det and "ProBook 450 (#1)" in html_det and "In service" in html_det
-    assert_strict_csp_html(html_det, "/asset/items/1")
+    assert_strict_csp_html(html_det, "/asset/items/1", headers_det)
+    status, headers_edit, html_edit = request(asset, "/asset/items/1?panel=edit")
+    assert status == 200 and "Edit asset details" in html_edit
+    assert_datepicker_csp_html(html_edit, headers_edit, "/asset/items/1?panel=edit")
+    assert html_edit.count('data-qdp="ethiopian"') == 1
     status, qr_headers, qr_body = request(asset, "/asset/items/1/qr.svg")
     assert status == 200 and "image/svg+xml" in (qr_headers.get("Content-Type") or "") and "<svg" in qr_body and "<script" not in qr_body.lower()
     status, _, html_lbl = request(asset, "/asset/items/1/label")
@@ -307,6 +340,91 @@ def main():
     assert_redirect(request(asset, "/logout", {"_csrf": token}), "/login")
     status, headers, _ = request(asset, "/asset/dashboard")
     assert status == 303 and headers.get("Location") == "/login", (status, headers.get("Location"))
+
+    # 6. Amharic i18n toggle (/locale), CSRF/validation/open-redirect hardening, and persistence across login/logout.
+    i18n = client()
+    status, headers_l, html_l = request(i18n, "/login")
+    assert status == 200 and '<html lang="en">' in html_l and 'action="/locale"' in html_l
+    assert "script-src 'none'" in (headers_l.get("Content-Security-Policy") or "")
+    tok = csrf(html_l)
+    # Invalid CSRF -> 403
+    st_csrf, h_csrf, _ = request(i18n, "/locale", {"_csrf": "bad", "locale": "am", "next": "/login"})
+    assert st_csrf == 403 and (h_csrf.get("X-Error-Code") or "").startswith("QIDUS-CSRF-"), st_csrf
+    # Unsupported locale -> 422
+    st_bad_loc, h_bad_loc, _ = request(i18n, "/locale", {"_csrf": tok, "locale": "fr", "next": "/login"})
+    assert st_bad_loc == 422 and (h_bad_loc.get("X-Error-Code") or "").startswith("QIDUS-LOCALE-"), st_bad_loc
+    # Open redirect attempts fall back to /login
+    for evil in ("https://evil.example/x", "//evil.example/x", "/\\evil.example", "/logout", "/locale"):
+        assert_redirect(request(i18n, "/locale", {"_csrf": tok, "locale": "en", "next": evil}), "/login")
+    # Switch to Amharic -> 303 + HttpOnly SameSite=Lax cookie
+    st_am, h_am, _ = request(i18n, "/locale", {"_csrf": tok, "locale": "am", "next": "/login"})
+    assert st_am == 303 and h_am.get("Location") == "/login", (st_am, h_am.get("Location"))
+    set_cookies = h_am.get_all("Set-Cookie") or []
+    assert any("qidus_locale=am" in c and "HttpOnly" in c and "SameSite=Lax" in c for c in set_cookies), set_cookies
+
+    status, _, html_l_am = request(i18n, "/login")
+    assert status == 200 and '<html lang="am">' in html_l_am and "መግቢያ · ቅዱስ ፋይናንስና ንብረት" in html_l_am
+    assert "/assets/css/i18n.css?v=" in html_l_am
+    assert re.search(r'<script\b|\sstyle\s*=|\son[a-z]+\s*=', html_l_am, re.I) is None
+
+    # Sign in as asset_mgr: Amharic locale must persist across session regeneration on login.
+    assert_redirect(request(i18n, "/login", {"_csrf": csrf(html_l_am), "username": ASSET_USERNAME, "password": ASSET_PASSWORD}), "/asset/dashboard")
+    st_d, h_d, html_d_am = request(i18n, "/asset/dashboard")
+    assert st_d == 200 and '<html lang="am">' in html_d_am and "የንብረት አጠቃላይ እይታ" in html_d_am and "ብር" in html_d_am and "ዓ.ም." in html_d_am
+    assert_strict_csp_html(html_d_am, "/asset/dashboard [am]", h_d)
+
+    st_r, h_r, html_r_am = request(i18n, "/asset/register")
+    assert st_r == 200 and '<html lang="am">' in html_r_am and "የንብረት መዝገብ" in html_r_am and "AST-000001" in html_r_am
+    assert_strict_csp_html(html_r_am, "/asset/register [am]", h_r)
+
+    st_csv, _, csv_am = request(i18n, "/asset/register/export.csv")
+    assert st_csv == 200 and "የንብረት ቁጥር" in csv_am and "AST-000001" in csv_am
+
+    st_n, h_n, html_n_am = request(i18n, "/asset/register/new")
+    assert st_n == 200 and '<html lang="am">' in html_n_am and "አዲስ ንብረት መመዝገቢያ" in html_n_am and "መስመር 1" in html_n_am
+    cfg_am = assert_datepicker_csp_html(html_n_am, h_n, "/asset/register/new [am]")
+    assert cfg_am["locale"] == "am" and cfg_am["months"][3] == "ታኅሣሥ" and cfg_am["months"][12] == "ጳጉሜን" and cfg_am["era"] == "ዓ.ም."
+
+    # Invalid Pagume date renders localized Amharic validation message under 422.
+    st_nb, h_nb, html_nb_am = request(i18n, "/asset/register/new", {
+        "_csrf": csrf(html_n_am), "intent": "submit", "source_type": "manual",
+        "acquisition_date_ec": "06/13/2018", "category_id": "1",
+        "lines[0][name]": "Bad Date", "lines[0][qty]": "1", "lines[0][unit_cost]": "1000",
+    })
+    assert st_nb == 422 and "13/2018" in html_nb_am and "ትክክል አይደለም" in html_nb_am and "Invalid day" not in html_nb_am
+    assert_datepicker_csp_html(html_nb_am, h_nb, "/asset/register/new [am 422]")
+
+    for path in ("/asset/items/1", "/asset/items/1/label", "/asset/locations", "/asset/categories", "/asset/numbering"):
+        st_p, h_p, body_p = request(i18n, path)
+        assert st_p == 200 and '<html lang="am">' in body_p and 'action="/locale"' in body_p, (path, st_p)
+        assert_strict_csp_html(body_p, f"{path} [am]", h_p)
+
+    st_e, h_e, body_e = request(i18n, "/asset/items/1?panel=edit")
+    assert st_e == 200 and '<html lang="am">' in body_e
+    assert_datepicker_csp_html(body_e, h_e, "/asset/items/1?panel=edit [am]")
+
+    # 403 error page renders in Amharic with inline language toggle.
+    st_403, h_403, body_403 = request(i18n, "/admin/overview")
+    assert st_403 == 403 and '<html lang="am">' in body_403 and 'action="/locale"' in body_403 and (h_403.get("X-Error-Code") or "").startswith("QIDUS-403-")
+
+    # Locale persists across logout via qidus_locale cookie, then resets cleanly back to en.
+    assert_redirect(request(i18n, "/logout", {"_csrf": csrf(html_r_am)}), "/login")
+    st_lo, _, html_lo = request(i18n, "/login")
+    assert st_lo == 200 and '<html lang="am">' in html_lo, "Locale did not persist across logout"
+    assert_redirect(request(i18n, "/locale", {"_csrf": csrf(html_lo), "locale": "en", "next": "/login"}), "/login")
+    st_en2, _, html_en2 = request(i18n, "/login")
+    assert st_en2 == 200 and '<html lang="en">' in html_en2
+
+    # Super Admin console renders cleanly in Amharic and switches back to English.
+    status, _, html_ao = request(admin, "/admin/overview")
+    assert_redirect(request(admin, "/locale", {"_csrf": csrf(html_ao), "locale": "am", "next": "/admin/overview"}), "/admin/overview")
+    status, h_ao_am, html_ao_am = request(admin, "/admin/overview")
+    assert status == 200 and '<html lang="am">' in html_ao_am and "የሥርዓት አጠቃላይ እይታ" in html_ao_am
+    assert "script-src 'none'" in (h_ao_am.get("Content-Security-Policy") or "")
+    status, h_au_am, html_au_am = request(admin, "/admin/users")
+    assert status == 200 and '<html lang="am">' in html_au_am and "የተጠቃሚ መለያዎች" in html_au_am
+    assert "script-src 'none'" in (h_au_am.get("Content-Security-Policy") or "")
+    assert_redirect(request(admin, "/locale", {"_csrf": csrf(html_au_am), "locale": "en", "next": "/admin/users"}), "/admin/users")
 
     # Self-reset invalidates the Super Administrator's current session too.
     status, _, html = request(admin, "/admin/users")

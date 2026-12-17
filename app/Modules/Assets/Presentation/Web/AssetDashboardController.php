@@ -10,6 +10,7 @@ use App\Modules\Assets\Application\DTOs\AssetDashboardSnapshot;
 use App\Modules\Assets\Infrastructure\Persistence\AssetDashboardReadModel;
 use App\Platform\Access\AuthorizationGuard;
 use App\Platform\Access\CasbinAuthorizer;
+use App\Platform\I18n\Translator;
 use App\Platform\Identity\Authentication\SessionManager;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -73,6 +74,10 @@ final class AssetDashboardController
         );
         $iconSprite = $assetUrl('/assets/icons/system.svg');
         $stylesheet = $assetUrl('/assets/css/asset-dashboard.css');
+        $i18nStylesheet = $assetUrl('/assets/css/i18n.css');
+        if ($roleLabel === 'Asset Manager') {
+            $roleLabel = Translator::text('assets.role_asset_manager');
+        }
         ob_start();
         try {
             require dirname(__DIR__, 5) . '/resources/views/assets/dashboard.php';

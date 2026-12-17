@@ -9,6 +9,7 @@ use App\Core\Http\AssetUrl;
 use App\Core\Security\AccessDeniedException;
 use App\Platform\Access\AuthorizationGuard;
 use App\Platform\Access\CasbinAuthorizer;
+use App\Platform\I18n\Translator;
 use App\Platform\Identity\AccountManagementService;
 use App\Platform\Identity\Authentication\LoginThrottle;
 use App\Platform\Identity\Authentication\SessionManager;
@@ -139,7 +140,7 @@ final class UserManagementController
             default => '',
         };
         if ($requiredAction === '') {
-            return $this->redirectWithMessage($response, 'Invalid account action.', true);
+            return $this->redirectWithMessage($response, Translator::text('admin.flash_invalid_action'), true);
         }
         try {
             $this->authorization->require($actorId, self::RESOURCE, $requiredAction);
@@ -150,10 +151,13 @@ final class UserManagementController
             $referenceCode = self::newErrorCode('CSRF');
             $html = ErrorPage::html(
                 $referenceCode,
-                'This form has expired',
-                'For your security, the account change was not applied. Return to User accounts, reload the page, and try again.',
+                Translator::text('errors.csrf_title'),
+                Translator::text('errors.csrf_users_msg'),
                 '/admin/users',
-                'Return to user accounts',
+                Translator::text('errors.return_users'),
+                null,
+                null,
+                $this->sessions->csrfToken(),
             );
             $response->getBody()->write($html);
             return $response
@@ -181,11 +185,11 @@ final class UserManagementController
                         $requestId,
                         is_string($ip) ? $ip : null,
                     );
-                    $message = 'Account created.';
+                    $message = Translator::text('admin.flash_created');
                     break;
                 case 'update':
                     if (!$targetId || $targetId < 1) {
-                        throw new \InvalidArgumentException('Select an account.');
+                        throw new \InvalidArgumentException(Translator::text('admin.err_select_account'));
                     }
                     $this->accounts->update(
                         $actorId,
@@ -197,25 +201,25 @@ final class UserManagementController
                         $requestId,
                         is_string($ip) ? $ip : null,
                     );
-                    $message = 'Account updated. Existing sessions have been revoked; sign in again.';
+                    $message = Translator::text('admin.flash_updated');
                     break;
                 case 'activate':
                 case 'deactivate':
                     if (!$targetId || $targetId < 1) {
-                        throw new \InvalidArgumentException('Select an account.');
+                        throw new \InvalidArgumentException(Translator::text('admin.err_select_account'));
                     }
                     $this->accounts->setActive($actorId, $targetId, $action === 'activate', $requestId, is_string($ip) ? $ip : null);
-                    $message = $action === 'activate' ? 'Account activated.' : 'Account deactivated and its sessions revoked.';
+                    $message = Translator::text($action === 'activate' ? 'admin.flash_activated' : 'admin.flash_deactivated');
                     break;
                 case 'reset_password':
                     if (!$targetId || $targetId < 1) {
-                        throw new \InvalidArgumentException('Select an account.');
+                        throw new \InvalidArgumentException(Translator::text('admin.err_select_account'));
                     }
                     $actorQuota = $this->throttle->checkAndConsume('admin-reset-actor', (string)$actorId, 10, 3600);
                     $targetQuota = $this->throttle->checkAndConsume('admin-reset-target', (string)$targetId, 5, 900);
                     $ipQuota = $this->throttle->checkAndConsume('admin-reset-ip', is_string($ip) ? $ip : 'unknown', 20, 3600);
                     if (!$actorQuota['allowed'] || !$targetQuota['allowed'] || !$ipQuota['allowed']) {
-                        throw new \DomainException('Too many password reset attempts. Wait before trying again.');
+                        throw new \DomainException(Translator::text('admin.flash_reset_rate'));
                     }
                     $this->accounts->resetPassword(
                         $actorId,
@@ -225,10 +229,10 @@ final class UserManagementController
                         $requestId,
                         is_string($ip) ? $ip : null,
                     );
-                    $message = 'Password reset. The user must sign in again using the new password.';
+                    $message = Translator::text('admin.flash_reset_done');
                     break;
                 default:
-                    return $this->redirectWithMessage($response, 'Invalid account action.', true);
+                    return $this->redirectWithMessage($response, Translator::text('admin.flash_invalid_action'), true);
             }
             return $this->redirectWithMessage($response, $message);
         } catch (Throwable $error) {
@@ -237,7 +241,7 @@ final class UserManagementController
             $openUserId = ($openPanel === null && is_int($targetId) && $targetId > 0) ? $targetId : null;
             return $this->redirectWithMessage(
                 $response,
-                $isUserError ? $error->getMessage() : 'The account change could not be completed.',
+                $isUserError ? Translator::message($error->getMessage()) : Translator::text('admin.flash_failed'),
                 true,
                 $openPanel,
                 $openUserId,
@@ -277,6 +281,7 @@ final class UserManagementController
         $iconSprite = $assetUrl('/assets/icons/system.svg');
         $overviewStylesheet = $assetUrl('/assets/css/admin-overview.css');
         $adminStylesheet = $assetUrl('/assets/css/admin-users.css');
+        $i18nStylesheet = $assetUrl('/assets/css/i18n.css');
         ob_start();
         try {
             require dirname(__DIR__, 5) . '/resources/views/platform/users.php';
@@ -292,28 +297,27 @@ final class UserManagementController
         $referenceCode = self::newErrorCode('403');
         $authenticated = !empty($_SESSION['user_id']);
         $actionHref = $authenticated ? null : '/login';
-        $actionLabel = $authenticated ? null : 'Go to sign in';
+        $actionLabel = $authenticated ? null : Translator::text('errors.go_sign_in');
         $signOutCsrf = null;
         if ($authenticated) {
             $signOutCsrf = $this->sessions->csrfToken();
             if ($this->authorizer->allows($actorId, self::RESOURCE, 'view')) {
                 $actionHref = '/admin/users';
-                $actionLabel = 'Return to user accounts';
+                $actionLabel = Translator::text('errors.return_users');
             } elseif ($this->authorizer->allows($actorId, self::OVERVIEW_RESOURCE, 'view')) {
                 $actionHref = '/admin/overview';
-                $actionLabel = 'Go to system overview';
+                $actionLabel = Translator::text('errors.go_overview');
             }
         }
         $html = ErrorPage::html(
             $referenceCode,
-            'You do not have access to this action',
-            $authenticated
-                ? 'Your current account is not authorized to perform this account management action.'
-                : 'Sign in with an authorized account to continue.',
+            Translator::text('errors.e403_action_title'),
+            Translator::text($authenticated ? 'errors.e403_action_msg_auth' : 'errors.e403_action_msg_anon'),
             $actionHref,
             $actionLabel,
-            'Contact your Super Administrator if you believe your account should have access. Share the reference code above.',
+            Translator::text('errors.e403_help'),
             $signOutCsrf,
+            $this->sessions->csrfToken(),
         );
         $response->getBody()->write($html);
         return $response
@@ -332,7 +336,7 @@ final class UserManagementController
     private function stringField(array $data, string $key): string
     {
         if (!isset($data[$key]) || !is_string($data[$key])) {
-            throw new \InvalidArgumentException('Required form value is invalid.');
+            throw new \InvalidArgumentException(Translator::text('admin.err_req_field'));
         }
         return $data[$key];
     }
@@ -343,7 +347,7 @@ final class UserManagementController
             return null;
         }
         if (!is_string($value)) {
-            throw new \InvalidArgumentException('Form value is invalid.');
+            throw new \InvalidArgumentException(Translator::text('admin.err_opt_field'));
         }
         return $value;
     }
@@ -352,11 +356,11 @@ final class UserManagementController
     private function stringList(mixed $value): array
     {
         if (!is_array($value)) {
-            throw new \InvalidArgumentException('Role selection is invalid.');
+            throw new \InvalidArgumentException(Translator::text('admin.err_role_selection'));
         }
         foreach ($value as $item) {
             if (!is_string($item)) {
-                throw new \InvalidArgumentException('Role selection is invalid.');
+                throw new \InvalidArgumentException(Translator::text('admin.err_role_selection'));
             }
         }
         return array_values($value);

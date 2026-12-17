@@ -2,13 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Core\Http\AssetUrl;
+use App\Platform\I18n\Locale;
+use App\Platform\I18n\Translator;
+
 /**
  * Shared Asset & Inventory department workspace shell (opening markup).
  * Strictly isolated from Finance and System Administration navigation.
  *
  * @var string $pageTitle
  * @var string $pageDescription
- * @var string $activeNav              'dashboard' | 'register' | 'inventory' | 'procurement' | 'locations' | 'approvals' | 'reports'
+ * @var string $activeNav              'dashboard' | 'register' | 'categories' | 'inventory' | 'procurement' | 'locations' | 'approvals' | 'reports' | 'numbering'
  * @var string $actorDisplay
  * @var string $roleLabel
  * @var string $initials
@@ -18,131 +22,143 @@ declare(strict_types=1);
  * @var string $iconSprite
  * @var string $stylesheet
  * @var ?string $extraStylesheet
+ * @var ?string $i18nStylesheet
+ * @var ?string $datepickerStylesheet
  * @var list<array{label:string,href:?string}> $breadcrumbs
  * @var callable(mixed): string $e
  */
+
+$GLOBALS['__qdp_config_emitted'] = false;
+$te = static fn (string $k, array $p = []): string => Translator::e($k, $p);
+$resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== '')
+    ? $i18nStylesheet
+    : htmlspecialchars(AssetUrl::versioned('/assets/css/i18n.css', dirname(__DIR__, 3) . '/public'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="<?= $e(Locale::current()) ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0a1626">
     <meta name="description" content="<?= $e($pageDescription) ?>">
-    <title><?= $e($pageTitle) ?> · Qidus Asset Department</title>
+    <title><?= $e($pageTitle) ?> · <?= $te('assets.title_suffix') ?></title>
     <link rel="stylesheet" href="<?= $stylesheet ?>">
     <?php if (is_string($extraStylesheet ?? null) && $extraStylesheet !== ''): ?>
         <link rel="stylesheet" href="<?= $extraStylesheet ?>">
     <?php endif; ?>
+    <link rel="stylesheet" href="<?= $resolvedI18nCss ?>">
+    <?php if (is_string($datepickerStylesheet ?? null) && $datepickerStylesheet !== ''): ?>
+        <link rel="stylesheet" href="<?= $datepickerStylesheet ?>">
+    <?php endif; ?>
 </head>
 <body class="ad-page">
-<a class="ad-skip-link" href="#main-content">Skip to main content</a>
+<a class="ad-skip-link" href="#main-content"><?= $te('common.skip_to_main') ?></a>
 <input type="checkbox" id="ad-nav-toggle" class="ad-nav-toggle" aria-hidden="true">
 
 <div class="ad-shell">
     <label for="ad-nav-toggle" class="ad-nav-backdrop" aria-hidden="true"></label>
 
-    <aside class="ad-sidebar" aria-label="Asset Department navigation">
+    <aside class="ad-sidebar" aria-label="<?= $te('assets.nav_aria') ?>">
         <div class="ad-brand-row">
             <a class="ad-brand" href="/asset/dashboard">
                 <span class="ad-brand-mark" aria-hidden="true">
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#brand"></use></svg>
                 </span>
                 <span class="ad-brand-copy">
-                    <strong>QIDUS</strong>
-                    <small>Asset &amp; Inventory</small>
+                    <strong><?= $te('common.brand_short') ?></strong>
+                    <small><?= $te('common.brand_asset_inventory') ?></small>
                 </span>
             </a>
-            <label for="ad-nav-toggle" class="ad-sidebar-close" aria-label="Close navigation menu">
+            <label for="ad-nav-toggle" class="ad-sidebar-close" aria-label="<?= $te('common.close_nav') ?>">
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#x"></use></svg>
             </label>
         </div>
 
-        <nav class="ad-nav" aria-label="Asset workspace">
-            <p class="ad-group-label">Asset department</p>
+        <nav class="ad-nav" aria-label="<?= $te('assets.workspace_nav_aria') ?>">
+            <p class="ad-group-label"><?= $te('assets.group_department') ?></p>
 
             <a class="ad-nav-link<?= $activeNav === 'dashboard' ? ' is-active' : '' ?>" href="/asset/dashboard"<?= $activeNav === 'dashboard' ? ' aria-current="page"' : '' ?>>
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#dashboard"></use></svg>
-                <span>Dashboard</span>
+                <span><?= $te('assets.nav_dashboard') ?></span>
             </a>
 
             <div class="ad-nav-section">
                 <div class="ad-nav-parent is-open">
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#box"></use></svg>
-                    <span>Assets &amp; Inventory</span>
+                    <span><?= $te('assets.nav_assets_inventory') ?></span>
                     <svg class="ad-nav-caret" aria-hidden="true"><use href="<?= $iconSprite ?>#chevron"></use></svg>
                 </div>
                 <div class="ad-nav-tree">
                     <a class="ad-tree-link<?= $activeNav === 'dashboard' ? ' is-active' : '' ?>" href="/asset/dashboard">
-                        <span>Fixed assets</span>
+                        <span><?= $te('assets.nav_fixed_assets') ?></span>
                     </a>
                     <a class="ad-tree-link<?= $activeNav === 'register' ? ' is-active' : '' ?>" href="/asset/register"<?= $activeNav === 'register' ? ' aria-current="page"' : '' ?>>
-                        <span>Asset register</span>
+                        <span><?= $te('assets.nav_register') ?></span>
                     </a>
                     <a class="ad-tree-link<?= $activeNav === 'categories' ? ' is-active' : '' ?>" href="/asset/categories"<?= $activeNav === 'categories' ? ' aria-current="page"' : '' ?>>
-                        <span>Categories</span>
+                        <span><?= $te('assets.nav_categories') ?></span>
                     </a>
                     <span class="ad-tree-link is-planned" aria-disabled="true">
-                        <span>Custody transfers</span>
-                        <small>Soon</small>
+                        <span><?= $te('assets.nav_custody') ?></span>
+                        <small><?= $te('common.soon') ?></small>
                     </span>
                     <span class="ad-tree-link is-planned" aria-disabled="true">
-                        <span>Inventory</span>
-                        <small>Soon</small>
+                        <span><?= $te('assets.nav_inventory') ?></span>
+                        <small><?= $te('common.soon') ?></small>
                     </span>
                     <span class="ad-tree-link is-planned" aria-disabled="true">
-                        <span>Procurement</span>
-                        <small>Soon</small>
+                        <span><?= $te('assets.nav_procurement') ?></span>
+                        <small><?= $te('common.soon') ?></small>
                     </span>
                     <a class="ad-tree-link<?= $activeNav === 'locations' ? ' is-active' : '' ?>" href="/asset/locations"<?= $activeNav === 'locations' ? ' aria-current="page"' : '' ?>>
-                        <span>Locations</span>
+                        <span><?= $te('assets.nav_locations') ?></span>
                     </a>
                     <span class="ad-tree-link is-planned" aria-disabled="true">
-                        <span>Asset reports</span>
-                        <small>Soon</small>
+                        <span><?= $te('assets.nav_asset_reports') ?></span>
+                        <small><?= $te('common.soon') ?></small>
                     </span>
                 </div>
             </div>
 
             <span class="ad-nav-link is-planned" aria-disabled="true">
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#check-square"></use></svg>
-                <span>Approvals</span>
+                <span><?= $te('assets.nav_approvals') ?></span>
                 <?php if ($pendingApprovalsCount > 0): ?>
-                    <span class="ad-nav-badge" aria-label="<?= (int)$pendingApprovalsCount ?> pending approvals"><?= number_format($pendingApprovalsCount) ?></span>
+                    <span class="ad-nav-badge" aria-label="<?= $te('assets.nav_pending_approvals_aria', ['count' => (int) $pendingApprovalsCount]) ?>"><?= number_format($pendingApprovalsCount) ?></span>
                 <?php else: ?>
-                    <small>Soon</small>
+                    <small><?= $te('common.soon') ?></small>
                 <?php endif; ?>
             </span>
 
             <span class="ad-nav-link is-planned" aria-disabled="true">
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#chart"></use></svg>
-                <span>Reports</span>
-                <small>Soon</small>
+                <span><?= $te('assets.nav_reports') ?></span>
+                <small><?= $te('common.soon') ?></small>
             </span>
 
-            <p class="ad-group-label ad-group-divider">Workspace</p>
+            <p class="ad-group-label ad-group-divider"><?= $te('assets.group_workspace') ?></p>
 
             <span class="ad-nav-link is-planned" aria-disabled="true">
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#history"></use></svg>
-                <span>Activity &amp; audit</span>
-                <small>Soon</small>
+                <span><?= $te('assets.nav_activity_audit') ?></span>
+                <small><?= $te('common.soon') ?></small>
             </span>
 
             <span class="ad-nav-link is-planned" aria-disabled="true">
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#folder"></use></svg>
-                <span>Document centre</span>
-                <small>Soon</small>
+                <span><?= $te('assets.nav_document_centre') ?></span>
+                <small><?= $te('common.soon') ?></small>
             </span>
 
             <a class="ad-nav-link<?= $activeNav === 'numbering' ? ' is-active' : '' ?>" href="/asset/numbering"<?= $activeNav === 'numbering' ? ' aria-current="page"' : '' ?>>
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#hash"></use></svg>
-                <span>Numbering series</span>
+                <span><?= $te('assets.nav_numbering') ?></span>
             </a>
 
             <span class="ad-nav-link is-planned" aria-disabled="true">
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#settings"></use></svg>
-                <span>Department settings</span>
-                <small>Soon</small>
+                <span><?= $te('assets.nav_settings') ?></span>
+                <small><?= $te('common.soon') ?></small>
             </span>
         </nav>
 
@@ -152,8 +168,8 @@ declare(strict_types=1);
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#box"></use></svg>
                 </span>
                 <span class="ad-dept-copy">
-                    <small>DEPARTMENT</small>
-                    <strong>Asset &amp; Inventory</strong>
+                    <small><?= $te('assets.dept_card_label') ?></small>
+                    <strong><?= $te('common.brand_asset_inventory') ?></strong>
                 </span>
                 <span class="ad-dept-dot" aria-hidden="true"></span>
             </div>
@@ -170,10 +186,10 @@ declare(strict_types=1);
     <div class="ad-main">
         <header class="ad-topbar">
             <div class="ad-topbar-left">
-                <label for="ad-nav-toggle" class="ad-menu-btn" aria-label="Open navigation menu">
+                <label for="ad-nav-toggle" class="ad-menu-btn" aria-label="<?= $te('common.open_nav') ?>">
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#menu"></use></svg>
                 </label>
-                <nav class="ad-breadcrumb" aria-label="Breadcrumb">
+                <nav class="ad-breadcrumb" aria-label="<?= $te('common.breadcrumb_aria') ?>">
                     <svg class="ad-crumb-home" aria-hidden="true"><use href="<?= $iconSprite ?>#home"></use></svg>
                     <?php $lastIndex = count($breadcrumbs) - 1; ?>
                     <?php foreach ($breadcrumbs as $index => $crumb): ?>
@@ -190,17 +206,24 @@ declare(strict_types=1);
             </div>
 
             <div class="ad-topbar-right">
-                <form method="get" action="/asset/register" class="ad-search-box" role="search" aria-label="Search asset register">
+                <form method="get" action="/asset/register" class="ad-search-box" role="search" aria-label="<?= $te('assets.search_register_aria') ?>">
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#search"></use></svg>
-                    <input type="search" name="q" placeholder="Search assets, serials, custodians…" aria-label="Search assets" maxlength="100">
+                    <input type="search" name="q" placeholder="<?= $te('assets.search_topbar_ph') ?>" aria-label="<?= $te('assets.search_assets_aria') ?>" maxlength="100">
                 </form>
 
-                <div class="ad-period-chip" title="Current Ethiopian calendar year">
+                <div class="ad-period-chip" title="<?= $te('assets.period_chip_title') ?>">
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#calendar"></use></svg>
                     <strong><?= $e($fiscalYearLabel) ?></strong>
                     <span aria-hidden="true">·</span>
-                    <span>Active</span>
+                    <span><?= $te('common.active') ?></span>
                 </div>
+
+                <?php
+                $langToggleCsrf = $csrfToken;
+                $langToggleVariant = 'compact';
+                $langToggleNext = Locale::currentRequestPath('/asset/dashboard');
+                require dirname(__DIR__) . '/components/language-toggle.php';
+                ?>
 
                 <div class="ad-top-user">
                     <span class="ad-avatar ad-avatar-sm" aria-hidden="true"><?= $e($initials) ?></span>
@@ -212,9 +235,9 @@ declare(strict_types=1);
 
                 <form method="post" action="/logout" class="ad-logout-form">
                     <input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>">
-                    <button type="submit" class="ad-signout" aria-label="Sign out">
+                    <button type="submit" class="ad-signout" aria-label="<?= $te('common.sign_out') ?>">
                         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#logout"></use></svg>
-                        <span>Sign out</span>
+                        <span><?= $te('common.sign_out') ?></span>
                     </button>
                 </form>
             </div>
