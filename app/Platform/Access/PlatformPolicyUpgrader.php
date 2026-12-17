@@ -19,7 +19,7 @@ use Throwable;
  */
 final class PlatformPolicyUpgrader
 {
-    public const string CURRENT_SCHEMA_VERSION = '1.3.0';
+    public const string CURRENT_SCHEMA_VERSION = '1.4.0';
     public const string ASSET_MANAGER_ROLE = 'asset_manager';
     public const string ASSET_MANAGER_DESCRIPTION = 'Asset & Inventory department manager — dedicated Asset workspace only (no Finance or System Administration access)';
     public const string ASSETS_DASHBOARD_RESOURCE = 'assets:dashboard';
@@ -43,13 +43,26 @@ final class PlatformPolicyUpgrader
         ['assets:numbering', 'view'],
     ];
 
+    /** @var list<array{0:string,1:string}> */
+    public const array ASSET_MANAGER_V140_POLICIES = [
+        ['assets:custody', 'view'],
+        ['assets:custody', 'create'],
+        ['assets:custody', 'acknowledge'],
+        ['assets:maintenance', 'view'],
+        ['assets:maintenance', 'create'],
+        ['assets:maintenance', 'update'],
+        ['assets:approvals', 'view'],
+        ['assets:approvals', 'decide'],
+    ];
+
     /** @var list<array{0:string,1:string}> All explicit grants for a fresh asset_manager installation. */
     public const array ASSET_MANAGER_POLICIES = [
         [self::ASSETS_DASHBOARD_RESOURCE, 'view'],
         ...self::ASSET_MANAGER_V130_POLICIES,
+        ...self::ASSET_MANAGER_V140_POLICIES,
     ];
 
-    private const array UPGRADEABLE_VERSIONS = ['1.0.0', '1.1.0', '1.2.0'];
+    private const array UPGRADEABLE_VERSIONS = ['1.0.0', '1.1.0', '1.2.0', '1.3.0'];
     private const string LOCK_NAME = 'qidus_identity_upgrade';
 
     public static function upgradeIfNeeded(PDO $pdo, string $currentVersion): string
@@ -71,10 +84,11 @@ final class PlatformPolicyUpgrader
                 return is_string($observed) ? $observed : $currentVersion;
             }
 
-            // Ensure Asset tables and v1.3.0 additive columns exist before opening the
+            // Ensure Asset tables and v1.3.0/v1.4.0 additive columns exist before opening the
             // transaction because MariaDB executes an implicit commit on DDL.
             self::ensureAssetSchema($pdo);
             self::ensureAssetV130Columns($pdo);
+            self::ensureAssetV140Columns($pdo);
 
             $pdo->beginTransaction();
             $version = $pdo->query('SELECT schema_version FROM installation_state WHERE id = 1 FOR UPDATE')->fetchColumn();
@@ -112,6 +126,12 @@ final class PlatformPolicyUpgrader
 
             if (in_array($version, ['1.0.0', '1.1.0', '1.2.0'], true)) {
                 foreach (self::ASSET_MANAGER_V130_POLICIES as [$resource, $action]) {
+                    $policiesAdded += self::insertPolicyIfRoleExists($pdo, self::ASSET_MANAGER_ROLE, $resource, $action);
+                }
+            }
+
+            if (in_array($version, ['1.0.0', '1.1.0', '1.2.0', '1.3.0'], true)) {
+                foreach (self::ASSET_MANAGER_V140_POLICIES as [$resource, $action]) {
                     $policiesAdded += self::insertPolicyIfRoleExists($pdo, self::ASSET_MANAGER_ROLE, $resource, $action);
                 }
             }
@@ -230,6 +250,23 @@ final class PlatformPolicyUpgrader
         }
         if (!self::constraintExists($pdo, 'asset_requests', 'fk_asset_requests_asset')) {
             $pdo->exec('ALTER TABLE asset_requests ADD CONSTRAINT fk_asset_requests_asset FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE SET NULL');
+        }
+    }
+
+    /** Idempotently adds v1.4.0 columns/indexes for databases created on v1.3.0 or earlier. */
+    public static function ensureAssetV140Columns(PDO $pdo): void
+    {
+        self::addColumnIfMissing($pdo, 'asset_requests', 'decided_by_user_id', 'BIGINT UNSIGNED NULL AFTER decided_at');
+        self::addColumnIfMissing($pdo, 'asset_requests', 'decided_by_name', 'VARCHAR(160) NULL AFTER decided_by_user_id');
+        self::addColumnIfMissing($pdo, 'asset_requests', 'decision_note', 'TEXT NULL AFTER decided_by_name');
+        self::addColumnIfMissing($pdo, 'asset_requests', 'final_date_ec', 'VARCHAR(16) NULL AFTER decision_note');
+        self::addColumnIfMissing($pdo, 'asset_requests', 'payload_json', 'LONGTEXT NULL AFTER final_date_ec');
+
+        if (!self::indexExists($pdo, 'asset_requests', 'ix_asset_requests_decided_by')) {
+            $pdo->exec('ALTER TABLE asset_requests ADD KEY ix_asset_requests_decided_by (decided_by_user_id)');
+        }
+        if (!self::constraintExists($pdo, 'asset_requests', 'fk_asset_requests_decided_by')) {
+            $pdo->exec('ALTER TABLE asset_requests ADD CONSTRAINT fk_asset_requests_decided_by FOREIGN KEY (decided_by_user_id) REFERENCES users(id) ON DELETE SET NULL');
         }
     }
 

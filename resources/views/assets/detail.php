@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Assets\Application\DTOs\AssetDashboardSnapshot as Snap;
 use App\Modules\Assets\Domain\AssetStatusWorkflow;
+use App\Modules\Assets\Domain\MaintenanceWorkflow;
 use App\Platform\Calendar\EthiopianCalendar;
 use App\Platform\I18n\Locale;
 use App\Platform\I18n\Translator;
@@ -323,6 +324,12 @@ $val = static fn (string $key, mixed $fallback): string => (string) (array_key_e
 
 <nav class="ap-tabs" aria-label="<?= $te('assets.tabs_aria') ?>">
     <a class="ap-tab<?= $tab === 'overview' ? ' is-active' : '' ?>" href="/asset/items/<?= $assetId ?>"><?= $te('assets.tab_overview') ?></a>
+    <a class="ap-tab<?= $tab === 'custody' ? ' is-active' : '' ?>" href="/asset/items/<?= $assetId ?>?tab=custody">
+        <?= $te('assets.tab_custody') ?> <span class="ap-tab-count"><?= count($custodyRecords ?? []) ?></span>
+    </a>
+    <a class="ap-tab<?= $tab === 'maintenance' ? ' is-active' : '' ?>" href="/asset/items/<?= $assetId ?>?tab=maintenance">
+        <?= $te('assets.tab_maintenance') ?> <span class="ap-tab-count"><?= count($maintenanceRecords ?? []) ?></span>
+    </a>
     <a class="ap-tab<?= $tab === 'history' ? ' is-active' : '' ?>" href="/asset/items/<?= $assetId ?>?tab=history">
         <?= $te('assets.tab_history') ?> <span class="ap-tab-count"><?= count($events) ?></span>
     </a>
@@ -332,7 +339,113 @@ $val = static fn (string $key, mixed $fallback): string => (string) (array_key_e
     <a class="ap-tab<?= $tab === 'label' ? ' is-active' : '' ?>" href="/asset/items/<?= $assetId ?>?tab=label"><?= $te('assets.tab_label') ?></a>
 </nav>
 
-<?php if ($tab === 'history'): ?>
+<?php if ($tab === 'custody'): ?>
+    <?php $cRows = $custodyRecords ?? []; $retQs = rawurlencode('/asset/items/' . $assetId . '?tab=custody'); ?>
+    <section class="ap-card">
+        <header class="ap-card-head">
+            <div>
+                <h2><?= $te('assets.cust_title') ?></h2>
+                <p><?= $te('assets.cust_immutable_note') ?></p>
+            </div>
+            <?php if (!empty($canCustody)): ?>
+                <div class="ap-row-actions">
+                    <a class="ap-btn-sm" href="/asset/custody?panel=assign&amp;asset_id=<?= $assetId ?>&amp;return_to=<?= $retQs ?>"><?= $te('assets.cust_type_assign') ?></a>
+                    <a class="ap-btn-sm" href="/asset/custody?panel=transfer&amp;asset_id=<?= $assetId ?>&amp;return_to=<?= $retQs ?>"><?= $te('assets.cust_type_transfer') ?></a>
+                    <a class="ap-btn-sm" href="/asset/custody?panel=return&amp;asset_id=<?= $assetId ?>&amp;return_to=<?= $retQs ?>"><?= $te('assets.cust_type_return') ?></a>
+                </div>
+            <?php endif; ?>
+        </header>
+        <?php if ($cRows === []): ?>
+            <div class="ap-card-pad"><p class="ap-note-muted"><?= $te('assets.cust_empty_asset') ?></p></div>
+        <?php else: ?>
+            <div class="ap-table-wrap">
+                <table class="ap-table">
+                    <thead>
+                        <tr>
+                            <th><?= $te('assets.col_ref') ?></th>
+                            <th><?= $te('common.type') ?></th>
+                            <th><?= $te('assets.cust_col_movement') ?></th>
+                            <th><?= $te('assets.cust_col_date') ?></th>
+                            <th><?= $te('assets.field_condition') ?></th>
+                            <th><?= $te('assets.cust_col_ack') ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($cRows as $cr): ?>
+                            <?php
+                            $cTone = $cr['action_type'] === 'assign' ? 'ok' : ($cr['action_type'] === 'transfer' ? 'info' : 'muted');
+                            $fromP = $cr['from_custodian_name'] ?? $cr['from_location_name'] ?? $t('common.unassigned');
+                            $toP = $cr['to_custodian_name'] ?? $cr['to_location_name'] ?? $t('common.unassigned');
+                            ?>
+                            <tr>
+                                <td><span class="ap-code"><?= $e($cr['reference_code']) ?></span></td>
+                                <td><span class="ap-pill ap-pill-<?= $cTone ?>"><?= $e($lookup('assets.cust_type_', (string) $cr['action_type'])) ?></span></td>
+                                <td>
+                                    <?= $e($fromP) ?> → <strong><?= $e($toP) ?></strong>
+                                    <?php if (!empty($cr['reason'])): ?><div class="ap-item-sub"><?= $e($cr['reason']) ?></div><?php endif; ?>
+                                </td>
+                                <td><?= $e(EthiopianCalendar::formatStoredDate((string) $cr['handover_date_ec'])) ?></td>
+                                <td><?= $e($lookup('assets.cond_', (string) $cr['condition_label'])) ?></td>
+                                <td><?= !empty($cr['acknowledged_by']) ? $e($cr['acknowledged_by']) : $te('assets.cust_ack_pending') ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </section>
+<?php elseif ($tab === 'maintenance'): ?>
+    <?php $mRows = $maintenanceRecords ?? []; $retQs = rawurlencode('/asset/items/' . $assetId . '?tab=maintenance'); ?>
+    <section class="ap-card">
+        <header class="ap-card-head">
+            <div>
+                <h2><?= $te('assets.mnt_title') ?></h2>
+                <p><?= $te('assets.mnt_subtitle') ?></p>
+            </div>
+            <?php if (!empty($canMaintenance)): ?>
+                <a class="ap-btn-sm" href="/asset/maintenance?panel=create&amp;asset_id=<?= $assetId ?>&amp;return_to=<?= $retQs ?>"><?= $te('assets.mnt_btn_new') ?></a>
+            <?php endif; ?>
+        </header>
+        <?php if ($mRows === []): ?>
+            <div class="ap-card-pad"><p class="ap-note-muted"><?= $te('assets.mnt_empty_asset') ?></p></div>
+        <?php else: ?>
+            <div class="ap-table-wrap">
+                <table class="ap-table">
+                    <thead>
+                        <tr>
+                            <th><?= $te('assets.col_ref') ?></th>
+                            <th><?= $te('assets.mnt_col_work') ?></th>
+                            <th><?= $te('assets.mnt_field_priority') ?></th>
+                            <th><?= $te('common.status') ?></th>
+                            <th class="ap-num"><?= $te('assets.mnt_col_cost') ?></th>
+                            <th><?= $te('common.actions') ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($mRows as $mr): ?>
+                            <?php
+                            $ms = MaintenanceWorkflow::statusMeta((string) $mr['status']);
+                            $mp = MaintenanceWorkflow::priorityMeta((string) $mr['priority']);
+                            $mc = $mr['actual_cost_cents'] ?? $mr['estimated_cost_cents'];
+                            ?>
+                            <tr>
+                                <td>
+                                    <span class="ap-code"><?= $e($mr['reference_code']) ?></span>
+                                    <div class="ap-item-sub"><?= $e(EthiopianCalendar::formatStoredDate((string) $mr['reported_date_ec'])) ?></div>
+                                </td>
+                                <td><strong><?= $e($mr['title']) ?></strong></td>
+                                <td><span class="ap-pill ap-pill-<?= $e($mp['tone']) ?>"><?= $e($lookup('assets.mnt_pri_', (string) $mr['priority'])) ?></span></td>
+                                <td><span class="ap-pill ap-pill-<?= $e($ms['tone']) ?>"><?= $e($lookup('assets.mnt_status_', (string) $mr['status'])) ?></span></td>
+                                <td class="ap-num"><?= $mc !== null ? $e(EtbMoney::ofMinor((int) $mc)->format()) . ' ' . $e($currency) : '—' ?></td>
+                                <td><a class="ap-btn-sm" href="/asset/maintenance?panel=manage&amp;id=<?= (int) $mr['id'] ?>"><?= $te('common.view') ?></a></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </section>
+<?php elseif ($tab === 'history'): ?>
     <section class="ap-card">
         <header class="ap-card-head">
             <div>
@@ -506,7 +619,19 @@ $val = static fn (string $key, mixed $fallback): string => (string) (array_key_e
                             <dd><?= $e($asset['custodian_name'] ?? $t('common.unassigned')) ?></dd>
                         </div>
                     </dl>
-                    <p class="ap-help ap-mt-12"><?= $te('assets.custody_future_before') ?> <code>CST-</code> <?= $te('assets.custody_future_after') ?></p>
+                    <?php if (!empty($canCustody) || !empty($canMaintenance)): ?>
+                        <div class="ap-row-actions ap-mt-12">
+                            <?php if (!empty($canCustody)): ?>
+                                <a class="ap-btn-sm" href="/asset/custody?panel=<?= !empty($asset['custodian_name']) ? 'transfer' : 'assign' ?>&amp;asset_id=<?= $assetId ?>"><?= $te(!empty($asset['custodian_name']) ? 'assets.cust_type_transfer' : 'assets.cust_type_assign') ?></a>
+                                <?php if (!empty($asset['custodian_name'])): ?>
+                                    <a class="ap-btn-sm" href="/asset/custody?panel=return&amp;asset_id=<?= $assetId ?>"><?= $te('assets.cust_type_return') ?></a>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                            <?php if (!empty($canMaintenance)): ?>
+                                <a class="ap-btn-sm" href="/asset/maintenance?panel=create&amp;asset_id=<?= $assetId ?>"><?= $te('assets.mnt_btn_new') ?></a>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </section>
 
@@ -531,8 +656,8 @@ $val = static fn (string $key, mixed $fallback): string => (string) (array_key_e
                                     <span class="ap-tl-dot" aria-hidden="true"></span>
                                     <div>
                                         <div class="ap-tl-title">
-                                            <span class="ap-code"><?= $e($req['reference_code']) ?></span>
-                                            <span class="ap-pill ap-pill-<?= $req['status'] === 'pending' ? 'warn' : ($req['status'] === 'approved' ? 'ok' : 'muted') ?>"><?= $e($lookup('assets.req_status_', (string) $req['status'], ucfirst((string) $req['status']))) ?></span>
+                                            <a class="ap-code-link" href="/asset/approvals?panel=decide&amp;id=<?= (int) $req['id'] ?>&amp;status=all"><span class="ap-code"><?= $e($req['reference_code']) ?></span></a>
+                                            <span class="ap-pill ap-pill-<?= $req['status'] === 'pending' ? 'warn' : ($req['status'] === 'approved' ? 'ok' : ($req['status'] === 'rejected' ? 'danger' : 'muted')) ?>"><?= $e($lookup('assets.req_status_', (string) $req['status'], ucfirst((string) $req['status']))) ?></span>
                                         </div>
                                         <div class="ap-tl-meta"><?= $e($req['summary'] ?? $req['title']) ?></div>
                                         <div class="ap-tl-meta"><?= $e(EthiopianCalendar::formatUtcTimestamp((string) $req['submitted_at'], true)) ?></div>

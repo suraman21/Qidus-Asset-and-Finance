@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Assets\Presentation\Web;
+
+use App\Modules\Assets\Application\UseCases\DecideApprovalUseCase;
+use App\Modules\Assets\Domain\AssetValidationException;
+use App\Modules\Assets\Infrastructure\Repositories\AssetApprovalRepository;
+use App\Platform\Calendar\EthiopianCalendar;
+use App\Platform\I18n\Translator;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+
+/**
+ * Handles /asset/approvals — live approvals inbox for disposal, maintenance,
+ * custody, and purchase requests (PRD AST-05 & §5.6).
+ */
+final class AssetApprovalController
+{
+    public function __construct(
+        private readonly AssetWorkspaceContext $ctx,
+        private readonly AssetApprovalRepository $approvals,
+        private readonly DecideApprovalUseCase $useCase,
+    ) {
+    }
+
+    public function index(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $actor = $this->ctx->requireAccess('assets:approvals', 'view');
+        $q = $request->getQueryParams();
+        $panel = is_string($q['panel'] ?? null) ? $q['panel'] : '';
+        $decideId = ($panel === 'decide') ? max(0, (int) ($q['id'] ?? 0)) : 0;
+
+        return $this->render($response, $actor, $q, $decideId, [
+            'final_date_ec' => EthiopianCalendar::today()->formatStorage(),
+        ], [], 200);
+    }
+
+    public function submit(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $body = $request->getParsedBody();
+        $body = is_array($body) ? $body : [];
+        $actor = $this->ctx->requireAccess('assets:approvals', 'decide');
+
+        if (!$this->ctx->validCsrf($body['_csrf'] ?? null)) {
+            $this->ctx->flash('danger', Translator::text('assets.flash_detail_csrf'));
+            return $this->ctx->redirect($response, '/asset/approvals');
+        }
+
+        $requestId = (int) ($body['request_id'] ?? 0);
+        $decision = (string) ($body['decision'] ?? '');
+        $note = (string) ($body['decision_note'] ?? '');
+        $finalDate = isset($body['final_date_ec']) ? (string) $body['final_date_ec'] : null;
+
+        try {
+            $res = $this->useCase->decide($requestId, $decision, $note, $finalDate, $actor['id'], $actor['display_name']);
+            $statusLabel = Translator::text('assets.req_status_' . $res['status']);
+            $this->ctx->flash('ok', Translator::text('assets.flash_approval_decided', [
+                'ref' => $res['reference_code'],
+                'status' => $statusLabel,
+            ]));
+            return $this->ctx->redirect($response, '/asset/approvals?status=all');
+        } catch (AssetValidationException $e) {
+            return $this->render($response, $actor, $request->getQueryParams(), $requestId, $body, $e->errors(), 422);
+        }
+    }
+
+    /**
+     * @param array{id:int, display_name:string} $actor
+     * @param array<string, mixed> $query
+     * @param array<string, mixed> $formInput
+     * @param array<string, string> $errors
+     */
+    private function render(
+        ResponseInterface $response,
+        array $actor,
+        array $query,
+        int $decideId,
+        array $formInput,
+        array $errors,
+        int $status,
+    ): ResponseInterface {
+        $search = trim((string) ($query['q'] ?? ''));
+        $statusFilter = is_string($query['status'] ?? null) ? $query['status'] : 'pending';
+        if (!in_array($statusFilter, ['pending', 'approved', 'rejected', 'cancelled', 'all'], true)) {
+            $statusFilter = 'pending';
+        }
+        $typeFilter = (string) ($query['type'] ?? '');
+        $page = max(1, (int) ($query['page'] ?? 1));
+
+        $canDecide = $this->ctx->allows($actor['id'], 'assets:approvals', 'decide');
+        $decideRequest = $decideId > 0 ? $this->approvals->findById($decideId) : null;
+        $needsDatepicker = $decideRequest !== null
+            && $canDecide
+            && $decideRequest['status'] === 'pending'
+            && $decideRequest['request_type'] === 'disposal';
+
+        return $this->ctx->renderView(
+            $response,
+            'assets/approvals.php',
+            $actor['display_name'],
+            'approvals',
+            Translator::text('assets.apr_title'),
+            Translator::text('assets.apr_desc'),
+            [
+                ['label' => Translator::text('common.brand_name'), 'href' => '/asset/dashboard'],
+                ['label' => Translator::text('assets.nav_approvals'), 'href' => null],
+            ],
+            [
+                'summary' => $this->approvals->summary(),
+                'result' => $this->approvals->search([
+                    'q' => $search,
+                    'status' => $statusFilter,
+                    'request_type' => $typeFilter,
+                    'page' => $page,
+                ]),
+                'search' => $search,
+                'statusFilter' => $statusFilter,
+                'typeFilter' => $typeFilter,
+                'decideRequest' => $decideRequest,
+                'canDecide' => $canDecide,
+                'actorId' => $actor['id'],
+                'formInput' => $formInput,
+                'errors' => $errors,
+                'todayEc' => EthiopianCalendar::today()->formatStorage(),
+            ],
+            $status,
+            true,
+            $needsDatepicker,
+        );
+    }
+}

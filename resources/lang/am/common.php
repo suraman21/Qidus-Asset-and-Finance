@@ -34,6 +34,7 @@ return [
     'save' => 'አስቀምጥ',
     'save_changes' => 'ለውጦችን አስቀምጥ',
     'cancel' => 'ሰርዝ',
+    'close' => 'ዝጋ',
     'edit' => 'አስተካክል',
     'view' => 'ተመልከት',
     'view_details' => 'ዝርዝር ተመልከት',
