@@ -281,6 +281,36 @@ $errorMiddleware->setErrorHandler(
     }
 );
 
+$errorMiddleware->setErrorHandler(
+    AccessDeniedException::class,
+    static function (
+        ServerRequestInterface $request,
+        Throwable $exception,
+        bool $displayErrorDetails,
+        bool $logErrors,
+        bool $logErrorDetails,
+    ) use ($newErrorCode, $logFailure, $errorResponse): ResponseInterface {
+        if (empty($_SESSION['user_id'])) {
+            return (new Response())
+                ->withStatus(303)
+                ->withHeader('Location', '/login')
+                ->withHeader('Cache-Control', 'no-store, private');
+        }
+        $referenceCode = $newErrorCode('403');
+        $logFailure($referenceCode, $exception, $request->getMethod(), $request->getUri()->getPath());
+        return $errorResponse(
+            new Response(),
+            403,
+            $referenceCode,
+            'You do not have access to this page',
+            'Your current account is not authorized to perform this action.',
+            null,
+            null,
+            'Contact your Super Administrator if you believe your account should have access. Share the reference code above.',
+        );
+    }
+);
+
 try {
     $audit = new SecurityAuditWriter($pdo);
     $rateKey = $settings->get('QIDUS_RATE_LIMIT_KEY', '');
@@ -343,28 +373,5 @@ if ($installed) {
     $app->get('/admin/users', [$users, 'index']);
     $app->post('/admin/users', [$users, 'mutate']);
 }
-
-$app->add(static function ($request, $handler) use ($newErrorCode, $errorResponse) {
-    try {
-        return $handler->handle($request);
-    } catch (AccessDeniedException) {
-        $referenceCode = $newErrorCode('403');
-        $authenticated = !empty($_SESSION['user_id']);
-        return $errorResponse(
-            new Response(),
-            403,
-            $referenceCode,
-            'You do not have access to this page',
-            $authenticated
-                ? 'Your current account is not authorized to perform this action.'
-                : 'Sign in with an authorized account to continue.',
-            $authenticated ? null : '/login',
-            $authenticated ? null : 'Go to sign in',
-            $authenticated
-                ? 'Contact your Super Administrator if you believe your account should have access. Share the reference code above.'
-                : 'If you already signed in, your session may have expired. Reference code: ' . $referenceCode,
-        );
-    }
-});
 
 $app->run();
