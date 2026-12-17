@@ -59,8 +59,9 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
     <label for="ad-nav-toggle" class="ad-nav-backdrop" aria-hidden="true"></label>
 
     <aside class="ad-sidebar" aria-label="<?= $te('assets.nav_aria') ?>">
+        <?php $canNav = static fn (string $k): bool => !isset($navPerms) || !is_array($navPerms) || !empty($navPerms[$k]); ?>
         <div class="ad-brand-row">
-            <a class="ad-brand" href="/asset/dashboard">
+            <a class="ad-brand" href="<?= $canNav('dashboard') ? '/asset/dashboard' : '/asset' ?>">
                 <span class="ad-brand-mark" aria-hidden="true">
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#brand"></use></svg>
                 </span>
@@ -75,7 +76,6 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
         </div>
 
         <nav class="ad-nav" aria-label="<?= $te('assets.workspace_nav_aria') ?>">
-            <?php $canNav = static fn (string $k): bool => !isset($navPerms) || !is_array($navPerms) || !empty($navPerms[$k]); ?>
             <p class="ad-group-label"><?= $te('assets.group_department') ?></p>
 
             <?php if ($canNav('dashboard')): ?>
