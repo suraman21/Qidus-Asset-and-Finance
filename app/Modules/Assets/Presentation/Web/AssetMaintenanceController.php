@@ -57,10 +57,15 @@ final class AssetMaintenanceController
         $body = $request->getParsedBody();
         $body = is_array($body) ? $body : [];
         $action = (string) ($body['action'] ?? '');
+        $transitionName = trim((string) ($body['transition'] ?? ''));
 
         $permission = match ($action) {
             'create' => 'create',
-            'transition' => 'update',
+            'transition' => match ($transitionName) {
+                'approve' => 'approve',
+                'cancel' => 'cancel',
+                default => 'update',
+            },
             default => 'view',
         };
         $actor = $this->ctx->requireAccess('assets:maintenance', $permission);
@@ -131,11 +136,21 @@ final class AssetMaintenanceController
 
         $canCreate = $this->ctx->allows($actor['id'], 'assets:maintenance', 'create');
         $canUpdate = $this->ctx->allows($actor['id'], 'assets:maintenance', 'update');
+        $canApprove = $this->ctx->allows($actor['id'], 'assets:maintenance', 'approve');
+        $canCancel = $this->ctx->allows($actor['id'], 'assets:maintenance', 'cancel');
 
         $manageRecord = ($panel === 'manage' && $manageId > 0) ? $this->maintenance->findById($manageId) : null;
         $allowedTransitions = $manageRecord !== null
-            ? MaintenanceWorkflow::allowedTransitions((string) $manageRecord['status'])
+            ? array_values(array_filter(
+                MaintenanceWorkflow::allowedTransitions((string) $manageRecord['status']),
+                static fn (array $tr): bool => match ((string) ($tr['name'] ?? '')) {
+                    'approve' => $canApprove,
+                    'cancel' => $canCancel,
+                    default => $canUpdate,
+                },
+            ))
             : [];
+        $canManageAny = $canUpdate || $canApprove || $canCancel;
         $canComplete = $manageRecord !== null
             && $canUpdate
             && MaintenanceWorkflow::canTransition((string) $manageRecord['status'], 'complete');
@@ -169,7 +184,7 @@ final class AssetMaintenanceController
                 'allowedTransitions' => $allowedTransitions,
                 'canComplete' => $canComplete,
                 'canCreate' => $canCreate,
-                'canUpdate' => $canUpdate,
+                'canUpdate' => $canManageAny,
                 'selectableAssets' => $showCreate ? $this->custody->listSelectableAssets(true) : [],
                 'formInput' => $formInput,
                 'errors' => $errors,

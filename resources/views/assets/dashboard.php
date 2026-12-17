@@ -40,7 +40,9 @@ $makeInitials = static function (string $name): string {
 $actorDisplay = trim($actorName) !== '' ? trim($actorName) : $t('assets.role_asset_manager');
 $initials = $makeInitials($actorDisplay);
 $fiscalYearLabel = $locEra($snapshot->fiscalYearLabel);
-$pendingApprovalsCount = $snapshot->awaitingCount;
+$pendingApprovalsCount = (!isset($navPerms) || !is_array($navPerms) || !empty($navPerms['approvals']))
+    ? $snapshot->awaitingCount
+    : 0;
 
 $nbvShareOfCost = Snap::percent($snapshot->totalNbvCents, $snapshot->totalCostCents);
 $depShareOfCost = Snap::percent($snapshot->totalDepreciationCents, $snapshot->totalCostCents);
@@ -129,21 +131,26 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                         <button type="submit" class="ad-period-apply"><?= $te('common.apply') ?></button>
                     </form>
 
+                    <?php $dashCan = static fn (string $k): bool => !isset($navPerms) || !is_array($navPerms) || !empty($navPerms[$k]); ?>
+                    <?php if ($dashCan('register_create')): ?>
                     <a class="ad-btn ad-btn-primary" href="/asset/register/new">
                         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#plus"></use></svg>
                         <span><?= $te('assets.btn_register_asset') ?></span>
                     </a>
+                    <?php endif; ?>
 
                     <span class="ad-btn ad-btn-secondary is-disabled" aria-disabled="true" title="<?= $te('assets.btn_purchase_request_title') ?>">
                         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#shopping-cart"></use></svg>
                         <span><?= $te('assets.btn_purchase_request') ?></span>
                     </span>
 
+                    <?php if ($dashCan('register')): ?>
                     <a class="ad-btn ad-btn-ghost" href="/asset/register">
                         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#monitor"></use></svg>
                         <span><?= $te('assets.btn_asset_register') ?></span>
                         <svg class="ad-btn-arrow" aria-hidden="true"><use href="<?= $iconSprite ?>#arrow-right"></use></svg>
                     </a>
+                    <?php endif; ?>
                 </div>
             </section>
 
@@ -469,7 +476,9 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
 
                     <footer class="ad-card-foot">
                         <span><?= $te('assets.urgent_count', ['count' => number_format($snapshot->urgentAwaitingCount)]) ?></span>
+                        <?php if ($dashCan('approvals')): ?>
                         <a class="ad-inline-link" href="/asset/approvals"><?= $te('assets.link_approval_inbox') ?></a>
+                        <?php endif; ?>
                     </footer>
                 </article>
 

@@ -41,15 +41,31 @@ final class AssetApprovalController
     {
         $body = $request->getParsedBody();
         $body = is_array($body) ? $body : [];
-        $actor = $this->ctx->requireAccess('assets:approvals', 'decide');
+        $requestId = (int) ($body['request_id'] ?? 0);
+        $decision = trim((string) ($body['decision'] ?? ''));
+
+        if ($decision === 'approve') {
+            $actor = $this->ctx->requireAccess('assets:approvals', 'approve');
+        } elseif ($decision === 'reject') {
+            $actor = $this->ctx->requireAccess('assets:approvals', 'reject');
+        } elseif ($decision === 'cancel') {
+            $actor = $this->ctx->requireAccess('assets:approvals', 'view');
+            if (!$this->ctx->allows($actor['id'], 'assets:approvals', 'cancel')) {
+                $existing = $requestId > 0 ? $this->approvals->findById($requestId) : null;
+                $isOwner = $existing !== null && (int) ($existing['requested_by_user_id'] ?? 0) === $actor['id'];
+                if (!$isOwner) {
+                    throw new \App\Core\Security\AccessDeniedException('You do not have permission to cancel this approval request.');
+                }
+            }
+        } else {
+            $actor = $this->ctx->requireAccess('assets:approvals', 'approve');
+        }
 
         if (!$this->ctx->validCsrf($body['_csrf'] ?? null)) {
             $this->ctx->flash('danger', Translator::text('assets.flash_detail_csrf'));
             return $this->ctx->redirect($response, '/asset/approvals');
         }
 
-        $requestId = (int) ($body['request_id'] ?? 0);
-        $decision = (string) ($body['decision'] ?? '');
         $note = (string) ($body['decision_note'] ?? '');
         $finalDate = isset($body['final_date_ec']) ? (string) $body['final_date_ec'] : null;
 
@@ -89,10 +105,15 @@ final class AssetApprovalController
         $typeFilter = (string) ($query['type'] ?? '');
         $page = max(1, (int) ($query['page'] ?? 1));
 
-        $canDecide = $this->ctx->allows($actor['id'], 'assets:approvals', 'decide');
+        $canApprove = $this->ctx->allows($actor['id'], 'assets:approvals', 'approve');
+        $canReject = $this->ctx->allows($actor['id'], 'assets:approvals', 'reject');
+        $canCancel = $this->ctx->allows($actor['id'], 'assets:approvals', 'cancel');
         $decideRequest = $decideId > 0 ? $this->approvals->findById($decideId) : null;
+        $canCancelSelected = $canCancel
+            || ($decideRequest !== null && (int) ($decideRequest['requested_by_user_id'] ?? 0) === $actor['id']);
+        $canDecide = $canApprove || $canReject || $canCancelSelected;
         $needsDatepicker = $decideRequest !== null
-            && $canDecide
+            && $canApprove
             && $decideRequest['status'] === 'pending'
             && $decideRequest['request_type'] === 'disposal';
 
@@ -120,6 +141,9 @@ final class AssetApprovalController
                 'typeFilter' => $typeFilter,
                 'decideRequest' => $decideRequest,
                 'canDecide' => $canDecide,
+                'canApprove' => $canApprove,
+                'canReject' => $canReject,
+                'canCancelSelected' => $canCancelSelected,
                 'actorId' => $actor['id'],
                 'formInput' => $formInput,
                 'errors' => $errors,

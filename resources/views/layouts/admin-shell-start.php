@@ -156,6 +156,19 @@ $brandHref = $canViewOverview ? '/admin/overview' : '/admin/users';
                     <small><?= $te('common.restricted') ?></small>
                 </span>
             <?php endif; ?>
+            <?php $showRolesLink = (bool) ($canViewRoles ?? false); ?>
+            <?php if ($showRolesLink): ?>
+                <a class="sa-nav-link<?= $activeNav === 'roles' ? ' active' : '' ?>" href="/admin/roles"<?= $activeNav === 'roles' ? ' aria-current="page"' : '' ?>>
+                    <svg aria-hidden="true"><use href="<?= $iconSprite ?>#shield"></use></svg>
+                    <span><?= $te('admin.nav_roles') ?></span>
+                </a>
+            <?php else: ?>
+                <span class="sa-nav-link unavailable" aria-disabled="true">
+                    <svg aria-hidden="true"><use href="<?= $iconSprite ?>#shield"></use></svg>
+                    <span><?= $te('admin.nav_roles') ?></span>
+                    <small><?= $te('common.restricted') ?></small>
+                </span>
+            <?php endif; ?>
 
             <p class="sa-group-label sa-group-divider"><?= $te('admin.group_planned') ?></p>
             <div class="sa-planned-groups">
@@ -163,12 +176,11 @@ $brandHref = $canViewOverview ? '/admin/overview' : '/admin/users';
                     <summary class="sa-nav-summary">
                         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#key"></use></svg>
                         <span><?= $te('admin.nav_more_identity') ?></span>
-                        <small>3</small>
+                        <small>2</small>
                         <svg class="sa-chevron" aria-hidden="true"><use href="<?= $iconSprite ?>#chevron"></use></svg>
                     </summary>
                     <div class="sa-nav-sublist">
                         <span class="sa-nav-subitem" aria-disabled="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#users"></use></svg><span><?= $te('admin.nav_sessions_devices') ?></span><small><?= $te('common.planned') ?></small></span>
-                        <span class="sa-nav-subitem" aria-disabled="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#shield"></use></svg><span><?= $te('admin.nav_permission_catalogue') ?></span><small><?= $te('common.planned') ?></small></span>
                         <span class="sa-nav-subitem" aria-disabled="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#key"></use></svg><span><?= $te('admin.nav_auth_policies') ?></span><small><?= $te('common.planned') ?></small></span>
                     </div>
                 </details>
@@ -203,7 +215,7 @@ $brandHref = $canViewOverview ? '/admin/overview' : '/admin/users';
                 <span class="sa-avatar" aria-hidden="true"><?= $e($initials) ?></span>
                 <span class="sa-sidebar-user-copy">
                     <strong><?= $e($actorDisplay) ?></strong>
-                    <small><?= $te('admin.role_tech_admin') ?></small>
+                    <small><?= $e(isset($adminRoleLabel) && is_string($adminRoleLabel) && $adminRoleLabel !== '' ? $adminRoleLabel : $t('admin.role_tech_admin')) ?></small>
                 </span>
             </div>
         </div>

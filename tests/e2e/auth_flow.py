@@ -498,6 +498,101 @@ def main():
     assert "script-src 'none'" in (h_au_am.get("Content-Security-Policy") or "")
     assert_redirect(request(admin, "/locale", {"_csrf": csrf(html_au_am), "locale": "en", "next": "/admin/users"}), "/admin/users")
 
+    # RBAC v1.5.0: /admin/roles screen (14 built-in PRD roles, locked super_admin, custom role CRUD,
+    # and strict least-privilege enforcement for Auditor & Storekeeper).
+    status, h_roles, html_roles = request(admin, "/admin/roles")
+    assert status == 200 and "Roles &amp; permissions" in html_roles
+    assert "script-src 'none'" in (h_roles.get("Content-Security-Policy") or "")
+    assert re.search(r'<script\b|\sstyle\s*=|\son[a-z]+\s*=', html_roles, re.I) is None
+    for prd_role in ("super_admin", "org_admin", "asset_manager", "inventory_manager", "storekeeper",
+                     "department_head", "department_staff", "auditor", "management_viewer",
+                     "finance_manager", "finance_officer", "cashier", "finance_approver", "procurement_officer"):
+        assert f"<code>{prd_role}</code>" in html_roles, f"Missing built-in PRD role: {prd_role}"
+    assert "Technical Super Administrator boundary is locked" in html_roles
+
+    # Create a custom default-deny role, update its policy, then delete it.
+    status, _, html_new = request(admin, "/admin/roles?panel=create")
+    assert status == 200 and "Create custom role" in html_new
+    assert_redirect(request(admin, "/admin/roles", {
+        "_csrf": csrf(html_new), "action": "create_role",
+        "role_name": "fleet_coordinator", "role_description": "Vehicle assets only",
+    }), "/admin/roles?role=fleet_coordinator")
+    status, _, html_fc = request(admin, "/admin/roles?role=fleet_coordinator")
+    assert status == 200 and "0 active policy rule(s)" in html_fc
+    assert_redirect(request(admin, "/admin/roles", {
+        "_csrf": csrf(html_fc), "action": "save_policies",
+        "role_name": "fleet_coordinator", "permissions[]": "assets:register|view",
+    }), "/admin/roles?role=fleet_coordinator")
+    status, _, html_fc2 = request(admin, "/admin/roles?role=fleet_coordinator")
+    assert status == 200 and "1 active policy rule(s)" in html_fc2
+    assert_redirect(request(admin, "/admin/roles", {
+        "_csrf": csrf(html_fc2), "action": "delete_role", "role_name": "fleet_coordinator",
+    }), "/admin/roles")
+    status, _, html_roles_after = request(admin, "/admin/roles")
+    assert "<code>fleet_coordinator</code>" not in html_roles_after
+
+    # Amharic rendering on /admin/roles with strict CSP.
+    assert_redirect(request(admin, "/locale", {"_csrf": csrf(html_roles_after), "locale": "am", "next": "/admin/roles"}), "/admin/roles")
+    status, h_roles_am, html_roles_am = request(admin, "/admin/roles")
+    assert status == 200 and '<html lang="am">' in html_roles_am and "ሚናዎችና ፈቃዶች" in html_roles_am
+    assert "script-src 'none'" in (h_roles_am.get("Content-Security-Policy") or "")
+    assert_redirect(request(admin, "/locale", {"_csrf": csrf(html_roles_am), "locale": "en", "next": "/admin/roles"}), "/admin/roles")
+
+    # Attempting to mix super_admin with auditor is blocked.
+    status, _, html_u = request(admin, "/admin/users?panel=create")
+    assert_redirect(request(admin, "/admin/users", [
+        ("_csrf", csrf(html_u)), ("action", "create"),
+        ("username", "mixed_aud"), ("display_name", "Mixed Aud"),
+        ("password", "Valid Mixed Passphrase 2026!"), ("password_confirmation", "Valid Mixed Passphrase 2026!"),
+        ("roles[]", "super_admin"), ("roles[]", "auditor"),
+    ]), "/admin/users")
+    status, _, html_u2 = request(admin, "/admin/users")
+    assert "technical-only" in html_u2
+
+    # Provision Auditor (read-only + audit tab) and Storekeeper (lands on /asset/register, no dashboard/audit/approval).
+    for uname, dname, rname, pwd in [
+        ("auditor_e2e", "Hanna Auditor", "auditor", "Auditor Strong Passphrase 2026!"),
+        ("store_e2e", "Dawit Storekeeper", "storekeeper", "Storekeeper Passphrase 2026!"),
+    ]:
+        status, _, html_uc = request(admin, "/admin/users?panel=create")
+        assert_redirect(request(admin, "/admin/users", {
+            "_csrf": csrf(html_uc), "action": "create",
+            "username": uname, "display_name": dname,
+            "password": pwd, "password_confirmation": pwd,
+            "roles[]": rname,
+        }), "/admin/users")
+
+    aud = client()
+    _, _, html_l = request(aud, "/login")
+    assert_redirect(request(aud, "/login", {"_csrf": csrf(html_l), "username": "auditor_e2e", "password": "Auditor Strong Passphrase 2026!"}), "/asset/dashboard")
+    st, _, html_ad = request(aud, "/asset/dashboard")
+    assert st == 200 and "Auditor" in html_ad and 'href="/asset/register/new"' not in html_ad
+    st, _, _ = request(aud, "/asset/register/new")
+    assert st == 403
+    st, _, html_ar = request(aud, "/asset/register")
+    assert st == 200
+    st, _, _ = request(aud, "/asset/items/2?tab=audit")
+    assert st == 200
+    st, _, _ = request(aud, "/admin/roles")
+    assert st == 403
+
+    stk = client()
+    _, _, html_l = request(stk, "/login")
+    assert_redirect(request(stk, "/login", {"_csrf": csrf(html_l), "username": "store_e2e", "password": "Storekeeper Passphrase 2026!"}), "/asset/register")
+    st, _, html_sr = request(stk, "/asset/register")
+    assert st == 200 and "Storekeeper" in html_sr and 'href="/asset/dashboard"' not in html_sr and 'href="/asset/approvals"' not in html_sr
+    st, _, _ = request(stk, "/asset/dashboard")
+    assert st == 403
+    st, _, _ = request(stk, "/asset/approvals")
+    assert st == 403
+    st, _, _ = request(stk, "/asset/items/2?tab=audit")
+    assert st == 403
+    # Storekeeper cannot approve a maintenance work order via POST.
+    st, _, html_sm = request(stk, "/asset/maintenance")
+    assert st == 200
+    st, _, _ = request(stk, "/asset/maintenance", {"_csrf": csrf(html_sm), "action": "transition", "record_id": "1", "transition": "approve"})
+    assert st == 403
+
     # Self-reset invalidates the Super Administrator's current session too.
     status, _, html = request(admin, "/admin/users")
     token = csrf(html)

@@ -13,7 +13,23 @@ final class WorkspaceHomeResolver
 {
     public const OVERVIEW_RESOURCE = 'platform:system:overview';
     public const ACCOUNTS_RESOURCE = 'platform:identity:accounts';
+    public const ROLES_RESOURCE = 'platform:identity:roles';
     public const ASSETS_DASHBOARD_RESOURCE = 'assets:dashboard';
+
+    /** @var list<array{resource:string, path:string, label:string}> */
+    private const HOME_CANDIDATES = [
+        ['resource' => self::OVERVIEW_RESOURCE, 'path' => '/admin/overview', 'label' => 'Go to system overview'],
+        ['resource' => self::ACCOUNTS_RESOURCE, 'path' => '/admin/users', 'label' => 'Go to user accounts'],
+        ['resource' => self::ROLES_RESOURCE, 'path' => '/admin/roles', 'label' => 'Go to roles & permissions'],
+        ['resource' => self::ASSETS_DASHBOARD_RESOURCE, 'path' => '/asset/dashboard', 'label' => 'Go to asset dashboard'],
+        ['resource' => 'assets:register', 'path' => '/asset/register', 'label' => 'Go to asset register'],
+        ['resource' => 'assets:custody', 'path' => '/asset/custody', 'label' => 'Go to custody & transfers'],
+        ['resource' => 'assets:maintenance', 'path' => '/asset/maintenance', 'label' => 'Go to maintenance & repairs'],
+        ['resource' => 'assets:approvals', 'path' => '/asset/approvals', 'label' => 'Go to approvals'],
+        ['resource' => 'assets:locations', 'path' => '/asset/locations', 'label' => 'Go to locations'],
+        ['resource' => 'assets:categories', 'path' => '/asset/categories', 'label' => 'Go to categories'],
+        ['resource' => 'assets:numbering', 'path' => '/asset/numbering', 'label' => 'Go to numbering'],
+    ];
 
     public static function homePath(?CasbinAuthorizer $authorizer, int $userId): string
     {
@@ -26,14 +42,10 @@ final class WorkspaceHomeResolver
     /** @param callable(string, string): bool $allows */
     public static function resolvePath(callable $allows): string
     {
-        if ($allows(self::OVERVIEW_RESOURCE, 'view')) {
-            return '/admin/overview';
-        }
-        if ($allows(self::ACCOUNTS_RESOURCE, 'view')) {
-            return '/admin/users';
-        }
-        if ($allows(self::ASSETS_DASHBOARD_RESOURCE, 'view')) {
-            return '/asset/dashboard';
+        foreach (self::HOME_CANDIDATES as $candidate) {
+            if ($allows($candidate['resource'], 'view')) {
+                return $candidate['path'];
+            }
         }
         return '/admin/overview';
     }
@@ -56,11 +68,13 @@ final class WorkspaceHomeResolver
         if ($allows(self::ACCOUNTS_RESOURCE, 'view')) {
             return ['url' => '/admin/users', 'label' => 'Go to user accounts'];
         }
-        if ($allows(self::OVERVIEW_RESOURCE, 'view')) {
-            return ['url' => '/admin/overview', 'label' => 'Go to system overview'];
-        }
-        if ($allows(self::ASSETS_DASHBOARD_RESOURCE, 'view')) {
-            return ['url' => '/asset/dashboard', 'label' => 'Go to asset dashboard'];
+        foreach (self::HOME_CANDIDATES as $candidate) {
+            if ($candidate['resource'] === self::ACCOUNTS_RESOURCE) {
+                continue;
+            }
+            if ($allows($candidate['resource'], 'view')) {
+                return ['url' => $candidate['path'], 'label' => $candidate['label']];
+            }
         }
         return ['url' => null, 'label' => null];
     }

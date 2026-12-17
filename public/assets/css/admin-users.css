@@ -1041,3 +1041,410 @@
         flex-wrap: wrap;
     }
 }
+
+/* ===== Roles & Permissions (/admin/roles) ===== */
+.rp-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.rp-kpi-card {
+    background: var(--sa-white);
+    border: 1px solid var(--sa-line);
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.rp-kpi-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--sa-muted);
+}
+
+.rp-kpi-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--sa-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.rp-panel {
+    background: var(--sa-white);
+    border: 1px solid var(--sa-line);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 18px;
+}
+
+.rp-panel-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.rp-panel-head h2 {
+    margin: 0;
+    font-size: 1rem;
+    color: var(--sa-ink);
+}
+
+.rp-panel-head p {
+    margin: 3px 0 0;
+    font-size: 0.82rem;
+    color: var(--sa-muted);
+}
+
+.rp-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid var(--sa-line);
+    color: var(--sa-muted);
+    text-decoration: none;
+    font-size: 1.1rem;
+    line-height: 1;
+}
+
+.rp-icon-btn:hover {
+    background: var(--sa-surface-alt);
+    color: var(--sa-ink);
+}
+
+.rp-layout {
+    display: grid;
+    grid-template-columns: minmax(240px, 310px) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+}
+
+.rp-list-card,
+.rp-matrix-card {
+    background: var(--sa-white);
+    border: 1px solid var(--sa-line);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.rp-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--sa-line-soft);
+    background: var(--sa-surface-alt);
+}
+
+.rp-card-head h2 {
+    margin: 0;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--sa-ink);
+}
+
+.rp-card-head span {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--sa-muted);
+    background: var(--sa-slate-bg);
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+
+.rp-role-list {
+    list-style: none;
+    margin: 0;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 760px;
+    overflow-y: auto;
+}
+
+.rp-role-item {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    text-decoration: none;
+    color: var(--sa-ink);
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.rp-role-item:hover {
+    background: var(--sa-surface-alt);
+    border-color: var(--sa-line);
+}
+
+.rp-role-item.is-active {
+    background: var(--sa-ok-bg);
+    border-color: var(--sa-green);
+}
+
+.rp-role-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.rp-role-top strong {
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
+.rp-role-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 0.74rem;
+    color: var(--sa-muted);
+}
+
+.rp-role-meta code,
+.rp-matrix-title-row code,
+.rp-res-cell code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.74rem;
+    color: var(--sa-muted);
+    background: var(--sa-slate-bg);
+    padding: 1px 6px;
+    border-radius: 4px;
+}
+
+.rp-pill {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.69rem;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.rp-scope-technical { background: var(--sa-info-bg); color: var(--sa-info-fg); }
+.rp-scope-organization { background: var(--sa-warn-bg); color: var(--sa-warn-fg); }
+.rp-scope-business { background: var(--sa-ok-bg); color: var(--sa-ok-fg); }
+.rp-scope-custom { background: var(--sa-slate-bg); color: var(--sa-slate-fg); }
+.rp-pill-locked { background: var(--sa-bad-bg); color: var(--sa-bad-fg); }
+
+.rp-matrix-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 20px;
+    border-bottom: 1px solid var(--sa-line-soft);
+    background: var(--sa-surface-alt);
+    flex-wrap: wrap;
+}
+
+.rp-matrix-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.rp-matrix-title-row h2 {
+    margin: 0;
+    font-size: 1.12rem;
+    color: var(--sa-ink);
+}
+
+.rp-matrix-desc {
+    margin: 6px 0 0;
+    font-size: 0.86rem;
+    color: var(--sa-body);
+    max-width: 68ch;
+}
+
+.rp-matrix-counts {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--sa-muted);
+    white-space: nowrap;
+}
+
+.rp-notice {
+    margin: 14px 20px 0;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--sa-line);
+    background: var(--sa-surface-alt);
+    font-size: 0.82rem;
+    color: var(--sa-body);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.rp-notice-warn {
+    background: var(--sa-warn-bg);
+    border-color: var(--sa-warn-dot);
+    color: var(--sa-warn-fg);
+}
+
+.rp-domain-group {
+    padding: 18px 20px 6px;
+}
+
+.rp-domain-head h3 {
+    margin: 0;
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--sa-ink);
+}
+
+.rp-domain-head p {
+    margin: 3px 0 10px;
+    font-size: 0.8rem;
+    color: var(--sa-muted);
+}
+
+.rp-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--sa-line);
+    border-radius: 8px;
+}
+
+.rp-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+}
+
+.rp-table th {
+    text-align: left;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--sa-muted);
+    background: var(--sa-surface-alt);
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--sa-line);
+}
+
+.rp-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--sa-line-soft);
+    vertical-align: top;
+}
+
+.rp-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.rp-res-cell {
+    width: 240px;
+}
+
+.rp-res-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+}
+
+.rp-res-cell strong {
+    font-size: 0.85rem;
+    color: var(--sa-ink);
+}
+
+.rp-act-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.rp-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--sa-line);
+    background: var(--sa-white);
+    font-size: 0.8rem;
+    color: var(--sa-body);
+    cursor: pointer;
+    user-select: none;
+}
+
+.rp-check.is-checked {
+    background: var(--sa-ok-bg);
+    border-color: var(--sa-green);
+    color: var(--sa-ok-fg);
+    font-weight: 600;
+}
+
+.rp-check.is-disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.rp-matrix-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    margin-top: 10px;
+    border-top: 1px solid var(--sa-line-soft);
+    background: var(--sa-surface-alt);
+    flex-wrap: wrap;
+}
+
+.rp-danger-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 20px;
+    border-top: 1px solid var(--sa-line);
+    font-size: 0.82rem;
+    color: var(--sa-muted);
+    flex-wrap: wrap;
+}
+
+.rp-empty {
+    padding: 28px 20px;
+    color: var(--sa-muted);
+    text-align: center;
+}
+
+@media (max-width: 960px) {
+    .rp-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .rp-role-list {
+        max-height: 280px;
+    }
+
+    .rp-matrix-counts {
+        align-items: flex-start;
+    }
+
+    .rp-res-cell {
+        width: auto;
+    }
+}

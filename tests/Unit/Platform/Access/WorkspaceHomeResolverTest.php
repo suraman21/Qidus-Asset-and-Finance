@@ -21,8 +21,16 @@ final class WorkspaceHomeResolverTest extends TestCase
         self::assertSame('/asset/dashboard', WorkspaceHomeResolver::resolvePath($assetManager));
         self::assertSame('/admin/overview', WorkspaceHomeResolver::resolvePath($unassigned));
 
+        $rolesOnly = static fn(string $res, string $act): bool => $res === 'platform:identity:roles' && $act === 'view';
+        $registerOnly = static fn(string $res, string $act): bool => $res === 'assets:register' && $act === 'view';
+        $locationsOnly = static fn(string $res, string $act): bool => $res === 'assets:locations' && $act === 'view';
+        self::assertSame('/admin/roles', WorkspaceHomeResolver::resolvePath($rolesOnly));
+        self::assertSame('/asset/register', WorkspaceHomeResolver::resolvePath($registerOnly));
+        self::assertSame('/asset/locations', WorkspaceHomeResolver::resolvePath($locationsOnly));
+
         self::assertSame(['url' => '/admin/users', 'label' => 'Go to user accounts'], WorkspaceHomeResolver::resolveFallbackAction($sa));
         self::assertSame(['url' => '/asset/dashboard', 'label' => 'Go to asset dashboard'], WorkspaceHomeResolver::resolveFallbackAction($assetManager));
+        self::assertSame(['url' => '/asset/register', 'label' => 'Go to asset register'], WorkspaceHomeResolver::resolveFallbackAction($registerOnly));
         self::assertSame(['url' => null, 'label' => null], WorkspaceHomeResolver::resolveFallbackAction($unassigned));
     }
 

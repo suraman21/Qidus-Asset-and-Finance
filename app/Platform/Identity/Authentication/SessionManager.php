@@ -52,6 +52,7 @@ final class SessionManager
         }
         $_SESSION['user_id'] = (int)$account['id'];
         $_SESSION['session_version'] = (int)$account['session_version'];
+        $_SESSION['authz_version'] = (int)($account['authz_version'] ?? 1);
         $_SESSION['auth_started_at'] = time();
         $_SESSION['last_activity_at'] = time();
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
@@ -105,7 +106,8 @@ final class SessionManager
         $statement->execute(['id' => $userId]);
         $user = $statement->fetch(PDO::FETCH_ASSOC);
         if (!is_array($user) || $user['status'] !== 'active'
-            || (int)$user['session_version'] !== (int)($_SESSION['session_version'] ?? 0)) {
+            || (int)$user['session_version'] !== (int)($_SESSION['session_version'] ?? 0)
+            || (isset($_SESSION['authz_version']) && (int)$user['authz_version'] !== (int)$_SESSION['authz_version'])) {
             $this->clearCurrentSession();
             return null;
         }

@@ -139,8 +139,13 @@ $hasFilters = $search !== '' || $typeFilter !== '' || $statusFilter !== 'pending
                 <form method="post" action="/asset/approvals" class="ap-mt-16 ap-divider-top">
                     <input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>">
                     <input type="hidden" name="request_id" value="<?= (int) $decideRequest['id'] ?>">
+                    <?php
+                    $showApproveBtn = (bool) ($canApprove ?? $canDecide);
+                    $showRejectBtn = (bool) ($canReject ?? $canDecide);
+                    $showCancelBtn = (bool) ($canCancelSelected ?? $canDecide);
+                    ?>
                     <div class="ap-form-grid">
-                        <?php if ($decideRequest['request_type'] === 'disposal'): ?>
+                        <?php if ($decideRequest['request_type'] === 'disposal' && $showApproveBtn): ?>
                             <div class="ap-field">
                                 <label class="ap-label" for="a-final-date"><?= $te('assets.apr_field_final_date') ?></label>
                                 <?php
@@ -161,9 +166,15 @@ $hasFilters = $search !== '' || $typeFilter !== '' || $statusFilter !== 'pending
                         </div>
                     </div>
                     <div class="ap-actions ap-mt-16">
-                        <button type="submit" name="decision" value="approve" class="ad-btn ad-btn-primary"><?= $te('assets.apr_btn_approve') ?></button>
-                        <button type="submit" name="decision" value="reject" class="ad-btn ad-btn-secondary"><?= $te('assets.apr_btn_reject') ?></button>
-                        <button type="submit" name="decision" value="cancel" class="ap-btn-sm"><?= $te('assets.apr_btn_cancel') ?></button>
+                        <?php if ($showApproveBtn): ?>
+                            <button type="submit" name="decision" value="approve" class="ad-btn ad-btn-primary"><?= $te('assets.apr_btn_approve') ?></button>
+                        <?php endif; ?>
+                        <?php if ($showRejectBtn): ?>
+                            <button type="submit" name="decision" value="reject" class="ad-btn ad-btn-secondary"><?= $te('assets.apr_btn_reject') ?></button>
+                        <?php endif; ?>
+                        <?php if ($showCancelBtn): ?>
+                            <button type="submit" name="decision" value="cancel" class="ap-btn-sm"><?= $te('assets.apr_btn_cancel') ?></button>
+                        <?php endif; ?>
                     </div>
                 </form>
             <?php endif; ?>

@@ -49,6 +49,7 @@ try {
     require_once $projectRoot . '/app/Platform/I18n/Locale.php';
     require_once $projectRoot . '/app/Platform/I18n/Translator.php';
     require_once $projectRoot . '/app/Core/Errors/ErrorPage.php';
+    require_once $projectRoot . '/app/Platform/Access/PermissionCatalog.php';
     Locale::set(Locale::detectFromGlobals());
 } catch (Throwable $error) {
     $referenceCode = $newErrorCode('DEP');
@@ -441,9 +442,9 @@ $app->post('/locale', static function ($request, $response) use ($sessions, $set
 });
 
 if ($installed) {
-    if (in_array($schemaVersion, ['1.0.0', '1.1.0', '1.2.0'], true)) {
-        require_once $projectRoot . '/app/Platform/Access/PlatformPolicyUpgrader.php';
-        $schemaVersion = PlatformPolicyUpgrader::upgradeIfNeeded($pdo, $schemaVersion);
+    require_once $projectRoot . '/app/Platform/Access/PlatformPolicyUpgrader.php';
+    if (PlatformPolicyUpgrader::needsUpgrade($schemaVersion)) {
+        $schemaVersion = PlatformPolicyUpgrader::upgradeIfNeeded($pdo, (string) $schemaVersion);
     }
     $authorizer = new CasbinAuthorizer($pdo, $projectRoot . '/config/casbin-model.conf');
     $guard = new AuthorizationGuard($pdo, $sessions, $authorizer);
@@ -477,14 +478,28 @@ if ($installed) {
         $overview = new SystemOverviewController($sessions, $guard, $authorizer, $readModel);
         return $overview->index($request, $response);
     });
-    $app->get('/admin', static fn($request, $response) => $response->withStatus(303)->withHeader('Location', '/admin/overview'));
+    $app->get('/admin', static fn($request, $response) => $response->withStatus(303)->withHeader('Location', WorkspaceHomeResolver::homePath($authorizer, (int)($_SESSION['user_id'] ?? 0))));
     $app->get('/admin/users', [$users, 'index']);
     $app->post('/admin/users', [$users, 'mutate']);
+    $loadRoleController = static function () use ($projectRoot, $pdo, $sessions, $guard, $authorizer, $accountService, $audit, $settings): \App\Platform\Access\Presentation\Web\RolePermissionController {
+        require_once $projectRoot . '/app/Platform/Access/RolePermissionService.php';
+        require_once $projectRoot . '/app/Platform/Access/Presentation/Web/RolePermissionController.php';
+        return new \App\Platform\Access\Presentation\Web\RolePermissionController(
+            $sessions,
+            $guard,
+            $authorizer,
+            new \App\Platform\Access\RolePermissionService($pdo, $accountService, $audit),
+            (string)$settings->get('APP_ENV', 'production'),
+            $settings->isProduction(),
+        );
+    };
+    $app->get('/admin/roles', static fn($request, $response) => $loadRoleController()->index($request, $response));
+    $app->post('/admin/roles', static fn($request, $response) => $loadRoleController()->mutate($request, $response));
 
     // Dedicated Asset & Inventory department workspace (/asset/* avoids colliding
     // with the public/assets/ static browser-asset directory; lazy-loaded to remain
     // resilient against stale Composer authoritative class maps on source-only deploys).
-    $app->get('/asset', static fn($request, $response) => $response->withStatus(303)->withHeader('Location', '/asset/dashboard'));
+    $app->get('/asset', static fn($request, $response) => $response->withStatus(303)->withHeader('Location', WorkspaceHomeResolver::homePath($authorizer, (int)($_SESSION['user_id'] ?? 0))));
     $app->get('/asset/dashboard', static function ($request, $response) use ($projectRoot, $pdo, $sessions, $guard, $authorizer) {
         require_once $projectRoot . '/app/Modules/Assets/Application/DTOs/AssetDashboardSnapshot.php';
         require_once $projectRoot . '/app/Modules/Assets/Infrastructure/Persistence/AssetDashboardReadModel.php';

@@ -4,17 +4,15 @@ declare(strict_types=1);
 
 namespace App\Platform\Identity;
 
+use App\Platform\Access\PermissionCatalog;
 use App\Platform\Audit\SecurityAuditWriter;
 use PDO;
 use PDOException;
 use Throwable;
 
-/** Super Administrator use cases. Authorization is enforced by the route layer. */
+/** Account management use cases. Authorization is enforced by the route layer, with hard Super Admin invariants enforced here. */
 final class AccountManagementService
 {
-    /** Built-in department roles that stay strictly separated from technical super_admin. */
-    private const DEPARTMENT_ROLES = ['asset_manager'];
-
     public function __construct(
         private readonly PDO $pdo,
         private readonly SecurityAuditWriter $audit,
@@ -25,7 +23,7 @@ final class AccountManagementService
     {
         $name = strtolower(trim($name));
         $description = trim($description);
-        if (!preg_match('/^[a-z][a-z0-9_]{1,79}$/D', $name) || $name === 'super_admin' || in_array($name, self::DEPARTMENT_ROLES, true)) {
+        if (!preg_match('/^[a-z][a-z0-9_]{1,79}$/D', $name) || PermissionCatalog::isReservedRole($name)) {
             throw new \InvalidArgumentException('Role name must be 2–80 lowercase letters, numbers or underscores; reserved role names are not allowed.');
         }
         if (mb_strlen($description, 'UTF-8') > 255) {
@@ -64,6 +62,9 @@ final class AccountManagementService
             return $this->transaction(function () use ($actorId, $username, $displayName, $email, $password, $roles, $requestId, $ip): int {
                 if (in_array('super_admin', $roles, true)) {
                     $this->lockSuperAdminRole();
+                    if (!$this->hasRole($actorId, 'super_admin')) {
+                        throw new \DomainException('Only a Super Administrator can assign the Super Administrator role.');
+                    }
                 }
                 $insert = $this->pdo->prepare(
                     'INSERT INTO users (username,username_normalized,display_name,email,password_hash,status)
@@ -105,10 +106,14 @@ final class AccountManagementService
                 $current = $this->lockUser($targetId);
                 $isSuper = $this->hasRole($targetId, 'super_admin');
                 $remainsSuper = in_array('super_admin', $roles, true);
+                $actorIsSuper = $this->hasRole($actorId, 'super_admin');
+                if (($isSuper || $remainsSuper) && !$actorIsSuper) {
+                    throw new \DomainException('Only a Super Administrator can modify a Super Administrator account or assign that role.');
+                }
                 if ($isSuper && !$remainsSuper && $current['status'] === 'active') {
                     $this->assertAnotherActiveSuperAdmin($targetId);
                 }
-                if ($actorId === $targetId && !$remainsSuper) {
+                if ($isSuper && $actorId === $targetId && !$remainsSuper) {
                     throw new \DomainException('You cannot remove your own Super Administrator access.');
                 }
 
@@ -142,7 +147,11 @@ final class AccountManagementService
         $this->transaction(function () use ($actorId, $targetId, $active, $requestId, $ip): void {
             $this->lockSuperAdminRole();
             $user = $this->lockUser($targetId);
-            if (!$active && $user['status'] === 'active' && $this->hasRole($targetId, 'super_admin')) {
+            $targetIsSuper = $this->hasRole($targetId, 'super_admin');
+            if ($targetIsSuper && !$this->hasRole($actorId, 'super_admin')) {
+                throw new \DomainException('Only a Super Administrator can change the status of a Super Administrator account.');
+            }
+            if (!$active && $user['status'] === 'active' && $targetIsSuper) {
                 $this->assertAnotherActiveSuperAdmin($targetId);
             }
             $status = $active ? 'active' : 'disabled';
@@ -163,6 +172,9 @@ final class AccountManagementService
         PasswordPolicy::validate($newPassword);
         $this->transaction(function () use ($actorId, $targetId, $newPassword, $requestId, $ip): void {
             $this->lockUser($targetId);
+            if ($this->hasRole($targetId, 'super_admin') && !$this->hasRole($actorId, 'super_admin')) {
+                throw new \DomainException('Only a Super Administrator can reset the password of a Super Administrator account.');
+            }
             $statement = $this->pdo->prepare(
                 'UPDATE users SET password_hash=:hash,credential_version=credential_version+1,
                                   session_version=session_version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=:id'
@@ -357,8 +369,25 @@ final class AccountManagementService
     /** @param list<string> $roles */
     private function assertNoPrivilegedDepartmentMix(array $roles): void
     {
-        if (in_array('super_admin', $roles, true) && array_intersect($roles, self::DEPARTMENT_ROLES) !== []) {
-            throw new \DomainException('Super Administrator accounts are technical-only and cannot be combined with department roles. Create a separate account for department access.');
+        if (!in_array('super_admin', $roles, true) || count($roles) < 2) {
+            return;
+        }
+        $checkBiz = $this->pdo->prepare(
+            "SELECT DISTINCT v1 FROM casbin_rule WHERE ptype = 'p' AND v0 = :role"
+        );
+        foreach ($roles as $role) {
+            if ($role === 'super_admin' || PermissionCatalog::isTechnicalRole($role)) {
+                continue;
+            }
+            if (PermissionCatalog::isReservedRole($role)) {
+                throw new \DomainException('Super Administrator accounts are technical-only and cannot be combined with department or organization roles. Create a separate account for non-technical access.');
+            }
+            $checkBiz->execute(['role' => $role]);
+            foreach ($checkBiz->fetchAll(PDO::FETCH_COLUMN) as $resource) {
+                if (PermissionCatalog::isBusinessResource((string) $resource)) {
+                    throw new \DomainException('Super Administrator accounts are technical-only and cannot be combined with roles holding business permissions. Create a separate account for business access.');
+                }
+            }
         }
     }
 
