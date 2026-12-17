@@ -82,7 +82,7 @@ jobs:
         run: |
           php -r '$p=new PDO("mysql:host=127.0.0.1;port=3306;charset=utf8mb4","root","ci-root-password"); $p->exec("CREATE DATABASE qidus_mig CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");'
           TEST_DB_NAME=qidus_mig vendor/bin/phinx migrate -e testing
-          TEST_DB_NAME=qidus_mig vendor/bin/phinx rollback -e testing -t 202612170001
+          TEST_DB_NAME=qidus_mig vendor/bin/phinx rollback -e testing -t 20261217000001
           TEST_DB_NAME=qidus_mig vendor/bin/phinx migrate -e testing
           TEST_DB_NAME=qidus_mig vendor/bin/phinx status -e testing
 
