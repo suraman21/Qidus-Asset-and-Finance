@@ -41,8 +41,8 @@ final class UserManagementViewTest extends TestCase
                 ['name' => 'staff', 'description' => '', 'is_system' => false, 'user_count' => 1],
             ],
             ['total' => 2, 'active' => 1, 'disabled' => 0, 'locked' => 1, 'super_admins_active' => 1, 'roles' => 2],
-            ['overview' => true, 'create' => true, 'update' => true, 'deactivate' => true, 'reset' => true, 'create_role' => true],
-            ['q' => '', 'status' => '', 'role' => '', 'page' => 1, 'page_size' => 25, 'total_pages' => 1, 'filtered_total' => 2, 'open_panel' => '', 'open_user_id' => 2],
+            ['overview' => true, 'create' => true, 'update' => true, 'deactivate' => true, 'reset' => true],
+            ['q' => '', 'status' => '', 'role' => '', 'page' => 1, 'page_size' => 25, 'total_pages' => 1, 'filtered_total' => 2, 'open_panel' => 'roles', 'open_user_id' => 2],
             str_repeat('a', 64),
             ['message' => 'Account created.', 'error' => false],
             'production',
@@ -51,6 +51,8 @@ final class UserManagementViewTest extends TestCase
         );
 
         self::assertStringContainsString('User accounts', $html);
+        self::assertStringContainsString('Disabled accounts', $html);
+        self::assertStringContainsString('Locked accounts', $html);
         self::assertStringContainsString('Root &lt;script&gt;alert(1)&lt;/script&gt;', $html);
         self::assertStringNotContainsString('<script', $html);
         self::assertDoesNotMatchRegularExpression('/\sstyle\s*=|\son[a-z]+\s*=/i', $html);
@@ -60,6 +62,13 @@ final class UserManagementViewTest extends TestCase
         self::assertStringContainsString('Unlock &amp; activate', $html);
         self::assertStringContainsString('Account created.', $html);
         self::assertStringNotContainsString('id="create-drawer"', $html);
+        self::assertStringNotContainsString('id="roles-drawer"', $html);
+        self::assertStringNotContainsString('id="roles-section"', $html);
+        self::assertStringNotContainsString('Add role', $html);
+        self::assertStringNotContainsString('Configured roles', $html);
+        self::assertStringNotContainsString('Platform roles', $html);
+        self::assertStringNotContainsString('value="create_role"', $html);
+        self::assertStringContainsString('id="filter-role"', $html);
         self::assertStringContainsString('Page 1 of 1', $html);
         self::assertStringNotContainsString('page=2', $html);
         self::assertStringContainsString('/assets/css/admin-overview.css?v=', $html);
@@ -74,7 +83,7 @@ final class UserManagementViewTest extends TestCase
             ['staff'],
             [['name' => 'staff', 'description' => 'Default-deny', 'is_system' => false, 'user_count' => 30]],
             ['total' => 30, 'active' => 30, 'disabled' => 0, 'locked' => 0, 'super_admins_active' => 1, 'roles' => 1],
-            ['overview' => false, 'create' => false, 'update' => false, 'deactivate' => false, 'reset' => false, 'create_role' => false],
+            ['overview' => false, 'create' => false, 'update' => false, 'deactivate' => false, 'reset' => false],
             ['q' => 'ali', 'status' => 'active', 'role' => 'staff', 'page' => 1, 'page_size' => 25, 'total_pages' => 2, 'filtered_total' => 30, 'open_panel' => 'create', 'open_user_id' => 0],
             str_repeat('b', 64),
             null,
@@ -86,6 +95,7 @@ final class UserManagementViewTest extends TestCase
         self::assertStringNotContainsString('href="/admin/overview"', $html);
         self::assertStringContainsString('Restricted', $html);
         self::assertStringNotContainsString('id="create-drawer"', $html);
+        self::assertStringNotContainsString('id="roles-drawer"', $html);
         self::assertStringNotContainsString('Create account', $html);
         self::assertStringNotContainsString('Add role', $html);
         self::assertStringContainsString('No matching accounts', $html);

@@ -62,15 +62,12 @@ $canCreateAccount = (bool)($permissions['create'] ?? false);
 $canUpdateAccount = (bool)($permissions['update'] ?? false);
 $canToggleAccess = (bool)($permissions['deactivate'] ?? false);
 $canResetPassword = (bool)($permissions['reset'] ?? false);
-$canCreateRole = (bool)($permissions['create_role'] ?? false);
 
 $totalAccounts = max(0, (int)($summary['total'] ?? 0));
 $activeAccounts = max(0, (int)($summary['active'] ?? 0));
 $disabledAccounts = max(0, (int)($summary['disabled'] ?? 0));
 $lockedAccounts = max(0, (int)($summary['locked'] ?? 0));
-$inactiveAccounts = $disabledAccounts + $lockedAccounts;
 $superAdminsActive = max(0, (int)($summary['super_admins_active'] ?? 0));
-$totalRoles = max(0, (int)($summary['roles'] ?? count($roleDetails)));
 $activePercent = $totalAccounts > 0 ? (int)round(($activeAccounts / $totalAccounts) * 100) : 0;
 
 $rangeStart = $filteredTotal === 0 ? 0 : (($page - 1) * $pageSize) + 1;
@@ -97,9 +94,6 @@ $closePanelUrl = $buildUrl(['page' => $page]);
 $createToggleUrl = $openPanel === 'create'
     ? $closePanelUrl
     : $buildUrl(['page' => $page, 'panel' => 'create'], 'create-drawer');
-$rolesToggleUrl = $openPanel === 'roles'
-    ? $closePanelUrl
-    : $buildUrl(['page' => $page, 'panel' => 'roles'], 'roles-drawer');
 
 $statusMeta = [
     'active' => ['label' => 'Active', 'class' => 'is-active'],
@@ -111,7 +105,7 @@ $flashMessage = is_array($flash) ? (string)($flash['message'] ?? '') : '';
 $flashIsError = is_array($flash) && !empty($flash['error']);
 
 $pageTitle = 'User accounts';
-$pageDescription = 'Manage Qidus platform sign-in accounts, role labels, password resets, and access status';
+$pageDescription = 'Manage Qidus platform sign-in accounts, password resets, and access status';
 $activeNav = 'users';
 $extraStylesheet = $adminStylesheet;
 $breadcrumbs = [
@@ -124,15 +118,9 @@ require dirname(__DIR__) . '/layouts/admin-shell-start.php';
                 <div class="sa-heading-copy">
                     <p class="sa-eyebrow"><span aria-hidden="true"></span>Identity &amp; access <b aria-hidden="true">·</b> User management</p>
                     <h1>User accounts</h1>
-                    <p class="sa-intro">Create and manage platform sign-in accounts, assign role labels, reset passwords, and control account access. Sign-in uses username and password only.</p>
+                    <p class="sa-intro">Create and manage platform sign-in accounts, reset passwords, and control account access. Sign-in uses username and password only.</p>
                 </div>
                 <div class="sa-heading-controls">
-                    <?php if ($canCreateRole): ?>
-                        <a class="um-btn um-btn-secondary<?= $openPanel === 'roles' ? ' is-open' : '' ?>" href="<?= $e($rolesToggleUrl) ?>">
-                            <svg aria-hidden="true"><use href="<?= $iconSprite ?>#tag"></use></svg>
-                            <span><?= $openPanel === 'roles' ? 'Close role form' : 'Add role' ?></span>
-                        </a>
-                    <?php endif; ?>
                     <?php if ($canCreateAccount): ?>
                         <a class="um-btn um-btn-primary<?= $openPanel === 'create' ? ' is-open' : '' ?>" href="<?= $e($createToggleUrl) ?>">
                             <svg aria-hidden="true"><use href="<?= $iconSprite ?>#user-plus"></use></svg>
@@ -165,22 +153,22 @@ require dirname(__DIR__) . '/layouts/admin-shell-start.php';
 
                 <article class="sa-stat-card">
                     <div class="sa-stat-top">
-                        <span>Disabled &amp; locked</span>
-                        <span class="sa-stat-icon <?= $lockedAccounts > 0 ? 'red' : ($disabledAccounts > 0 ? 'amber' : 'slate') ?>" aria-hidden="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#user-minus"></use></svg></span>
+                        <span>Disabled accounts</span>
+                        <span class="sa-stat-icon <?= $disabledAccounts > 0 ? 'amber' : 'slate' ?>" aria-hidden="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#user-minus"></use></svg></span>
                     </div>
-                    <strong class="sa-stat-main sa-stat-num"><?= number_format($inactiveAccounts) ?></strong>
-                    <p><?= number_format($disabledAccounts) ?> disabled · <?= number_format($lockedAccounts) ?> locked</p>
-                    <span class="sa-card-foot"><i class="<?= $lockedAccounts > 0 ? 'dot-bad' : ($disabledAccounts > 0 ? 'dot-warn' : 'dot-muted') ?>" aria-hidden="true"></i><?= $inactiveAccounts === 0 ? 'No restricted accounts' : 'Sign-in blocked until activated' ?></span>
+                    <strong class="sa-stat-main sa-stat-num"><?= number_format($disabledAccounts) ?></strong>
+                    <p>Deactivated by an administrator</p>
+                    <span class="sa-card-foot"><i class="<?= $disabledAccounts > 0 ? 'dot-warn' : 'dot-muted' ?>" aria-hidden="true"></i><?= $disabledAccounts === 0 ? 'No disabled accounts' : 'Sign-in blocked until activated' ?></span>
                 </article>
 
                 <article class="sa-stat-card">
                     <div class="sa-stat-top">
-                        <span>Configured roles</span>
-                        <span class="sa-stat-icon violet" aria-hidden="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#tag"></use></svg></span>
+                        <span>Locked accounts</span>
+                        <span class="sa-stat-icon <?= $lockedAccounts > 0 ? 'red' : 'slate' ?>" aria-hidden="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#alert"></use></svg></span>
                     </div>
-                    <strong class="sa-stat-main sa-stat-num"><?= number_format($totalRoles) ?></strong>
-                    <p>Labels stored in the role catalogue</p>
-                    <span class="sa-card-foot"><i class="dot-muted" aria-hidden="true"></i>Default-deny authorization policy</span>
+                    <strong class="sa-stat-main sa-stat-num"><?= number_format($lockedAccounts) ?></strong>
+                    <p>Held pending administrator unlock</p>
+                    <span class="sa-card-foot"><i class="<?= $lockedAccounts > 0 ? 'dot-bad' : 'dot-muted' ?>" aria-hidden="true"></i><?= $lockedAccounts === 0 ? 'No locked accounts' : 'Requires manual reactivation' ?></span>
                 </article>
             </section>
 
@@ -237,7 +225,7 @@ require dirname(__DIR__) . '/layouts/admin-shell-start.php';
 
                         <fieldset class="um-fieldset">
                             <legend>Assign roles <span class="um-req" aria-hidden="true">*</span></legend>
-                            <p class="um-fieldset-hint">Select at least one configured role. Assigning <code>super_admin</code> grants full technical administration access.</p>
+                            <p class="um-fieldset-hint">Select at least one available system role. Additional roles are added during system development; assigning <code>super_admin</code> grants full technical administration access.</p>
                             <div class="um-role-grid">
                                 <?php foreach ($roleDetails as $roleItem): ?>
                                     <label class="um-role-option<?= $roleItem['name'] === 'super_admin' ? ' is-privileged' : '' ?>">
@@ -262,50 +250,6 @@ require dirname(__DIR__) . '/layouts/admin-shell-start.php';
                                 <button type="submit" class="um-btn um-btn-primary">
                                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#user-plus"></use></svg>
                                     <span>Create account</span>
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-                </section>
-            <?php endif; ?>
-
-            <?php if ($openPanel === 'roles' && $canCreateRole): ?>
-                <section id="roles-drawer" class="sa-panel um-drawer" aria-labelledby="roles-drawer-title">
-                    <div class="sa-panel-head">
-                        <div class="um-drawer-title-wrap">
-                            <span class="sa-stat-icon violet" aria-hidden="true"><svg aria-hidden="true"><use href="<?= $iconSprite ?>#tag"></use></svg></span>
-                            <div>
-                                <h2 id="roles-drawer-title">Add configured role</h2>
-                                <p>Register a new role label for account assignment. Authorization remains strictly default-deny until policies are explicitly configured.</p>
-                            </div>
-                        </div>
-                        <a class="um-btn um-btn-ghost" href="<?= $e($closePanelUrl) ?>">Cancel</a>
-                    </div>
-                    <form method="post" action="/admin/users" class="um-form">
-                        <input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>">
-                        <input type="hidden" name="action" value="create_role">
-                        <div class="um-form-grid">
-                            <div class="um-field">
-                                <label for="role-name">Role key <span class="um-req" aria-hidden="true">*</span></label>
-                                <input id="role-name" name="role_name" type="text" required minlength="2" maxlength="80" pattern="[a-z][a-z0-9_]{1,79}" placeholder="e.g. platform_auditor">
-                                <small>2–80 characters: starts with a lowercase letter, followed by lowercase letters, numbers, or underscores.</small>
-                            </div>
-                            <div class="um-field">
-                                <label for="role-description">Description <span class="um-opt">(optional)</span></label>
-                                <input id="role-description" name="role_description" type="text" maxlength="255" placeholder="Short summary of this role's purpose">
-                            </div>
-                        </div>
-                        <div class="um-callout is-info">
-                            <svg aria-hidden="true"><use href="<?= $iconSprite ?>#info"></use></svg>
-                            <span>Creating a role does not grant any system or business permissions.</span>
-                        </div>
-                        <div class="um-form-actions">
-                            <span class="um-form-note">Role keys are unique and cannot be duplicated.</span>
-                            <div class="um-form-btns">
-                                <a class="um-btn um-btn-secondary" href="<?= $e($closePanelUrl) ?>">Cancel</a>
-                                <button type="submit" class="um-btn um-btn-primary">
-                                    <svg aria-hidden="true"><use href="<?= $iconSprite ?>#plus"></use></svg>
-                                    <span>Add role</span>
                                 </button>
                             </div>
                         </div>
@@ -342,13 +286,15 @@ require dirname(__DIR__) . '/layouts/admin-shell-start.php';
                             <option value="disabled"<?= $statusFilter === 'disabled' ? ' selected' : '' ?>>Disabled</option>
                             <option value="locked"<?= $statusFilter === 'locked' ? ' selected' : '' ?>>Locked</option>
                         </select>
-                        <label class="um-sr-only" for="filter-role">Role</label>
-                        <select id="filter-role" name="role">
-                            <option value="">All roles</option>
-                            <?php foreach ($roles as $roleName): ?>
-                                <option value="<?= $e($roleName) ?>"<?= $roleFilter === $roleName ? ' selected' : '' ?>><?= $e($roleName) ?></option>
-                            <?php endforeach; ?>
-                        </select>
+                        <?php if (count($roles) > 1 || $roleFilter !== ''): ?>
+                            <label class="um-sr-only" for="filter-role">Role</label>
+                            <select id="filter-role" name="role">
+                                <option value="">All roles</option>
+                                <?php foreach ($roles as $roleName): ?>
+                                    <option value="<?= $e($roleName) ?>"<?= $roleFilter === $roleName ? ' selected' : '' ?>><?= $e($roleName) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        <?php endif; ?>
                         <button type="submit" class="um-btn um-btn-secondary">Filter</button>
                         <?php if ($hasFilters): ?>
                             <a class="um-btn um-btn-ghost" href="<?= $e($clearFiltersUrl) ?>">Clear</a>
@@ -593,55 +539,5 @@ require dirname(__DIR__) . '/layouts/admin-shell-start.php';
                         <?php endif; ?>
                     </div>
                 </div>
-            </section>
-
-            <section id="roles-section" class="sa-panel um-roles-panel" aria-labelledby="roles-title">
-                <div class="sa-panel-head">
-                    <div>
-                        <h2 id="roles-title">Configured roles</h2>
-                        <p>Available role labels that can be assigned to accounts. Roles do not grant permissions on their own (default-deny).</p>
-                    </div>
-                    <div class="um-panel-head-right">
-                        <span class="sa-panel-tag sa-mono"><?= number_format($totalRoles) ?> <?= $totalRoles === 1 ? 'role' : 'roles' ?></span>
-                        <?php if ($canCreateRole): ?>
-                            <a class="um-btn um-btn-secondary um-btn-sm" href="<?= $e($rolesToggleUrl) ?>">
-                                <svg aria-hidden="true"><use href="<?= $iconSprite ?>#plus"></use></svg>
-                                <span><?= $openPanel === 'roles' ? 'Close form' : 'Add role' ?></span>
-                            </a>
-                        <?php endif; ?>
-                    </div>
-                </div>
-                <div class="um-roles-table-wrap">
-                    <table class="um-roles-table">
-                        <thead>
-                            <tr>
-                                <th scope="col">Role key</th>
-                                <th scope="col">Type</th>
-                                <th scope="col">Description</th>
-                                <th scope="col" class="um-col-right">Assigned accounts</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($roleDetails as $roleItem): ?>
-                                <tr>
-                                    <td class="sa-mono um-role-key">
-                                        <span class="um-role-key-inner">
-                                            <?php if ($roleItem['name'] === 'super_admin'): ?><svg aria-hidden="true"><use href="<?= $iconSprite ?>#shield"></use></svg><?php endif; ?>
-                                            <span><?= $e($roleItem['name']) ?></span>
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <span class="um-type-pill <?= $roleItem['is_system'] ? 'is-system' : 'is-custom' ?>">
-                                            <?= $roleItem['is_system'] ? 'System' : 'Custom' ?>
-                                        </span>
-                                    </td>
-                                    <td class="um-role-desc"><?= $roleItem['description'] !== '' ? $e($roleItem['description']) : '<span class="um-muted-text">No description provided</span>' ?></td>
-                                    <td class="sa-mono um-col-right"><?= number_format($roleItem['user_count']) ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
-                <div class="sa-panel-foot">The <strong>super_admin</strong> system role is reserved for technical platform administration. Business-module permissions are not managed from this screen.</div>
             </section>
 <?php require dirname(__DIR__) . '/layouts/admin-shell-end.php';
