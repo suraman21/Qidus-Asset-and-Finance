@@ -357,7 +357,12 @@ def main():
     st_mm, _, html_mm = request(asset, "/asset/maintenance?panel=manage&id=1")
     assert st_mm == 200 and "MNT-000001" in html_mm
     assert_redirect(request(asset, "/asset/maintenance", {
-        "_csrf": csrf(html_mm), "action": "transition", "record_id": "1", "transition": "start_work",
+        "_csrf": csrf(html_mm), "action": "transition", "record_id": "1", "transition": "approve",
+    }), "/asset/maintenance")
+    st_mma, _, html_mma = request(asset, "/asset/maintenance?panel=manage&id=1")
+    assert st_mma == 200 and "Approved" in html_mma
+    assert_redirect(request(asset, "/asset/maintenance", {
+        "_csrf": csrf(html_mma), "action": "transition", "record_id": "1", "transition": "start_work",
     }), "/asset/maintenance")
     st_mm2, h_mm2, html_mm2 = request(asset, "/asset/maintenance?panel=manage&id=1")
     assert st_mm2 == 200

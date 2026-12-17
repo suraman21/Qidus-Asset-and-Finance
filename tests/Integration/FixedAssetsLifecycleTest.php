@@ -88,7 +88,7 @@ final class FixedAssetsLifecycleTest extends TestCase
         $mntUc = new ManageMaintenanceUseCase($this->pdo, $mntRepo, $seq, $audit);
         $aprUc = new DecideApprovalUseCase($this->pdo, $audit);
 
-        $catId = $dirUc->saveCategory(null, ['code' => 'IT', 'name' => 'IT Equipment'], $this->userId, 'Dawit Kebede');
+        $catId = $dirUc->saveCategory(null, ['code' => 'IT', 'name' => 'IT Equipment', 'default_useful_life_months' => '60'], $this->userId, 'Dawit Kebede');
         $storeId = $dirUc->saveLocation(null, ['code' => 'STR-1', 'name' => 'Main Store', 'location_type' => 'Store'], $this->userId, 'Dawit Kebede');
         $officeId = $dirUc->saveLocation(null, ['code' => 'OFF-1', 'name' => 'Media Office', 'location_type' => 'Office'], $this->userId, 'Dawit Kebede');
 
@@ -96,6 +96,8 @@ final class FixedAssetsLifecycleTest extends TestCase
             'acquisition_date_ec' => '08/04/2019',
             'category_id' => $catId,
             'default_location_id' => $storeId,
+            'depreciation_method' => 'straight_line',
+            'useful_life_months' => '60',
             'lines' => [['name' => 'Sound Mixer', 'qty' => '2', 'unit_cost' => '25000']],
         ], $this->userId, 'Dawit Kebede');
         $asset1Id = (int) $created[0]['id'];

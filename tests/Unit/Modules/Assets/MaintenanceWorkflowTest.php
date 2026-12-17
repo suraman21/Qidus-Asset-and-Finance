@@ -9,11 +9,11 @@ use PHPUnit\Framework\TestCase;
 
 final class MaintenanceWorkflowTest extends TestCase
 {
-    public function testReportedAllowsApproveStartAndCancel(): void
+    public function testReportedAllowsApproveAndCancelOnly(): void
     {
         self::assertTrue(MaintenanceWorkflow::canTransition('reported', 'approve'));
-        self::assertTrue(MaintenanceWorkflow::canTransition('reported', 'start_work'));
         self::assertTrue(MaintenanceWorkflow::canTransition('reported', 'cancel'));
+        self::assertFalse(MaintenanceWorkflow::canTransition('reported', 'start_work'));
         self::assertFalse(MaintenanceWorkflow::canTransition('reported', 'complete'));
         self::assertFalse(MaintenanceWorkflow::canTransition('reported', 'wait_for_parts'));
         self::assertFalse(MaintenanceWorkflow::canTransition('reported', 'resume_work'));
