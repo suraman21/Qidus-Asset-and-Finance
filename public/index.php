@@ -331,8 +331,14 @@ if ($installed) {
     $guard = new AuthorizationGuard($pdo, $sessions, $authorizer);
     $accountService = new AccountManagementService($pdo, $audit);
     $users = new UserManagementController($pdo, $sessions, $guard, $accountService, $throttle);
-    $overview = new SystemOverviewController($pdo, $sessions, $guard);
-    $app->get('/admin/overview', [$overview, 'index']);
+    // Load the newer overview controller only when its route is requested. This
+    // keeps established identity pages usable during a partial deployment with
+    // a stale authoritative Composer class map.
+    $app->get('/admin/overview', static function ($request, $response) use ($projectRoot, $pdo, $sessions, $guard) {
+        require_once $projectRoot . '/app/Platform/Monitoring/Presentation/Web/SystemOverviewController.php';
+        $overview = new SystemOverviewController($pdo, $sessions, $guard);
+        return $overview->index($request, $response);
+    });
     $app->get('/admin', static fn($request, $response) => $response->withStatus(303)->withHeader('Location', '/admin/overview'));
     $app->get('/admin/users', [$users, 'index']);
     $app->post('/admin/users', [$users, 'mutate']);
