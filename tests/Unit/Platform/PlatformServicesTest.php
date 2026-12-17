@@ -13,6 +13,7 @@ use App\Platform\Money\EtbMoney;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Symfony\Component\Workflow\Validator\StateMachineValidator;
 
 final class PlatformServicesTest extends TestCase
 {
@@ -121,13 +122,21 @@ final class PlatformServicesTest extends TestCase
 
     public function testAssetStatusWorkflowEnforcesTransitions(): void
     {
+        (new StateMachineValidator())->validate(AssetStatusWorkflow::machine()->getDefinition(), 'fixed_asset_lifecycle');
+
         self::assertTrue(AssetStatusWorkflow::canTransition('in_service', 'mark_under_repair'));
         self::assertSame('under_repair', AssetStatusWorkflow::apply('in_service', 'mark_under_repair'));
         self::assertSame('in_service', AssetStatusWorkflow::apply('under_repair', 'return_to_service'));
         self::assertSame('missing', AssetStatusWorkflow::apply('in_service', 'report_missing'));
+        self::assertSame('missing', AssetStatusWorkflow::apply('under_repair', 'report_missing'));
         self::assertSame('in_service', AssetStatusWorkflow::apply('missing', 'mark_found'));
         self::assertSame('retired', AssetStatusWorkflow::apply('in_service', 'retire'));
+        self::assertSame('retired', AssetStatusWorkflow::apply('under_repair', 'retire'));
+        self::assertSame('retired', AssetStatusWorkflow::apply('missing', 'retire'));
         self::assertSame('disposed', AssetStatusWorkflow::apply('retired', 'dispose'));
+
+        $fromInService = array_column(AssetStatusWorkflow::allowedTransitions('in_service'), 'name');
+        self::assertSame(['mark_under_repair', 'report_missing', 'retire'], $fromInService);
 
         // Cannot skip directly from in_service to disposed, or leave disposed.
         self::assertFalse(AssetStatusWorkflow::canTransition('in_service', 'dispose'));

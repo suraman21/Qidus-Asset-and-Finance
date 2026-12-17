@@ -97,9 +97,13 @@ final class AssetStatusWorkflow
             ->setInitialPlaces(self::STATUS_IN_SERVICE)
             ->addTransition(new Transition('mark_under_repair', self::STATUS_IN_SERVICE, self::STATUS_UNDER_REPAIR))
             ->addTransition(new Transition('return_to_service', self::STATUS_UNDER_REPAIR, self::STATUS_IN_SERVICE))
-            ->addTransition(new Transition('report_missing', [self::STATUS_IN_SERVICE, self::STATUS_UNDER_REPAIR], self::STATUS_MISSING))
+            // Symfony StateMachine requires a single input place per Transition (multiple sources share the name).
+            ->addTransition(new Transition('report_missing', self::STATUS_IN_SERVICE, self::STATUS_MISSING))
+            ->addTransition(new Transition('report_missing', self::STATUS_UNDER_REPAIR, self::STATUS_MISSING))
             ->addTransition(new Transition('mark_found', self::STATUS_MISSING, self::STATUS_IN_SERVICE))
-            ->addTransition(new Transition('retire', [self::STATUS_IN_SERVICE, self::STATUS_UNDER_REPAIR, self::STATUS_MISSING], self::STATUS_RETIRED))
+            ->addTransition(new Transition('retire', self::STATUS_IN_SERVICE, self::STATUS_RETIRED))
+            ->addTransition(new Transition('retire', self::STATUS_UNDER_REPAIR, self::STATUS_RETIRED))
+            ->addTransition(new Transition('retire', self::STATUS_MISSING, self::STATUS_RETIRED))
             ->addTransition(new Transition('dispose', self::STATUS_RETIRED, self::STATUS_DISPOSED))
             ->build();
 
