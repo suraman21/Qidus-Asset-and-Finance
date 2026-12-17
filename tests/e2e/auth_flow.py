@@ -442,11 +442,14 @@ def main():
     assert_strict_csp_html(html_d_am, "/asset/dashboard [am]", h_d)
 
     st_r, h_r, html_r_am = request(i18n, "/asset/register")
-    assert st_r == 200 and '<html lang="am">' in html_r_am and "የንብረት መዝገብ" in html_r_am and "AST-000001" in html_r_am
+    assert st_r == 200 and '<html lang="am">' in html_r_am and "የንብረት መዝገብ" in html_r_am and "AST-000002" in html_r_am
     assert_strict_csp_html(html_r_am, "/asset/register [am]", h_r)
 
+    st_rd, _, html_rd_am = request(i18n, "/asset/register?status=disposed")
+    assert st_rd == 200 and "AST-000001" in html_rd_am
+
     st_csv, _, csv_am = request(i18n, "/asset/register/export.csv")
-    assert st_csv == 200 and "የንብረት ቁጥር" in csv_am and "AST-000001" in csv_am
+    assert st_csv == 200 and "የንብረት ቁጥር" in csv_am and "AST-000002" in csv_am
 
     st_n, h_n, html_n_am = request(i18n, "/asset/register/new")
     assert st_n == 200 and '<html lang="am">' in html_n_am and "አዲስ ንብረት መመዝገቢያ" in html_n_am and "መስመር 1" in html_n_am
