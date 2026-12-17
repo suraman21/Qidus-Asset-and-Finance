@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Platform\Identification;
+
+use chillerlan\QRCode\Common\EccLevel;
+use chillerlan\QRCode\Output\QRMarkupSVG;
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
+use InvalidArgumentException;
+
+/**
+ * Generates pure SVG QR codes backed by chillerlan/php-qrcode v6.
+ * Uses only ext-mbstring (no GD required) and emits explicit fill attributes
+ * with no <style>, inline style=, or <script> elements for strict CSP safety.
+ */
+final class QrCodeRenderer
+{
+    /**
+     * Builds the opaque, non-confidential asset QR payload per PRD §9.3 & §14.2.
+     * Never encodes values, custodian names, serial numbers, or internal URLs/secrets.
+     */
+    public static function assetPayload(string $assetNumber): string
+    {
+        $code = strtoupper(trim($assetNumber));
+        if (preg_match('/^[A-Z0-9][A-Z0-9\-]{1,38}$/', $code) !== 1) {
+            throw new InvalidArgumentException('Invalid asset code for QR payload.');
+        }
+        return 'QIDUS:ASSET:' . $code;
+    }
+
+    /** Renders a standalone XML SVG string suitable for image/svg+xml responses. */
+    public static function renderSvg(string $payload, bool $includeXmlHeader = true): string
+    {
+        if (trim($payload) === '' || strlen($payload) > 256) {
+            throw new InvalidArgumentException('QR payload must be between 1 and 256 bytes.');
+        }
+
+        $options = new QROptions([
+            'outputInterface' => QRMarkupSVG::class,
+            'outputBase64' => false,
+            'eccLevel' => EccLevel::M,
+            'addQuietzone' => true,
+            'quietzoneSize' => 2,
+            'drawLightModules' => false,
+            'connectPaths' => true,
+            'svgUseFillAttributes' => true,
+            'svgAddXmlHeader' => $includeXmlHeader,
+            'svgDefs' => '',
+        ]);
+
+        $svg = (string) (new QRCode($options))->render($payload);
+        // Add an explicit white background rect behind paths for dark-mode/print readability.
+        if (preg_match('/viewBox="0 0 (\d+) (\d+)"/', $svg, $m) === 1) {
+            $bg = sprintf('<rect width="%s" height="%s" fill="#ffffff"/>', $m[1], $m[2]);
+            $svg = preg_replace('/(<svg\b[^>]*>)/', '$1' . "\n" . $bg, $svg, 1) ?? $svg;
+        }
+        return $svg;
+    }
+}

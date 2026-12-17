@@ -13,45 +13,72 @@ use Throwable;
  * Applies one-time, version-gated, audited platform schema and built-in role
  * upgrades for installations bootstrapped on an earlier schema_version.
  *
- * DDL runs outside the transaction (MariaDB implicitly commits on CREATE TABLE)
+ * DDL runs outside the transaction (MariaDB implicitly commits on CREATE/ALTER TABLE)
  * while holding the advisory lock. Never grants business permissions to
  * super_admin and never re-grants policies once upgraded.
  */
 final class PlatformPolicyUpgrader
 {
-    public const CURRENT_SCHEMA_VERSION = '1.2.0';
-    public const ASSET_MANAGER_ROLE = 'asset_manager';
-    public const ASSET_MANAGER_DESCRIPTION = 'Asset & Inventory department manager — dedicated Asset workspace only (no Finance or System Administration access)';
-    public const ASSETS_DASHBOARD_RESOURCE = 'assets:dashboard';
+    public const string CURRENT_SCHEMA_VERSION = '1.3.0';
+    public const string ASSET_MANAGER_ROLE = 'asset_manager';
+    public const string ASSET_MANAGER_DESCRIPTION = 'Asset & Inventory department manager — dedicated Asset workspace only (no Finance or System Administration access)';
+    public const string ASSETS_DASHBOARD_RESOURCE = 'assets:dashboard';
 
-    private const LOCK_NAME = 'qidus_identity_upgrade';
+    /** @var list<array{0:string,1:string}> */
+    public const array ASSET_MANAGER_V130_POLICIES = [
+        ['assets:register', 'view'],
+        ['assets:register', 'create'],
+        ['assets:register', 'edit'],
+        ['assets:register', 'export'],
+        ['assets:register', 'transition'],
+        ['assets:register', 'dispose_request'],
+        ['assets:locations', 'view'],
+        ['assets:locations', 'create'],
+        ['assets:locations', 'edit'],
+        ['assets:locations', 'deactivate'],
+        ['assets:categories', 'view'],
+        ['assets:categories', 'create'],
+        ['assets:categories', 'edit'],
+        ['assets:categories', 'deactivate'],
+        ['assets:numbering', 'view'],
+    ];
+
+    /** @var list<array{0:string,1:string}> All explicit grants for a fresh asset_manager installation. */
+    public const array ASSET_MANAGER_POLICIES = [
+        [self::ASSETS_DASHBOARD_RESOURCE, 'view'],
+        ...self::ASSET_MANAGER_V130_POLICIES,
+    ];
+
+    private const array UPGRADEABLE_VERSIONS = ['1.0.0', '1.1.0', '1.2.0'];
+    private const string LOCK_NAME = 'qidus_identity_upgrade';
 
     public static function upgradeIfNeeded(PDO $pdo, string $currentVersion): string
     {
-        if (!in_array($currentVersion, ['1.0.0', '1.1.0'], true)) {
+        if (!in_array($currentVersion, self::UPGRADEABLE_VERSIONS, true)) {
             return $currentVersion;
         }
 
         $locked = false;
         try {
             $lock = $pdo->query("SELECT GET_LOCK('" . self::LOCK_NAME . "', 5)")->fetchColumn();
-            if ((int)$lock !== 1) {
+            if ((int) $lock !== 1) {
                 return $currentVersion;
             }
             $locked = true;
 
             $observed = $pdo->query('SELECT schema_version FROM installation_state WHERE id = 1 LIMIT 1')->fetchColumn();
-            if (!is_string($observed) || !in_array($observed, ['1.0.0', '1.1.0'], true)) {
+            if (!is_string($observed) || !in_array($observed, self::UPGRADEABLE_VERSIONS, true)) {
                 return is_string($observed) ? $observed : $currentVersion;
             }
 
-            // Ensure base Asset department tables exist before opening the transaction
-            // because MariaDB executes an implicit commit on CREATE TABLE.
+            // Ensure Asset tables and v1.3.0 additive columns exist before opening the
+            // transaction because MariaDB executes an implicit commit on DDL.
             self::ensureAssetSchema($pdo);
+            self::ensureAssetV130Columns($pdo);
 
             $pdo->beginTransaction();
             $version = $pdo->query('SELECT schema_version FROM installation_state WHERE id = 1 FOR UPDATE')->fetchColumn();
-            if (!is_string($version) || !in_array($version, ['1.0.0', '1.1.0'], true)) {
+            if (!is_string($version) || !in_array($version, self::UPGRADEABLE_VERSIONS, true)) {
                 $pdo->commit();
                 return is_string($version) ? $version : $currentVersion;
             }
@@ -81,6 +108,12 @@ final class PlatformPolicyUpgrader
                 );
 
                 self::seedDefaultAssetSequences($pdo);
+            }
+
+            if (in_array($version, ['1.0.0', '1.1.0', '1.2.0'], true)) {
+                foreach (self::ASSET_MANAGER_V130_POLICIES as [$resource, $action]) {
+                    $policiesAdded += self::insertPolicyIfRoleExists($pdo, self::ASSET_MANAGER_ROLE, $resource, $action);
+                }
             }
 
             $update = $pdo->prepare('UPDATE installation_state SET schema_version = :version WHERE id = 1');
@@ -153,12 +186,91 @@ final class PlatformPolicyUpgrader
         }
     }
 
+    /** Idempotently adds v1.3.0 columns/indexes for databases that already created the v1.2.0 tables. */
+    public static function ensureAssetV130Columns(PDO $pdo): void
+    {
+        self::addColumnIfMissing($pdo, 'asset_categories', 'description', 'VARCHAR(255) NULL AFTER name');
+
+        self::addColumnIfMissing($pdo, 'asset_locations', 'location_type', 'VARCHAR(60) NULL AFTER name');
+        self::addColumnIfMissing($pdo, 'asset_locations', 'lead_name', 'VARCHAR(160) NULL AFTER lead_user_id');
+        self::addColumnIfMissing($pdo, 'asset_locations', 'description', 'VARCHAR(255) NULL AFTER lead_name');
+
+        self::addColumnIfMissing($pdo, 'assets', 'description', 'VARCHAR(500) NULL AFTER name');
+        self::addColumnIfMissing($pdo, 'assets', 'brand', 'VARCHAR(120) NULL AFTER serial_number');
+        self::addColumnIfMissing($pdo, 'assets', 'supplier_name', 'VARCHAR(160) NULL AFTER model');
+        self::addColumnIfMissing($pdo, 'assets', 'acquisition_year', 'SMALLINT UNSIGNED NULL AFTER acquisition_date_ec');
+        self::addColumnIfMissing($pdo, 'assets', 'acquisition_month', 'TINYINT UNSIGNED NULL AFTER acquisition_year');
+        self::addColumnIfMissing($pdo, 'assets', 'acquisition_day', 'TINYINT UNSIGNED NULL AFTER acquisition_month');
+        self::addColumnIfMissing($pdo, 'assets', 'warranty_expiry_ec', 'VARCHAR(16) NULL AFTER acquisition_day');
+        self::addColumnIfMissing($pdo, 'assets', 'depreciation_method', "ENUM('straight_line','none') NOT NULL DEFAULT 'straight_line' AFTER warranty_expiry_ec");
+        self::addColumnIfMissing($pdo, 'assets', 'source_type', "ENUM('manual','expense','purchase') NOT NULL DEFAULT 'manual' AFTER useful_life_months");
+
+        $colType = $pdo->prepare(
+            "SELECT COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS
+              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'assets' AND COLUMN_NAME = 'status'"
+        );
+        $colType->execute();
+        $enumDef = (string) $colType->fetchColumn();
+        if (!str_contains($enumDef, "'missing'")) {
+            $pdo->exec("ALTER TABLE assets MODIFY COLUMN status ENUM('in_service','under_repair','missing','retired','disposed') NOT NULL DEFAULT 'in_service'");
+        }
+
+        if (!self::indexExists($pdo, 'assets', 'ix_assets_acq_ymd')) {
+            $pdo->exec('ALTER TABLE assets ADD KEY ix_assets_acq_ymd (acquisition_year, acquisition_month, acquisition_day)');
+        }
+
+        self::addColumnIfMissing($pdo, 'asset_requests', 'asset_id', 'BIGINT UNSIGNED NULL AFTER reference_code');
+        self::addColumnIfMissing($pdo, 'asset_requests', 'reason', 'TEXT NULL AFTER summary');
+        self::addColumnIfMissing($pdo, 'asset_requests', 'disposal_method', 'VARCHAR(60) NULL AFTER reason');
+        self::addColumnIfMissing($pdo, 'asset_requests', 'requested_by_user_id', 'BIGINT UNSIGNED NULL AFTER is_urgent');
+        self::addColumnIfMissing($pdo, 'asset_requests', 'requested_by_name', 'VARCHAR(160) NULL AFTER requested_by_user_id');
+
+        if (!self::indexExists($pdo, 'asset_requests', 'ix_asset_requests_asset')) {
+            $pdo->exec('ALTER TABLE asset_requests ADD KEY ix_asset_requests_asset (asset_id)');
+        }
+        if (!self::constraintExists($pdo, 'asset_requests', 'fk_asset_requests_asset')) {
+            $pdo->exec('ALTER TABLE asset_requests ADD CONSTRAINT fk_asset_requests_asset FOREIGN KEY (asset_id) REFERENCES assets(id) ON DELETE SET NULL');
+        }
+    }
+
     public static function seedDefaultAssetSequences(PDO $pdo): void
     {
         $pdo->exec(
             "INSERT IGNORE INTO asset_sequences (series_key, prefix, digits, next_number)
              VALUES ('AST', 'AST', 6, 1), ('CST', 'CST', 6, 1), ('DSP', 'DSP', 6, 1), ('MNT', 'MNT', 6, 1)"
         );
+    }
+
+    private static function addColumnIfMissing(PDO $pdo, string $table, string $column, string $definition): void
+    {
+        $stmt = $pdo->prepare(
+            'SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :tbl AND COLUMN_NAME = :col'
+        );
+        $stmt->execute(['tbl' => $table, 'col' => $column]);
+        if ((int) $stmt->fetchColumn() === 0) {
+            $pdo->exec("ALTER TABLE `{$table}` ADD COLUMN `{$column}` {$definition}");
+        }
+    }
+
+    private static function indexExists(PDO $pdo, string $table, string $index): bool
+    {
+        $stmt = $pdo->prepare(
+            'SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS
+              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :tbl AND INDEX_NAME = :idx'
+        );
+        $stmt->execute(['tbl' => $table, 'idx' => $index]);
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
+    private static function constraintExists(PDO $pdo, string $table, string $constraint): bool
+    {
+        $stmt = $pdo->prepare(
+            'SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :tbl AND CONSTRAINT_NAME = :cst'
+        );
+        $stmt->execute(['tbl' => $table, 'cst' => $constraint]);
+        return (int) $stmt->fetchColumn() > 0;
     }
 
     private static function insertPolicyIfRoleExists(PDO $pdo, string $role, string $resource, string $action): int

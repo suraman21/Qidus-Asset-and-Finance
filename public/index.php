@@ -78,7 +78,7 @@ $securityHeaders = static function (): void {
     }
 };
 
-$logFailure = static function (string $referenceCode, Throwable $error, string $method = 'GET', string $path = '/'): void {
+$logFailure = static function (string $referenceCode, Throwable $error, string $method = 'GET', string $path = '/') use ($projectRoot): void {
     $safeMessage = preg_replace('/[\r\n\t]+/', ' ', $error->getMessage()) ?? 'unavailable';
     $record = [
         'reference' => $referenceCode,
@@ -90,6 +90,10 @@ $logFailure = static function (string $referenceCode, Throwable $error, string $
         'path' => $path,
     ];
     error_log('QIDUS application failure ' . json_encode($record, JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES));
+    if (class_exists(\Monolog\Logger::class) && is_file($projectRoot . '/app/Platform/Logging/AppLogger.php')) {
+        require_once $projectRoot . '/app/Platform/Logging/AppLogger.php';
+        (new \App\Platform\Logging\AppLogger($projectRoot . '/storage/logs/app.log'))->error('application.failure', $record);
+    }
 };
 
 $emitStartupError = static function (
@@ -382,7 +386,7 @@ $app->post('/logout', static function ($request, $response) use ($sessions, $new
 });
 
 if ($installed) {
-    if (in_array($schemaVersion, ['1.0.0', '1.1.0'], true)) {
+    if (in_array($schemaVersion, ['1.0.0', '1.1.0', '1.2.0'], true)) {
         require_once $projectRoot . '/app/Platform/Access/PlatformPolicyUpgrader.php';
         $schemaVersion = PlatformPolicyUpgrader::upgradeIfNeeded($pdo, $schemaVersion);
     }
@@ -438,6 +442,88 @@ if ($installed) {
         );
         return $controller->index($request, $response);
     });
+
+    // Shared lazy-loader for Fixed Assets core routes (A-02..A-04, A-21, categories, numbering).
+    $loadAssetCore = static function () use ($projectRoot, $pdo, $sessions, $guard, $authorizer, $audit): array {
+        static $bag = null;
+        if (is_array($bag)) {
+            return $bag;
+        }
+        $files = [
+            '/app/Platform/Calendar/EthiopianDate.php',
+            '/app/Platform/Calendar/EthiopianCalendar.php',
+            '/app/Platform/Money/EtbMoney.php',
+            '/app/Platform/Numbering/SequenceNumberGenerator.php',
+            '/app/Platform/Identification/QrCodeRenderer.php',
+            '/app/Platform/Export/CsvExporter.php',
+            '/app/Platform/Audit/BusinessAuditWriter.php',
+            '/app/Modules/Assets/Application/DTOs/AssetDashboardSnapshot.php',
+            '/app/Modules/Assets/Domain/AssetStatusWorkflow.php',
+            '/app/Modules/Assets/Domain/AssetValidationException.php',
+            '/app/Modules/Assets/Infrastructure/Repositories/AssetCategoryRepository.php',
+            '/app/Modules/Assets/Infrastructure/Repositories/AssetLocationRepository.php',
+            '/app/Modules/Assets/Infrastructure/Repositories/AssetRepository.php',
+            '/app/Modules/Assets/Application/UseCases/RegisterAssetsUseCase.php',
+            '/app/Modules/Assets/Application/UseCases/ManageAssetUseCase.php',
+            '/app/Modules/Assets/Application/UseCases/ManageLocationsAndCategoriesUseCase.php',
+            '/app/Modules/Assets/Presentation/Web/AssetWorkspaceContext.php',
+            '/app/Modules/Assets/Presentation/Web/AssetRegisterController.php',
+            '/app/Modules/Assets/Presentation/Web/AssetDetailController.php',
+            '/app/Modules/Assets/Presentation/Web/AssetDirectoryController.php',
+        ];
+        foreach ($files as $rel) {
+            require_once $projectRoot . $rel;
+        }
+        $ctx = new \App\Modules\Assets\Presentation\Web\AssetWorkspaceContext($pdo, $sessions, $guard, $authorizer);
+        $categories = new \App\Modules\Assets\Infrastructure\Repositories\AssetCategoryRepository($pdo);
+        $locations = new \App\Modules\Assets\Infrastructure\Repositories\AssetLocationRepository($pdo);
+        $assets = new \App\Modules\Assets\Infrastructure\Repositories\AssetRepository($pdo);
+        $sequences = new \App\Platform\Numbering\SequenceNumberGenerator($pdo);
+        $businessAudit = new \App\Platform\Audit\BusinessAuditWriter($pdo);
+
+        $bag = [
+            'register' => new \App\Modules\Assets\Presentation\Web\AssetRegisterController(
+                $ctx,
+                $assets,
+                $categories,
+                $locations,
+                $sequences,
+                new \App\Modules\Assets\Application\UseCases\RegisterAssetsUseCase($pdo, $categories, $locations, $sequences, $businessAudit),
+                $audit,
+            ),
+            'detail' => new \App\Modules\Assets\Presentation\Web\AssetDetailController(
+                $ctx,
+                $assets,
+                $categories,
+                $locations,
+                new \App\Modules\Assets\Application\UseCases\ManageAssetUseCase($pdo, $assets, $categories, $locations, $sequences, $businessAudit),
+            ),
+            'directory' => new \App\Modules\Assets\Presentation\Web\AssetDirectoryController(
+                $ctx,
+                $locations,
+                $categories,
+                new \App\Modules\Assets\Application\UseCases\ManageLocationsAndCategoriesUseCase($locations, $categories, $businessAudit),
+                $sequences,
+            ),
+        ];
+        return $bag;
+    };
+
+    $app->get('/asset/register', static fn($req, $res) => $loadAssetCore()['register']->index($req, $res));
+    $app->get('/asset/register/export.csv', static fn($req, $res) => $loadAssetCore()['register']->exportCsv($req, $res));
+    $app->get('/asset/register/new', static fn($req, $res) => $loadAssetCore()['register']->createForm($req, $res));
+    $app->post('/asset/register/new', static fn($req, $res) => $loadAssetCore()['register']->createSubmit($req, $res));
+
+    $app->get('/asset/items/{id:[0-9]+}', static fn($req, $res, $args) => $loadAssetCore()['detail']->show($req, $res, $args));
+    $app->post('/asset/items/{id:[0-9]+}', static fn($req, $res, $args) => $loadAssetCore()['detail']->handleAction($req, $res, $args));
+    $app->get('/asset/items/{id:[0-9]+}/qr.svg', static fn($req, $res, $args) => $loadAssetCore()['detail']->qrSvg($req, $res, $args));
+    $app->get('/asset/items/{id:[0-9]+}/label', static fn($req, $res, $args) => $loadAssetCore()['detail']->printLabel($req, $res, $args));
+
+    $app->get('/asset/locations', static fn($req, $res) => $loadAssetCore()['directory']->locationsIndex($req, $res));
+    $app->post('/asset/locations', static fn($req, $res) => $loadAssetCore()['directory']->locationsSubmit($req, $res));
+    $app->get('/asset/categories', static fn($req, $res) => $loadAssetCore()['directory']->categoriesIndex($req, $res));
+    $app->post('/asset/categories', static fn($req, $res) => $loadAssetCore()['directory']->categoriesSubmit($req, $res));
+    $app->get('/asset/numbering', static fn($req, $res) => $loadAssetCore()['directory']->numberingIndex($req, $res));
 }
 
 $app->run();

@@ -1,0 +1,252 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Assets\Presentation\Web;
+
+use App\Modules\Assets\Application\UseCases\ManageAssetUseCase;
+use App\Modules\Assets\Domain\AssetStatusWorkflow;
+use App\Modules\Assets\Domain\AssetValidationException;
+use App\Modules\Assets\Infrastructure\Repositories\AssetCategoryRepository;
+use App\Modules\Assets\Infrastructure\Repositories\AssetLocationRepository;
+use App\Modules\Assets\Infrastructure\Repositories\AssetRepository;
+use App\Platform\Calendar\EthiopianCalendar;
+use App\Platform\Calendar\EthiopianDate;
+use App\Platform\Identification\QrCodeRenderer;
+use App\Platform\Money\EtbMoney;
+use InvalidArgumentException;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Slim\Exception\HttpNotFoundException;
+
+/**
+ * Handles A-04 Asset Details, edits, Symfony Workflow status transitions,
+ * disposal requests, standalone SVG QR endpoint, and printable asset label.
+ */
+final class AssetDetailController
+{
+    public function __construct(
+        private readonly AssetWorkspaceContext $ctx,
+        private readonly AssetRepository $assets,
+        private readonly AssetCategoryRepository $categories,
+        private readonly AssetLocationRepository $locations,
+        private readonly ManageAssetUseCase $manageUseCase,
+    ) {
+    }
+
+    /** @param array<string, string> $args */
+    public function show(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $actor = $this->ctx->requireAccess('assets:register', 'view');
+        $asset = $this->loadAssetOr404($request, (int) ($args['id'] ?? 0));
+        $q = $request->getQueryParams();
+        $tab = is_string($q['tab'] ?? null) ? $q['tab'] : 'overview';
+        if (!in_array($tab, ['overview', 'history', 'audit', 'label'], true)) {
+            $tab = 'overview';
+        }
+        $panel = is_string($q['panel'] ?? null) ? $q['panel'] : '';
+        if (!in_array($panel, ['', 'edit', 'status', 'dispose'], true)) {
+            $panel = '';
+        }
+
+        return $this->renderDetail($response, $actor, $asset, $tab, $panel, [], []);
+    }
+
+    /** @param array<string, string> $args */
+    public function handleAction(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $assetId = (int) ($args['id'] ?? 0);
+        $body = $request->getParsedBody();
+        $body = is_array($body) ? $body : [];
+        $action = (string) ($body['action'] ?? '');
+
+        $permission = match ($action) {
+            'update' => 'edit',
+            'transition' => 'transition',
+            'request_disposal' => 'dispose_request',
+            default => 'view',
+        };
+        $actor = $this->ctx->requireAccess('assets:register', $permission);
+        $asset = $this->loadAssetOr404($request, $assetId);
+
+        if (!$this->ctx->validCsrf($body['_csrf'] ?? null)) {
+            $this->ctx->flash('danger', 'Your form session expired. Please reload and try again.');
+            return $this->ctx->redirect($response, '/asset/items/' . $assetId);
+        }
+
+        try {
+            if ($action === 'update') {
+                $this->manageUseCase->updateDetails($assetId, $body, $actor['id'], $actor['display_name']);
+                $this->ctx->flash('ok', sprintf('Updated details for %s.', (string) $asset['asset_number']));
+                return $this->ctx->redirect($response, '/asset/items/' . $assetId);
+            }
+
+            if ($action === 'transition') {
+                $transition = trim((string) ($body['transition'] ?? ''));
+                $note = (string) ($body['note'] ?? '');
+                $next = $this->manageUseCase->transitionStatus($assetId, $transition, $note, $actor['id'], $actor['display_name']);
+                $label = AssetStatusWorkflow::meta($next)['label'];
+                $this->ctx->flash('ok', sprintf('%s status changed to %s.', (string) $asset['asset_number'], $label));
+                return $this->ctx->redirect($response, '/asset/items/' . $assetId);
+            }
+
+            if ($action === 'request_disposal') {
+                $method = (string) ($body['disposal_method'] ?? '');
+                $reason = (string) ($body['reason'] ?? '');
+                $ref = $this->manageUseCase->requestDisposal($assetId, $method, $reason, $actor['id'], $actor['display_name']);
+                $this->ctx->flash('ok', sprintf('Disposal request %s submitted for approval.', $ref));
+                return $this->ctx->redirect($response, '/asset/items/' . $assetId);
+            }
+        } catch (AssetValidationException $e) {
+            $panel = match ($action) {
+                'update' => 'edit',
+                'transition' => 'status',
+                'request_disposal' => 'dispose',
+                default => '',
+            };
+            return $this->renderDetail($response, $actor, $asset, 'overview', $panel, $e->errors(), $body, 422);
+        }
+
+        return $this->ctx->redirect($response, '/asset/items/' . $assetId);
+    }
+
+    /** @param array<string, string> $args */
+    public function qrSvg(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $this->ctx->requireAccess('assets:register', 'view');
+        $asset = $this->loadAssetOr404($request, (int) ($args['id'] ?? 0));
+        $payload = QrCodeRenderer::assetPayload((string) $asset['asset_number']);
+        $svg = QrCodeRenderer::renderSvg($payload, true);
+
+        $response->getBody()->write($svg);
+        return $response
+            ->withHeader('Content-Type', 'image/svg+xml; charset=utf-8')
+            ->withHeader('Content-Security-Policy', "default-src 'none'; sandbox")
+            ->withHeader('X-Content-Type-Options', 'nosniff')
+            ->withHeader('Cache-Control', 'private, max-age=3600');
+    }
+
+    /** @param array<string, string> $args */
+    public function printLabel(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $actor = $this->ctx->requireAccess('assets:register', 'view');
+        $asset = $this->loadAssetOr404($request, (int) ($args['id'] ?? 0));
+
+        return $this->ctx->renderView(
+            $response,
+            'assets/label.php',
+            $actor['display_name'],
+            'register',
+            'Asset Label · ' . (string) $asset['asset_number'],
+            'Printable QR asset identification label.',
+            [],
+            [
+                'asset' => $asset,
+                'qrPayload' => QrCodeRenderer::assetPayload((string) $asset['asset_number']),
+            ],
+            200,
+            false,
+        );
+    }
+
+    /**
+     * @param array{id:int, display_name:string} $actor
+     * @param array<string, mixed> $asset
+     * @param array<string, string> $errors
+     * @param array<string, mixed> $formInput
+     */
+    private function renderDetail(
+        ResponseInterface $response,
+        array $actor,
+        array $asset,
+        string $tab,
+        string $panel,
+        array $errors,
+        array $formInput,
+        int $status = 200,
+    ): ResponseInterface {
+        $assetId = (int) $asset['id'];
+        $metrics = EtbMoney::straightLineMetrics(
+            (int) $asset['acquisition_cost_cents'],
+            (int) $asset['residual_value_cents'],
+            (int) $asset['accumulated_depreciation_cents'],
+            $asset['depreciation_method'] === 'straight_line' ? ($asset['useful_life_months'] ?? null) : null,
+        );
+
+        $endDateEc = null;
+        if ($asset['depreciation_method'] === 'straight_line' && !empty($asset['useful_life_months']) && !empty($asset['acquisition_date_ec'])) {
+            try {
+                $start = EthiopianDate::parse((string) $asset['acquisition_date_ec']);
+                $endDateEc = $start->addMonths((int) $asset['useful_life_months'])->formatDisplay();
+            } catch (InvalidArgumentException) {
+            }
+        }
+
+        $events = $this->assets->findEvents($assetId);
+        $requests = $this->assets->findRequests($assetId);
+        $auditRows = $this->assets->findAuditTrail($assetId);
+        $hasPendingDisposal = false;
+        foreach ($requests as $req) {
+            if ($req['request_type'] === 'disposal' && $req['status'] === 'pending') {
+                $hasPendingDisposal = true;
+                break;
+            }
+        }
+
+        $canEdit = $this->ctx->allows($actor['id'], 'assets:register', 'edit') && $asset['status'] !== AssetStatusWorkflow::STATUS_DISPOSED;
+        $canTransition = $this->ctx->allows($actor['id'], 'assets:register', 'transition');
+        $canDispose = $this->ctx->allows($actor['id'], 'assets:register', 'dispose_request')
+            && $asset['status'] !== AssetStatusWorkflow::STATUS_DISPOSED
+            && !$hasPendingDisposal;
+
+        return $this->ctx->renderView(
+            $response,
+            'assets/detail.php',
+            $actor['display_name'],
+            'register',
+            (string) $asset['name'] . ' · ' . (string) $asset['asset_number'],
+            'Fixed asset detail record, depreciation schedule, custody, history, audit trail, and QR label.',
+            [
+                ['label' => 'Qidus', 'href' => '/asset/dashboard'],
+                ['label' => 'Asset register', 'href' => '/asset/register'],
+                ['label' => (string) $asset['asset_number'], 'href' => null],
+            ],
+            [
+                'asset' => $asset,
+                'metrics' => $metrics,
+                'endDateEc' => $endDateEc,
+                'events' => $events,
+                'requests' => $requests,
+                'auditRows' => $auditRows,
+                'allowedTransitions' => AssetStatusWorkflow::allowedTransitions((string) $asset['status']),
+                'disposalMethods' => ManageAssetUseCase::DISPOSAL_METHODS,
+                'hasPendingDisposal' => $hasPendingDisposal,
+                'canEdit' => $canEdit,
+                'canTransition' => $canTransition,
+                'canDispose' => $canDispose,
+                'categories' => $panel === 'edit' ? $this->categories->listAll(false) : [],
+                'locations' => $panel === 'edit' ? $this->locations->listAll(false, '', '', 'name_asc') : [],
+                'tab' => $tab,
+                'panel' => $panel,
+                'errors' => $errors,
+                'formInput' => $formInput,
+                'qrPayload' => QrCodeRenderer::assetPayload((string) $asset['asset_number']),
+                'createdEc' => EthiopianCalendar::formatUtcTimestamp((string) $asset['created_at'], true),
+            ],
+            $status,
+        );
+    }
+
+    /** @return array<string, mixed> */
+    private function loadAssetOr404(ServerRequestInterface $request, int $id): array
+    {
+        if ($id < 1) {
+            throw new HttpNotFoundException($request);
+        }
+        $asset = $this->assets->findById($id);
+        if ($asset === null) {
+            throw new HttpNotFoundException($request);
+        }
+        return $asset;
+    }
+}

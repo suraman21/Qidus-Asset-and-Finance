@@ -133,11 +133,13 @@ final class InstallerController
                     'name' => PlatformPolicyUpgrader::ASSET_MANAGER_ROLE,
                     'description' => PlatformPolicyUpgrader::ASSET_MANAGER_DESCRIPTION,
                 ]);
-                $this->insertPolicy('p', [
-                    PlatformPolicyUpgrader::ASSET_MANAGER_ROLE,
-                    PlatformPolicyUpgrader::ASSETS_DASHBOARD_RESOURCE,
-                    'view',
-                ]);
+                foreach (PlatformPolicyUpgrader::ASSET_MANAGER_POLICIES as [$resource, $action]) {
+                    $this->insertPolicy('p', [
+                        PlatformPolicyUpgrader::ASSET_MANAGER_ROLE,
+                        $resource,
+                        $action,
+                    ]);
+                }
                 PlatformPolicyUpgrader::seedDefaultAssetSequences($this->pdo);
                 $this->audit->record($userId, 'identity.installation.bootstrap_completed', 'user', (string)$userId, 'success', $requestId, is_string($ip) ? $ip : null);
                 $state = $this->pdo->prepare('INSERT INTO installation_state (id,installed_at,installed_by_user_id,schema_version) VALUES (1,UTC_TIMESTAMP(6),:user,:version)');
