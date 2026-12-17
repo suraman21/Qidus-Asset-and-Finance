@@ -17,15 +17,25 @@ final class ErrorPage
         ?string $actionHref,
         ?string $actionLabel,
         string $helpText = 'If the problem continues, contact your system administrator and provide the reference code above.',
+        ?string $signOutCsrf = null,
     ): string {
         $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $actionMarkup = '';
+        $actionParts = [];
         if ($actionHref !== null && $actionLabel !== null) {
             if (!preg_match('~\A/(?!/)[A-Za-z0-9/_?=&.%+-]*\z~D', $actionHref)) {
                 $actionHref = '/login';
             }
-            $actionMarkup = '<a class="error-action" href="' . $escape($actionHref) . '">' . $escape($actionLabel) . '</a>';
+            $actionParts[] = '<a class="error-action" href="' . $escape($actionHref) . '">' . $escape($actionLabel) . '</a>';
         }
+        if ($signOutCsrf !== null && $signOutCsrf !== '') {
+            $actionParts[] = '<form method="post" action="/logout">'
+                . '<input type="hidden" name="_csrf" value="' . $escape($signOutCsrf) . '">'
+                . '<button type="submit" class="error-action error-action-secondary">Sign out</button>'
+                . '</form>';
+        }
+        $actionMarkup = $actionParts !== []
+            ? '<div class="error-actions">' . implode('', $actionParts) . '</div>'
+            : '';
 
         $publicRoot = dirname(__DIR__, 3) . '/public';
         try {

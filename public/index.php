@@ -8,6 +8,7 @@ use App\Core\Errors\ErrorPage;
 use App\Core\Security\AccessDeniedException;
 use App\Platform\Access\AuthorizationGuard;
 use App\Platform\Access\CasbinAuthorizer;
+use App\Platform\Access\PlatformPolicyUpgrader;
 use App\Platform\Audit\SecurityAuditWriter;
 use App\Platform\Identity\AccountManagementService;
 use App\Platform\Identity\Authentication\LoginThrottle;
@@ -201,8 +202,9 @@ $errorResponse = static function (
     ?string $actionUrl,
     ?string $actionLabel,
     string $helpText = 'If the problem continues, contact your system administrator and provide the reference code above.',
+    ?string $signOutCsrf = null,
 ): ResponseInterface {
-    $response->getBody()->write(ErrorPage::html($referenceCode, $title, $message, $actionUrl, $actionLabel, $helpText));
+    $response->getBody()->write(ErrorPage::html($referenceCode, $title, $message, $actionUrl, $actionLabel, $helpText, $signOutCsrf));
     $response = $response
         ->withStatus($status)
         ->withHeader('Content-Type', 'text/html; charset=utf-8')
@@ -282,6 +284,8 @@ $errorMiddleware->setErrorHandler(
     }
 );
 
+$authorizer = null;
+
 $errorMiddleware->setErrorHandler(
     AccessDeniedException::class,
     static function (
@@ -290,7 +294,7 @@ $errorMiddleware->setErrorHandler(
         bool $displayErrorDetails,
         bool $logErrors,
         bool $logErrorDetails,
-    ) use ($newErrorCode, $logFailure, $errorResponse): ResponseInterface {
+    ) use ($newErrorCode, $logFailure, $errorResponse, $sessions, &$authorizer): ResponseInterface {
         if (empty($_SESSION['user_id'])) {
             return (new Response())
                 ->withStatus(303)
@@ -299,15 +303,28 @@ $errorMiddleware->setErrorHandler(
         }
         $referenceCode = $newErrorCode('403');
         $logFailure($referenceCode, $exception, $request->getMethod(), $request->getUri()->getPath());
+        $userId = (int)$_SESSION['user_id'];
+        $actionUrl = null;
+        $actionLabel = null;
+        if ($authorizer instanceof CasbinAuthorizer) {
+            if ($authorizer->allows($userId, 'platform:identity:accounts', 'view')) {
+                $actionUrl = '/admin/users';
+                $actionLabel = 'Go to user accounts';
+            } elseif ($authorizer->allows($userId, 'platform:system:overview', 'view')) {
+                $actionUrl = '/admin/overview';
+                $actionLabel = 'Go to system overview';
+            }
+        }
         return $errorResponse(
             new Response(),
             403,
             $referenceCode,
             'You do not have access to this page',
             'Your current account is not authorized to perform this action.',
-            null,
-            null,
+            $actionUrl,
+            $actionLabel,
             'Contact your Super Administrator if you believe your account should have access. Share the reference code above.',
+            $sessions->csrfToken(),
         );
     }
 );
@@ -325,8 +342,13 @@ try {
 }
 
 $installed = false;
+$schemaVersion = null;
 try {
-    $installed = (int)$pdo->query('SELECT COUNT(*) FROM installation_state WHERE id=1')->fetchColumn() === 1;
+    $rawVersion = $pdo->query('SELECT schema_version FROM installation_state WHERE id = 1 LIMIT 1')->fetchColumn();
+    if (is_string($rawVersion) && $rawVersion !== '') {
+        $installed = true;
+        $schemaVersion = $rawVersion;
+    }
 } catch (Throwable) {
     // Initial setup is the only path allowed when the installation marker is absent.
 }
@@ -358,10 +380,23 @@ $app->post('/logout', static function ($request, $response) use ($sessions, $new
 });
 
 if ($installed) {
+    if ($schemaVersion === '1.0.0') {
+        require_once $projectRoot . '/app/Platform/Access/PlatformPolicyUpgrader.php';
+        $schemaVersion = PlatformPolicyUpgrader::upgradeIfNeeded($pdo, $schemaVersion);
+    }
     $authorizer = new CasbinAuthorizer($pdo, $projectRoot . '/config/casbin-model.conf');
     $guard = new AuthorizationGuard($pdo, $sessions, $authorizer);
     $accountService = new AccountManagementService($pdo, $audit);
-    $users = new UserManagementController($pdo, $sessions, $guard, $accountService, $throttle);
+    $users = new UserManagementController(
+        $pdo,
+        $sessions,
+        $guard,
+        $authorizer,
+        $accountService,
+        $throttle,
+        (string)$settings->get('APP_ENV', 'production'),
+        $settings->isProduction(),
+    );
     // Load the monitoring classes only when /admin/overview is requested. This
     // keeps established identity pages usable during a partial deployment with
     // a stale authoritative Composer class map.

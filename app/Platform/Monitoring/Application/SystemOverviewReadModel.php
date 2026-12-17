@@ -23,6 +23,7 @@ final class SystemOverviewReadModel
     /** @var array<string,string> Allowlisted technical audit event labels. */
     private const EVENT_LABELS = [
         'identity.installation.bootstrap_completed' => 'Initial platform setup completed',
+        'identity.schema.upgraded' => 'Platform policy schema upgraded',
         'identity.login.succeeded' => 'Account sign-in succeeded',
         'identity.login.failed' => 'Account sign-in denied',
         'identity.role.created' => 'Role definition created',

@@ -126,7 +126,7 @@ final class InstallerController
                 }
                 $this->insertPolicy('p', ['super_admin','platform:system:overview','view']);
                 $this->audit->record($userId, 'identity.installation.bootstrap_completed', 'user', (string)$userId, 'success', $requestId, is_string($ip) ? $ip : null);
-                $state = $this->pdo->prepare("INSERT INTO installation_state (id,installed_at,installed_by_user_id,schema_version) VALUES (1,UTC_TIMESTAMP(6),:user,'1.0.0')");
+                $state = $this->pdo->prepare("INSERT INTO installation_state (id,installed_at,installed_by_user_id,schema_version) VALUES (1,UTC_TIMESTAMP(6),:user,'1.1.0')");
                 $state->execute(['user' => $userId]);
                 $this->pdo->commit();
             } catch (Throwable $error) {
