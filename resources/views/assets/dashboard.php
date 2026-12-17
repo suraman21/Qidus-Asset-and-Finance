@@ -102,21 +102,21 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                         <button type="submit" class="ad-period-apply">Apply</button>
                     </form>
 
-                    <span class="ad-btn ad-btn-primary is-disabled" aria-disabled="true" title="Asset registration screen (A-03) will be added next">
+                    <a class="ad-btn ad-btn-primary" href="/asset/register/new">
                         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#plus"></use></svg>
                         <span>Register asset</span>
-                    </span>
+                    </a>
 
                     <span class="ad-btn ad-btn-secondary is-disabled" aria-disabled="true" title="Purchase request screen (A-18) will be added next">
                         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#shopping-cart"></use></svg>
                         <span>Purchase request</span>
                     </span>
 
-                    <span class="ad-btn ad-btn-ghost is-disabled" aria-disabled="true" title="Asset register screen (A-02) will be added next">
+                    <a class="ad-btn ad-btn-ghost" href="/asset/register">
                         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#monitor"></use></svg>
                         <span>Asset register</span>
                         <svg class="ad-btn-arrow" aria-hidden="true"><use href="<?= $iconSprite ?>#arrow-right"></use></svg>
-                    </span>
+                    </a>
                 </div>
             </section>
 
@@ -225,7 +225,7 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                                 <?= number_format($snapshot->activeCategoryCount) ?> <?= $snapshot->activeCategoryCount === 1 ? 'category' : 'categories' ?>
                             </p>
                         </div>
-                        <span class="ad-inline-link is-disabled" aria-disabled="true">Asset register →</span>
+                        <a class="ad-inline-link" href="/asset/register">Asset register →</a>
                     </header>
 
                     <div class="ad-card-body">
@@ -341,7 +341,7 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                 <article class="ad-card">
                     <header class="ad-card-head ad-card-head-line">
                         <h2>Recent asset activity</h2>
-                        <span class="ad-inline-link is-disabled" aria-disabled="true">Asset register →</span>
+                        <a class="ad-inline-link" href="/asset/register">Asset register →</a>
                     </header>
 
                     <?php if ($snapshot->recentEvents === []): ?>

@@ -76,10 +76,12 @@ declare(strict_types=1);
                     <a class="ad-tree-link<?= $activeNav === 'dashboard' ? ' is-active' : '' ?>" href="/asset/dashboard">
                         <span>Fixed assets</span>
                     </a>
-                    <span class="ad-tree-link is-planned" aria-disabled="true">
+                    <a class="ad-tree-link<?= $activeNav === 'register' ? ' is-active' : '' ?>" href="/asset/register"<?= $activeNav === 'register' ? ' aria-current="page"' : '' ?>>
                         <span>Asset register</span>
-                        <small>Soon</small>
-                    </span>
+                    </a>
+                    <a class="ad-tree-link<?= $activeNav === 'categories' ? ' is-active' : '' ?>" href="/asset/categories"<?= $activeNav === 'categories' ? ' aria-current="page"' : '' ?>>
+                        <span>Categories</span>
+                    </a>
                     <span class="ad-tree-link is-planned" aria-disabled="true">
                         <span>Custody transfers</span>
                         <small>Soon</small>
@@ -92,10 +94,9 @@ declare(strict_types=1);
                         <span>Procurement</span>
                         <small>Soon</small>
                     </span>
-                    <span class="ad-tree-link is-planned" aria-disabled="true">
+                    <a class="ad-tree-link<?= $activeNav === 'locations' ? ' is-active' : '' ?>" href="/asset/locations"<?= $activeNav === 'locations' ? ' aria-current="page"' : '' ?>>
                         <span>Locations</span>
-                        <small>Soon</small>
-                    </span>
+                    </a>
                     <span class="ad-tree-link is-planned" aria-disabled="true">
                         <span>Asset reports</span>
                         <small>Soon</small>
@@ -132,6 +133,11 @@ declare(strict_types=1);
                 <span>Document centre</span>
                 <small>Soon</small>
             </span>
+
+            <a class="ad-nav-link<?= $activeNav === 'numbering' ? ' is-active' : '' ?>" href="/asset/numbering"<?= $activeNav === 'numbering' ? ' aria-current="page"' : '' ?>>
+                <svg aria-hidden="true"><use href="<?= $iconSprite ?>#hash"></use></svg>
+                <span>Numbering series</span>
+            </a>
 
             <span class="ad-nav-link is-planned" aria-disabled="true">
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#settings"></use></svg>
@@ -184,10 +190,10 @@ declare(strict_types=1);
             </div>
 
             <div class="ad-topbar-right">
-                <div class="ad-search-box is-disabled" aria-disabled="true" title="Global asset search is planned for the next phase">
+                <form method="get" action="/asset/register" class="ad-search-box" role="search" aria-label="Search asset register">
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#search"></use></svg>
-                    <span>Search assets, locations…</span>
-                </div>
+                    <input type="search" name="q" placeholder="Search assets, serials, custodians…" aria-label="Search assets" maxlength="100">
+                </form>
 
                 <div class="ad-period-chip" title="Current Ethiopian calendar year">
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#calendar"></use></svg>

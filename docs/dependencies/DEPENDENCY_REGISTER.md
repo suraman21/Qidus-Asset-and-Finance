@@ -1,15 +1,41 @@
-# Dependency Register — Identity Foundation
+# Dependency Register
 
-**Status:** provisional; not production-approved. The application targets PHP 8.5+. The Architecture Baseline requires dependency resolution, license/security review, and host validation before lock approval.
+**Status:** provisional; CI-resolved on PHP 8.5 (`identity-auth.yml`). The Architecture Baseline (`docs/architecture/reference/finance_asset_platform_architecture_baseline.pdf`, §3 & §9.2) requires dependency resolution, license/security review, and target-host validation before production lock sign-off.
 
-| Package | Purpose in this slice | State | Verification still required |
+## Runtime dependencies (`composer.json`)
+
+| Package | Constraint | License | Extra PHP ext. | Purpose & platform adapter | Slice |
+|---|---|---|---|---|---|
+| `slim/slim` | `^4.14` | MIT | none | Web routes and PSR-7 request handling (`public/index.php`) | Identity foundation |
+| `slim/psr7` | `^1.7` | MIT | none | PSR-7 HTTP message implementation | Identity foundation |
+| `php-di/php-di` | `^7.0` | MIT | none | PSR-11 dependency container | Identity foundation |
+| `laminas/laminas-authentication` | `^2.18` | BSD-3-Clause | none | Authentication adapter/result contract (`UsernamePasswordAdapter`) | Identity foundation |
+| `casbin/casbin` | `^4.0` | Apache-2.0 | none | Server-side RBAC policy engine (`CasbinAuthorizer`, `PdoCasbinAdapter`) | Identity foundation |
+| `robmorgan/phinx` | `^0.16` | MIT | none | Versioned MariaDB migrations (`database/migrations/`) | Identity foundation |
+| `brick/money` | `^0.15` | MIT | none | Exact ETB currency arithmetic & half-up rounding (`App\Platform\Money\EtbMoney`) | Fixed Assets core |
+| `brick/math` | `^1.0` | MIT | none | Arbitrary-precision decimal math backing `EtbMoney` (`RoundingMode::HalfUp`) | Fixed Assets core |
+| `chillerlan/php-qrcode` | `^6.0` | MIT / Apache-2.0 | `ext-mbstring` (SVG only; GD not required) | Opaque SVG QR codes for asset labels (`App\Platform\Identification\QrCodeRenderer`) | Fixed Assets core |
+| `melakudemeke/kenat-php` | `^1.0` | MIT | `ext-json` | Bidirectional Ethiopian ↔ Gregorian calendar & Pagume/leap-year rules (`App\Platform\Calendar\EthiopianCalendar`) | Fixed Assets core |
+| `symfony/workflow` | `^7.4` (LTS) | MIT | none | Explicit state-machine transitions for fixed assets (`App\Modules\Assets\Domain\AssetStatusWorkflow`) | Fixed Assets core |
+| `monolog/monolog` | `^3.0` | MIT | none | Structured technical logs under `storage/logs/app.log` (`App\Platform\Logging\AppLogger`) | Fixed Assets core |
+
+## Development dependencies
+
+| Package | Constraint | License | Purpose |
 |---|---|---|---|
-| `slim/slim` 4.x | Web routes and PSR-7 request handling | Declared in `composer.json` | Resolve exact version and test on PHP 8.5 and target cPanel |
-| `slim/psr7` 1.x | PSR-7 implementation | Declared | Resolve exact version and verify integration |
-| `php-di/php-di` 7.x | Dependency container | Declared | Resolve exact version and review plugin/runtime behavior |
-| `laminas/laminas-authentication` 2.x | Authentication adapter/result contract; Qidus uses a custom username-only PDO adapter | Declared | Resolve exact version; verify adapter contract and component license |
-| `casbin/casbin` 4.x | Server-side authorization policy evaluation | Declared | Resolve exact version; test MariaDB adapter, policy model and behavior |
-| `robmorgan/phinx` 0.x | Versioned schema migrations | Declared | Resolve exact version and validate cPanel-safe migration procedure |
-| `phpunit/phpunit` 12.x | Unit and MariaDB integration tests | Dev dependency | Resolve exact version and confirm CI runtime |
+| `phpunit/phpunit` | `^12.0` | BSD-3-Clause | Unit and MariaDB integration test runner (`composer test`) |
 
-No `composer.lock` or `vendor/` tree is included yet because PHP/Composer are not installed in this coding environment, so the dependency graph has not been resolved or tested here. The repository no longer ignores `vendor/`, as requested, so a reviewed dependency tree can be checked in. Do not create or commit a vendor tree by hand: generate it with Composer on PHP 8.5, commit the matching lockfile and vendor tree together, then run CI, Composer audit, license review, and host validation before production.
+## Deferred Architecture Baseline candidates (not yet added)
+
+Added only when their owning vertical slice is implemented and target-host extensions are verified:
+- `league/flysystem` (Document Centre `S-03` & attachments)
+- `intervention/image` v3 (asset photo thumbnails; requires GD)
+- `dompdf/dompdf` (printable PDF handover certificate `A-08` & Ethiopic-font reports; LGPL-2.1 review + Ethiopic font proof)
+- `phpoffice/phpspreadsheet` (XLSX import/export; requires `ext-zip`, `ext-xml`)
+- `teamtnt/tntsearch` (full-text Amharic search; requires `pdo_sqlite` check & SSMS tokenizer verification)
+- `picqer/php-barcode-generator` (linear barcodes; LGPL-3.0 review required)
+- `symfony/validator`, `symfony/cache`, `phpmailer/phpmailer`, `guzzlehttp/guzzle`, `zircote/swagger-php`
+
+## cPanel `vendor/` & `composer.lock` delivery
+
+No `composer.lock` or `vendor/` tree is committed directly by the coding sandbox (PHP/Composer are absent here). Instead, `.github/workflows/identity-auth.yml` includes a `build-cpanel-vendor` job that runs on PHP 8.5 after tests pass, executes `composer update --no-dev --prefer-dist --optimize-autoloader`, and uploads **`qidus-cpanel-vendor-php85.zip`** (containing `composer.lock` and `vendor/`) as a downloadable GitHub Actions artifact (30-day retention). Extract that archive into the cPanel repository root (outside `public/`) whenever `composer.json` changes, or commit the reviewed `composer.lock` + `vendor/` tree together as documented in `docs/architecture/CPANEL_DEPLOYMENT.md`.

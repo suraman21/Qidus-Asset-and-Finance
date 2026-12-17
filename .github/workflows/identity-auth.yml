@@ -66,19 +66,30 @@ jobs:
         run: composer validate --no-check-publish
 
       # Until composer.lock is committed, resolve within the declared constraints.
-      # The lockfile is a production release requirement; CI does not deploy this resolution.
+      # The companion build-cpanel-vendor job packages the production lockfile and vendor/.
       - name: Resolve and install dependencies
         run: composer update --no-interaction --prefer-dist --no-progress
+
+      - name: Audit resolved dependencies (advisories & abandoned)
+        run: composer audit --no-interaction --abandoned=report
 
       - name: Lint PHP and run unit and MariaDB integration tests
         run: |
           composer lint
           composer test
 
+      - name: Verify Phinx migrations (up, rollback to 0001, re-up)
+        run: |
+          php -r '$p=new PDO("mysql:host=127.0.0.1;port=3306;charset=utf8mb4","root","ci-root-password"); $p->exec("CREATE DATABASE qidus_mig CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");'
+          TEST_DB_NAME=qidus_mig vendor/bin/phinx migrate -e testing
+          TEST_DB_NAME=qidus_mig vendor/bin/phinx rollback -e testing -t 20261217000001
+          TEST_DB_NAME=qidus_mig vendor/bin/phinx migrate -e testing
+          TEST_DB_NAME=qidus_mig vendor/bin/phinx status -e testing
+
       - name: Create separate disposable E2E database
         run: php -r '$p=new PDO("mysql:host=127.0.0.1;port=3306;charset=utf8mb4","root","ci-root-password"); $p->exec("CREATE DATABASE qidus_e2e CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");'
 
-      - name: Run browser-level identity flow
+      - name: Run browser-level identity and asset flow
         env:
           DB_NAME: qidus_e2e
           QIDUS_TEST_BASE_URL: http://127.0.0.1:8089
@@ -92,4 +103,44 @@ jobs:
             sleep 1
           done
           if [ "$ready" -ne 1 ]; then cat /tmp/qidus-php-server.log; exit 1; fi
-          python3 tests/e2e/auth_flow.py
+          if ! python3 tests/e2e/auth_flow.py; then
+            echo "=== PHP server log ==="
+            cat /tmp/qidus-php-server.log
+            exit 1
+          fi
+
+  build-cpanel-vendor:
+    name: Build cPanel vendor bundle (PHP 8.5, no-dev)
+    runs-on: ubuntu-latest
+    needs: identity
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up PHP 8.5
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring, pdo_mysql
+          coverage: none
+          tools: composer:v2
+
+      - name: Install production dependencies only
+        run: |
+          composer update --no-dev --prefer-dist --no-interaction --optimize-autoloader --no-progress
+          composer check-platform-reqs --no-dev
+          php -r 'require "vendor/autoload.php"; echo "autoload ok\n";'
+
+      - name: Package composer.lock and vendor/
+        run: |
+          zip -rq /tmp/qidus-cpanel-vendor-php85.zip composer.lock vendor
+          ls -lh /tmp/qidus-cpanel-vendor-php85.zip
+
+      - name: Upload cPanel vendor artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qidus-cpanel-vendor-php85
+          path: /tmp/qidus-cpanel-vendor-php85.zip
+          retention-days: 30

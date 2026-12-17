@@ -594,6 +594,27 @@ a.ad-tree-link:hover {
     white-space: nowrap;
 }
 
+.ad-search-box:focus-within {
+    border-color: var(--ad-green);
+    background: var(--ad-white);
+    box-shadow: 0 0 0 3px rgba(22, 101, 64, 0.12);
+}
+
+.ad-search-box input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ad-ink);
+    font: inherit;
+    font-size: 13px;
+    outline: none;
+}
+
+.ad-search-box input::placeholder {
+    color: #94a3b8;
+}
+
 .ad-search-box svg {
     width: 15px;
     height: 15px;
