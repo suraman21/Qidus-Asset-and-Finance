@@ -70,7 +70,7 @@ $pageDescription = 'Dedicated Qidus Asset & Inventory department overview: net b
 $activeNav = 'dashboard';
 $extraStylesheet = null;
 $breadcrumbs = [
-    ['label' => 'Qidus', 'href' => '/assets/dashboard'],
+    ['label' => 'Qidus', 'href' => '/asset/dashboard'],
     ['label' => 'Assets & Inventory', 'href' => null],
     ['label' => 'Fixed assets', 'href' => null],
     ['label' => 'Asset Dashboard', 'href' => null],
@@ -88,7 +88,7 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                 </p>
 
                 <div class="ad-action-bar">
-                    <form method="get" action="/assets/dashboard" class="ad-period-form" aria-label="Filter recent activity period">
+                    <form method="get" action="/asset/dashboard" class="ad-period-form" aria-label="Filter recent activity period">
                         <span class="ad-period-tag">PERIOD</span>
                         <label for="ad-period-select" class="ad-sr-only">Activity period</label>
                         <span class="ad-period-input">

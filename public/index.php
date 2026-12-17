@@ -422,10 +422,11 @@ if ($installed) {
     $app->get('/admin/users', [$users, 'index']);
     $app->post('/admin/users', [$users, 'mutate']);
 
-    // Dedicated Asset & Inventory department workspace (lazy-loaded to remain
+    // Dedicated Asset & Inventory department workspace (/asset/* avoids colliding
+    // with the public/assets/ static browser-asset directory; lazy-loaded to remain
     // resilient against stale Composer authoritative class maps on source-only deploys).
-    $app->get('/assets', static fn($request, $response) => $response->withStatus(303)->withHeader('Location', '/assets/dashboard'));
-    $app->get('/assets/dashboard', static function ($request, $response) use ($projectRoot, $pdo, $sessions, $guard, $authorizer) {
+    $app->get('/asset', static fn($request, $response) => $response->withStatus(303)->withHeader('Location', '/asset/dashboard'));
+    $app->get('/asset/dashboard', static function ($request, $response) use ($projectRoot, $pdo, $sessions, $guard, $authorizer) {
         require_once $projectRoot . '/app/Modules/Assets/Application/DTOs/AssetDashboardSnapshot.php';
         require_once $projectRoot . '/app/Modules/Assets/Infrastructure/Persistence/AssetDashboardReadModel.php';
         require_once $projectRoot . '/app/Modules/Assets/Presentation/Web/AssetDashboardController.php';

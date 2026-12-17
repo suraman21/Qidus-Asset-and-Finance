@@ -44,7 +44,7 @@ declare(strict_types=1);
 
     <aside class="ad-sidebar" aria-label="Asset Department navigation">
         <div class="ad-brand-row">
-            <a class="ad-brand" href="/assets/dashboard">
+            <a class="ad-brand" href="/asset/dashboard">
                 <span class="ad-brand-mark" aria-hidden="true">
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#brand"></use></svg>
                 </span>
@@ -61,7 +61,7 @@ declare(strict_types=1);
         <nav class="ad-nav" aria-label="Asset workspace">
             <p class="ad-group-label">Asset department</p>
 
-            <a class="ad-nav-link<?= $activeNav === 'dashboard' ? ' is-active' : '' ?>" href="/assets/dashboard"<?= $activeNav === 'dashboard' ? ' aria-current="page"' : '' ?>>
+            <a class="ad-nav-link<?= $activeNav === 'dashboard' ? ' is-active' : '' ?>" href="/asset/dashboard"<?= $activeNav === 'dashboard' ? ' aria-current="page"' : '' ?>>
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#dashboard"></use></svg>
                 <span>Dashboard</span>
             </a>
@@ -73,7 +73,7 @@ declare(strict_types=1);
                     <svg class="ad-nav-caret" aria-hidden="true"><use href="<?= $iconSprite ?>#chevron"></use></svg>
                 </div>
                 <div class="ad-nav-tree">
-                    <a class="ad-tree-link<?= $activeNav === 'dashboard' ? ' is-active' : '' ?>" href="/assets/dashboard">
+                    <a class="ad-tree-link<?= $activeNav === 'dashboard' ? ' is-active' : '' ?>" href="/asset/dashboard">
                         <span>Fixed assets</span>
                     </a>
                     <span class="ad-tree-link is-planned" aria-disabled="true">

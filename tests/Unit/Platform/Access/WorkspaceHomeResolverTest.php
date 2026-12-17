@@ -18,11 +18,11 @@ final class WorkspaceHomeResolverTest extends TestCase
 
         self::assertSame('/admin/overview', WorkspaceHomeResolver::resolvePath($sa));
         self::assertSame('/admin/users', WorkspaceHomeResolver::resolvePath($accountsOnly));
-        self::assertSame('/assets/dashboard', WorkspaceHomeResolver::resolvePath($assetManager));
+        self::assertSame('/asset/dashboard', WorkspaceHomeResolver::resolvePath($assetManager));
         self::assertSame('/admin/overview', WorkspaceHomeResolver::resolvePath($unassigned));
 
         self::assertSame(['url' => '/admin/users', 'label' => 'Go to user accounts'], WorkspaceHomeResolver::resolveFallbackAction($sa));
-        self::assertSame(['url' => '/assets/dashboard', 'label' => 'Go to asset dashboard'], WorkspaceHomeResolver::resolveFallbackAction($assetManager));
+        self::assertSame(['url' => '/asset/dashboard', 'label' => 'Go to asset dashboard'], WorkspaceHomeResolver::resolveFallbackAction($assetManager));
         self::assertSame(['url' => null, 'label' => null], WorkspaceHomeResolver::resolveFallbackAction($unassigned));
     }
 

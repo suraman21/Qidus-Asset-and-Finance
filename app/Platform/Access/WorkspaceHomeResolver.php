@@ -33,7 +33,7 @@ final class WorkspaceHomeResolver
             return '/admin/users';
         }
         if ($allows(self::ASSETS_DASHBOARD_RESOURCE, 'view')) {
-            return '/assets/dashboard';
+            return '/asset/dashboard';
         }
         return '/admin/overview';
     }
@@ -60,7 +60,7 @@ final class WorkspaceHomeResolver
             return ['url' => '/admin/overview', 'label' => 'Go to system overview'];
         }
         if ($allows(self::ASSETS_DASHBOARD_RESOURCE, 'view')) {
-            return ['url' => '/assets/dashboard', 'label' => 'Go to asset dashboard'];
+            return ['url' => '/asset/dashboard', 'label' => 'Go to asset dashboard'];
         }
         return ['url' => null, 'label' => null];
     }
