@@ -96,6 +96,7 @@ return [
     'etype_procurement_supplier' => 'አቅራቢ',
     'etype_document' => 'ሰነድ',
     'etype_audit_log' => 'የኦዲት መላክ',
+    'etype_report' => 'የሪፖርት መላክ',
 
     'evt_register' => 'የተመዘገበ',
     'evt_custody' => 'ኃላፊነት',

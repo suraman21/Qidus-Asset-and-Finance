@@ -1217,6 +1217,88 @@ def main():
     st_ad, _, html_ad = request(am_proc, "/asset/items/1?tab=audit")
     assert st_ad == 200 and "Open full audit trail" in html_ad and "/asset/audit?inspect=" in html_ad
 
+    # Reports & Exports (/asset/reports, PRD §14).
+    # Unauthenticated -> 303 /login; super_admin -> 403 (even on unknown slug).
+    for rpt_ep in ("/asset/reports", "/asset/reports/asset-register", "/asset/reports/asset-register/print", "/asset/reports/asset-register/export"):
+        st_ru, h_ru, _ = request(anon, rpt_ep)
+        assert st_ru == 303 and h_ru.get("Location") == "/login", ("anon", rpt_ep, st_ru)
+        st_rs, h_rs, _ = request(admin, rpt_ep)
+        assert st_rs == 403 and (h_rs.get("X-Error-Code") or "").startswith("QIDUS-403-"), ("admin", rpt_ep, st_rs)
+    st_rsu, _, _ = request(admin, "/asset/reports/no-such-report")
+    assert st_rsu == 403, st_rsu
+
+    # Hub uses strict CSP (script-src 'none') and lists all 11 reports for auditor & asset_manager.
+    for label, cli in (("aud", aud), ("am_proc", am_proc)):
+        st_rh, h_rh, html_rh = request(cli, "/asset/reports")
+        assert st_rh == 200 and "Reports &amp; Exports" in html_rh and "RPT-AST-01" in html_rh and "RPT-PRC-03" in html_rh, (label, st_rh)
+        assert_strict_csp_html(html_rh, f"/asset/reports [{label}]", h_rh)
+    st_r404, _, _ = request(am_proc, "/asset/reports/no-such-report")
+    assert st_r404 == 404, st_r404
+
+    # Dashboard sidebar activates both 'Reports' and 'Asset reports' links.
+    st_db2, _, html_db2 = request(am_proc, "/asset/dashboard")
+    assert st_db2 == 200 and 'href="/asset/reports"' in html_db2 and 'href="/asset/reports?group=assets"' in html_db2
+
+    # Date-filtered report uses CSP_DATEPICKER; snapshot report & print sheet use strict script-src 'none'.
+    st_ar, h_ar, html_ar = request(am_proc, "/asset/reports/asset-register")
+    assert st_ar == 200 and "Fixed Asset Register &amp; Valuation" in html_ar and "AST-000001" in html_ar
+    assert_datepicker_csp_html(html_ar, h_ar, "/asset/reports/asset-register")
+
+    st_rv_r, _, html_rv_r = request(am_proc, "/asset/reports/asset-register?from_ec=10/04/2019&to_ec=01/04/2019")
+    assert st_rv_r == 200 and "Start date must be on or before end date." in html_rv_r
+    assert_redirect(request(am_proc, "/asset/reports/asset-register/export?from_ec=10/04/2019&to_ec=01/04/2019"), "/asset/reports/asset-register")
+    assert_redirect(request(am_proc, "/asset/reports/asset-register/print?from_ec=10/04/2019&to_ec=01/04/2019"), "/asset/reports/asset-register")
+
+    st_is, h_is, html_is = request(inv, "/asset/reports/inventory-stock")
+    assert st_is == 200 and "Inventory Stock on Hand &amp; Low Stock" in html_is
+    assert_strict_csp_html(html_is, "/asset/reports/inventory-stock", h_is)
+
+    st_ls, h_ls, html_ls = request(am_proc, "/asset/reports/locations-summary")
+    assert st_ls == 200 and "Locations Directory &amp; Distribution" in html_ls
+    assert_strict_csp_html(html_ls, "/asset/reports/locations-summary", h_ls)
+
+    st_prn, h_prn, html_prn = request(am_proc, "/asset/reports/asset-register/print")
+    assert st_prn == 200 and "Fixed Asset Register &amp; Valuation" in html_prn and "AST-000001" in html_prn
+    assert_strict_csp_html(html_prn, "/asset/reports/asset-register/print", h_prn)
+
+    # CSV export includes UTF-8 BOM, headers, nosniff, no-store, and logs report.exported to business_audit_events.
+    st_rx, h_rx, body_rx = request(aud, "/asset/reports/asset-register/export")
+    assert st_rx == 200 and "text/csv" in (h_rx.get("Content-Type") or "")
+    assert "qidus-asset-register-" in (h_rx.get("Content-Disposition") or "") and "-ec.csv" in (h_rx.get("Content-Disposition") or "")
+    assert (h_rx.get("X-Content-Type-Options") or "").lower() == "nosniff"
+    assert "no-store" in (h_rx.get("Cache-Control") or "")
+    assert body_rx.startswith("\ufeff") and "AST-000001" in body_rx
+
+    st_rlog, _, html_rlog = request(am_proc, "/asset/audit?operation=report.exported&entity_type=report")
+    assert st_rlog == 200 and "report.exported" in html_rlog and "RPT-AST-01" in html_rlog
+
+    # Cross-module RBAC isolation on reports & exports.
+    assert request(inv, "/asset/reports/inventory-stock/export")[0] == 200
+    assert request(inv, "/asset/reports/asset-register")[0] == 403
+    assert request(inv, "/asset/reports/procurement-requests")[0] == 200
+    assert request(inv, "/asset/reports/procurement-requests/export")[0] == 403
+
+    assert request(proc, "/asset/reports/procurement-orders")[0] == 200
+    assert request(proc, "/asset/reports/procurement-orders/export")[0] == 200
+    assert request(proc, "/asset/reports/procurement-receipts")[0] == 200
+    assert request(proc, "/asset/reports/asset-register")[0] == 403
+    assert request(proc, "/asset/reports/inventory-stock/export")[0] == 403
+
+    assert request(stk, "/asset/reports/asset-register")[0] == 200
+    assert request(stk, "/asset/reports/asset-register/print")[0] == 200
+    assert request(stk, "/asset/reports/asset-register/export")[0] == 403
+    assert request(stk, "/asset/reports/inventory-stock/export")[0] == 403
+
+    # Amharic locale on hub & print sheet, then restore EN.
+    assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_rh), "locale": "am", "next": "/asset/reports"}), "/asset/reports")
+    st_ram, h_ram, html_ram = request(am_proc, "/asset/reports")
+    assert st_ram == 200 and '<html lang="am">' in html_ram and "ሪፖርቶች እና መላኪያዎች" in html_ram
+    assert_strict_csp_html(html_ram, "/asset/reports [am]", h_ram)
+    st_pam, h_pam, html_pam = request(am_proc, "/asset/reports/asset-register/print")
+    assert st_pam == 200 and '<html lang="am">' in html_pam and "የቋሚ ንብረት መዝገብ እና ግምት" in html_pam
+    assert_strict_csp_html(html_pam, "/asset/reports/asset-register/print [am]", h_pam)
+    assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_ram), "locale": "en", "next": "/asset/reports"}), "/asset/reports")
+
     # Self-reset invalidates the Super Administrator's current session too.
     status, _, html = request(admin, "/admin/users")
     token = csrf(html)

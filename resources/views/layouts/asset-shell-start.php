@@ -158,10 +158,11 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
                         <span><?= $te('assets.nav_locations') ?></span>
                     </a>
                     <?php endif; ?>
-                    <span class="ad-tree-link is-planned" aria-disabled="true">
+                    <?php if ($canNav('asset_reports')): ?>
+                    <a class="ad-tree-link<?= $activeNav === 'asset_reports' ? ' is-active' : '' ?>" href="/asset/reports?group=assets"<?= $activeNav === 'asset_reports' ? ' aria-current="page"' : '' ?>>
                         <span><?= $te('assets.nav_asset_reports') ?></span>
-                        <small><?= $te('common.soon') ?></small>
-                    </span>
+                    </a>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -175,11 +176,12 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
             </a>
             <?php endif; ?>
 
-            <span class="ad-nav-link is-planned" aria-disabled="true">
+            <?php if ($canNav('reports')): ?>
+            <a class="ad-nav-link<?= $activeNav === 'reports' ? ' is-active' : '' ?>" href="/asset/reports"<?= $activeNav === 'reports' ? ' aria-current="page"' : '' ?>>
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#chart"></use></svg>
                 <span><?= $te('assets.nav_reports') ?></span>
-                <small><?= $te('common.soon') ?></small>
-            </span>
+            </a>
+            <?php endif; ?>
 
             <p class="ad-group-label ad-group-divider"><?= $te('assets.group_workspace') ?></p>
 

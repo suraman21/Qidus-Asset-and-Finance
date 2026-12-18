@@ -974,6 +974,44 @@ if ($installed) {
 
     $app->get('/asset/audit', static fn($req, $res) => $loadAuditCore()->index($req, $res));
     $app->get('/asset/audit/export', static fn($req, $res) => $loadAuditCore()->export($req, $res));
+
+    // Lazy-loader for Asset Department Reports & Exports (PRD §14).
+    $loadReportsCore = static function () use ($projectRoot, $pdo, $sessions, $guard, $authorizer, $audit): \App\Platform\Reports\Presentation\Web\ReportController {
+        static $controller = null;
+        if ($controller instanceof \App\Platform\Reports\Presentation\Web\ReportController) {
+            return $controller;
+        }
+        $files = [
+            '/app/Core/Security/AccessDeniedException.php',
+            '/app/Platform/Calendar/EthiopianDate.php',
+            '/app/Platform/Calendar/EthiopianCalendar.php',
+            '/app/Platform/Money/EtbMoney.php',
+            '/app/Platform/Units/UnitCatalog.php',
+            '/app/Platform/Export/CsvExporter.php',
+            '/app/Platform/Audit/BusinessAuditWriter.php',
+            '/app/Platform/Audit/SecurityAuditWriter.php',
+            '/app/Platform/Reports/Domain/ReportCatalog.php',
+            '/app/Platform/Reports/Domain/ReportResult.php',
+            '/app/Platform/Reports/Infrastructure/AssetReportRepository.php',
+            '/app/Platform/Reports/Application/RunAssetReportUseCase.php',
+            '/app/Modules/Assets/Presentation/Web/AssetWorkspaceContext.php',
+            '/app/Platform/Reports/Presentation/Web/ReportController.php',
+        ];
+        foreach ($files as $rel) {
+            require_once $projectRoot . $rel;
+        }
+        $ctx = new \App\Modules\Assets\Presentation\Web\AssetWorkspaceContext($pdo, $sessions, $guard, $authorizer);
+        $repo = new \App\Platform\Reports\Infrastructure\AssetReportRepository($pdo);
+        $useCase = new \App\Platform\Reports\Application\RunAssetReportUseCase($repo);
+        $businessAudit = new \App\Platform\Audit\BusinessAuditWriter($pdo);
+        $controller = new \App\Platform\Reports\Presentation\Web\ReportController($ctx, $repo, $useCase, $businessAudit, $audit);
+        return $controller;
+    };
+
+    $app->get('/asset/reports', static fn($req, $res) => $loadReportsCore()->index($req, $res));
+    $app->get('/asset/reports/{slug:[a-z0-9-]+}', static fn($req, $res, $args) => $loadReportsCore()->show($req, $res, $args));
+    $app->get('/asset/reports/{slug:[a-z0-9-]+}/print', static fn($req, $res, $args) => $loadReportsCore()->printView($req, $res, $args));
+    $app->get('/asset/reports/{slug:[a-z0-9-]+}/export', static fn($req, $res, $args) => $loadReportsCore()->export($req, $res, $args));
 }
 
 $app->run();
