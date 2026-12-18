@@ -1401,7 +1401,7 @@ def main():
     _, _, html_item_pre = request(am_proc, f"/asset/items/{tr_asset_id}")
     m_cust_pre = re.search(r"<dt>[^<]*[Cc]ustodian[^<]*</dt>\s*<dd>(.*?)</dd>", html_item_pre, re.S)
     assert m_cust_pre and "E2E Pending Custodian" not in m_cust_pre.group(1), "Asset custodian must not change before transfer approval"
-    assert "awaiting approval" in html_item_pre
+    assert "ap-pill-warn" in html_item_pre and "E2E Pending Custodian" in html_item_pre, "Pending transfer request should appear in linked requests"
 
     st_ap_am, h_ap_am, html_ap_am = request(am_proc, "/asset/approvals?type=custody&status=pending")
     assert st_ap_am == 200 and "E2E Pending Custodian" in html_ap_am
