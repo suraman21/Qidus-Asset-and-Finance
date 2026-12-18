@@ -347,6 +347,7 @@ return [
   'perm_res_procurement_requests' => 'የግዥ ጥያቄዎች',
   'perm_res_procurement_orders' => 'የግዥ ትዕዛዞች',
   'perm_res_procurement_receipts' => 'የዕቃ መቀበያ ሰነዶች (GRN)',
+    'perm_res_assets_settings' => 'የክፍል ቅንብሮች',
     'perm_res_documents_files' => 'የሰነዶች ማዕከል እና አባሪዎች',
 
     // Permission action labels

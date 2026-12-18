@@ -14,6 +14,8 @@ use App\Platform\I18n\Translator;
 use App\Platform\Reports\Application\RunAssetReportUseCase;
 use App\Platform\Reports\Domain\ReportCatalog;
 use App\Platform\Reports\Infrastructure\AssetReportRepository;
+use App\Platform\Settings\Domain\SettingsSnapshot;
+use App\Platform\Settings\Infrastructure\PlatformSettingsRepository;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Exception\HttpNotFoundException;
@@ -35,6 +37,7 @@ final class ReportController
         private readonly RunAssetReportUseCase $useCase,
         private readonly BusinessAuditWriter $businessAudit,
         private readonly SecurityAuditWriter $securityAudit,
+        private readonly ?PlatformSettingsRepository $settings = null,
     ) {
     }
 
@@ -128,6 +131,7 @@ final class ReportController
                 'exportLimit' => AssetReportRepository::EXPORT_MAX_ROWS,
                 'printLimit' => AssetReportRepository::PRINT_MAX_ROWS,
                 'queryParams' => self::cleanQueryForLinks($def, $parsed['filters']),
+                'orgIdentity' => ($this->settings !== null ? $this->settings->load() : SettingsSnapshot::defaults())->organizationIdentity(),
             ],
             includeDatepickerJs: (bool) $def['supports_date_range'],
         );
@@ -182,6 +186,7 @@ final class ReportController
                 'actorDisplay' => $actor['display_name'],
                 'printLimit' => AssetReportRepository::PRINT_MAX_ROWS,
                 'queryParams' => self::cleanQueryForLinks($def, $parsed['filters']),
+                'orgIdentity' => ($this->settings !== null ? $this->settings->load() : SettingsSnapshot::defaults())->organizationIdentity(),
             ],
             status: 200,
             useShell: false,

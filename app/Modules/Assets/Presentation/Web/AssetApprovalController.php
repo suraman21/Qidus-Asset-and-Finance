@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Assets\Presentation\Web;
 
+use App\Core\Security\AccessDeniedException;
 use App\Modules\Assets\Application\UseCases\DecideApprovalUseCase;
 use App\Modules\Assets\Domain\AssetValidationException;
 use App\Modules\Assets\Infrastructure\Repositories\AssetApprovalRepository;
@@ -30,10 +31,17 @@ final class AssetApprovalController
 
     public function index(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
-        $actor = $this->ctx->requireAccess('assets:approvals', 'view');
+        $actor = $this->ctx->requireBusinessUser();
+        $allows = fn (string $res, string $act): bool => $this->ctx->allows($actor['id'], $res, $act);
+        if (!AssetWorkspaceContext::canAccessApprovals($allows)) {
+            throw new AccessDeniedException('You do not have permission to view the approvals inbox.');
+        }
+
         $q = $request->getQueryParams();
         $panel = is_string($q['panel'] ?? null) ? $q['panel'] : '';
-        $decideId = ($panel === 'decide') ? max(0, (int) ($q['id'] ?? 0)) : 0;
+        $decideId = ($panel === 'decide' && $allows('assets:approvals', 'view'))
+            ? max(0, (int) ($q['id'] ?? 0))
+            : 0;
 
         return $this->render($response, $actor, $q, $decideId, [
             'final_date_ec' => EthiopianCalendar::today()->formatStorage(),
@@ -57,7 +65,7 @@ final class AssetApprovalController
                 $existing = $requestId > 0 ? $this->approvals->findById($requestId) : null;
                 $isOwner = $existing !== null && (int) ($existing['requested_by_user_id'] ?? 0) === $actor['id'];
                 if (!$isOwner) {
-                    throw new \App\Core\Security\AccessDeniedException('You do not have permission to cancel this approval request.');
+                    throw new AccessDeniedException('You do not have permission to cancel this approval request.');
                 }
             }
         } else {
@@ -108,10 +116,49 @@ final class AssetApprovalController
         $typeFilter = (string) ($query['type'] ?? '');
         $page = max(1, (int) ($query['page'] ?? 1));
 
-        $canApprove = $this->ctx->allows($actor['id'], 'assets:approvals', 'approve');
-        $canReject = $this->ctx->allows($actor['id'], 'assets:approvals', 'reject');
-        $canCancel = $this->ctx->allows($actor['id'], 'assets:approvals', 'cancel');
-        $decideRequest = $decideId > 0 ? $this->approvals->findById($decideId) : null;
+        $canViewAssetRequests = $this->ctx->allows($actor['id'], 'assets:approvals', 'view');
+        $canApprove = $canViewAssetRequests && $this->ctx->allows($actor['id'], 'assets:approvals', 'approve');
+        $canReject = $canViewAssetRequests && $this->ctx->allows($actor['id'], 'assets:approvals', 'reject');
+        $canCancel = $canViewAssetRequests && $this->ctx->allows($actor['id'], 'assets:approvals', 'cancel');
+
+        $canApproveInvAdj = $this->ctx->allows($actor['id'], 'inventory:adjustments', 'approve');
+        $canViewInvAdj = $canApproveInvAdj || $this->ctx->allows($actor['id'], 'inventory:adjustments', 'view');
+        $canApproveInvStk = $this->ctx->allows($actor['id'], 'inventory:stocktakes', 'approve');
+        $canViewInvStk = $canApproveInvStk || $this->ctx->allows($actor['id'], 'inventory:stocktakes', 'view');
+        $canApproveProcReq = $this->ctx->allows($actor['id'], 'procurement:requests', 'approve');
+
+        $summary = $canViewAssetRequests
+            ? $this->approvals->summary()
+            : [
+                'total' => 0,
+                'pending' => 0,
+                'urgent_pending' => 0,
+                'approved' => 0,
+                'rejected' => 0,
+                'cancelled' => 0,
+                'pending_disposal' => 0,
+                'pending_maintenance' => 0,
+                'pending_custody' => 0,
+                'pending_purchase' => 0,
+            ];
+        $result = $canViewAssetRequests
+            ? $this->approvals->search([
+                'q' => $search,
+                'status' => $statusFilter,
+                'request_type' => $typeFilter,
+                'page' => $page,
+            ])
+            : ['items' => [], 'total' => 0, 'page' => 1, 'per_page' => 25, 'total_pages' => 1];
+
+        $crossModule = $this->approvals->listPendingCrossModule(
+            $canViewInvAdj,
+            $canViewInvStk,
+            $canApproveProcReq,
+            $canViewAssetRequests,
+            $search,
+        );
+
+        $decideRequest = ($canViewAssetRequests && $decideId > 0) ? $this->approvals->findById($decideId) : null;
         $canCancelSelected = $canCancel
             || ($decideRequest !== null && (int) ($decideRequest['requested_by_user_id'] ?? 0) === $actor['id']);
         $canDecide = $canApprove || $canReject || $canCancelSelected;
@@ -128,17 +175,19 @@ final class AssetApprovalController
             Translator::text('assets.apr_title'),
             Translator::text('assets.apr_desc'),
             [
-                ['label' => Translator::text('common.brand_name'), 'href' => '/asset/dashboard'],
+                ['label' => Translator::text('common.brand_name'), 'href' => $this->ctx->allows($actor['id'], 'assets:dashboard', 'view') ? '/asset/dashboard' : null],
                 ['label' => Translator::text('assets.nav_approvals'), 'href' => null],
             ],
             [
-                'summary' => $this->approvals->summary(),
-                'result' => $this->approvals->search([
-                    'q' => $search,
-                    'status' => $statusFilter,
-                    'request_type' => $typeFilter,
-                    'page' => $page,
-                ]),
+                'summary' => $summary,
+                'result' => $result,
+                'crossModule' => $crossModule,
+                'canViewAssetRequests' => $canViewAssetRequests,
+                'canViewInvAdj' => $canViewInvAdj,
+                'canApproveInvAdj' => $canApproveInvAdj,
+                'canViewInvStk' => $canViewInvStk,
+                'canApproveInvStk' => $canApproveInvStk,
+                'canApproveProcReq' => $canApproveProcReq,
                 'search' => $search,
                 'statusFilter' => $statusFilter,
                 'typeFilter' => $typeFilter,

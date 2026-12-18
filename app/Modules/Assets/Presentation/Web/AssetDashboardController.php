@@ -12,6 +12,8 @@ use App\Platform\Access\AuthorizationGuard;
 use App\Platform\Access\CasbinAuthorizer;
 use App\Platform\I18n\Translator;
 use App\Platform\Identity\Authentication\SessionManager;
+use App\Platform\Settings\Infrastructure\PlatformSettingsRepository;
+use PDO;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Throwable;
@@ -30,6 +32,8 @@ final class AssetDashboardController
         private readonly AuthorizationGuard $authorization,
         private readonly CasbinAuthorizer $authorizer,
         private readonly AssetDashboardReadModel $readModel,
+        private readonly ?PDO $pdo = null,
+        private readonly ?PlatformSettingsRepository $settings = null,
     ) {
     }
 
@@ -43,9 +47,19 @@ final class AssetDashboardController
             throw new AccessDeniedException('Technical administrator accounts cannot access department dashboards.');
         }
 
+        $allows = fn (string $res, string $act): bool => $this->authorizer->allows($actorId, $res, $act);
+        $canInvItems = $allows('inventory:items', 'view');
+        $canInvAdj = $allows('inventory:adjustments', 'view') || $allows('inventory:adjustments', 'approve');
+        $canInvStk = $allows('inventory:stocktakes', 'view') || $allows('inventory:stocktakes', 'approve');
+        $lowStockEnabled = $this->settings !== null ? $this->settings->load()->lowStockAlertEnabled() : true;
+
         $query = $request->getQueryParams();
         $period = is_string($query['period'] ?? null) ? $query['period'] : null;
-        $snapshot = $this->readModel->collect($period);
+        $snapshot = $this->readModel->collect($period, null, [
+            'include_inventory_adjustments' => $canInvAdj,
+            'include_inventory_stocktakes' => $canInvStk,
+            'include_low_stock' => $canInvItems && $lowStockEnabled,
+        ]);
         $actorName = (string)($actor['display_name'] ?? 'Asset Manager');
 
         $roles = $this->authorizer->rolesForUser($actorId);
@@ -57,45 +71,51 @@ final class AssetDashboardController
                 return ($translated !== $key && $translated !== $role) ? $translated : ucwords(str_replace('_', ' ', $role));
             }, $roles));
         }
+        $invMovements = $allows('inventory:movements', 'view');
+        $invAdjustmentsView = $allows('inventory:adjustments', 'view');
+        $invStocktakesView = $allows('inventory:stocktakes', 'view');
+        $procRequests = $allows('procurement:requests', 'view');
+        $procOrders = $allows('procurement:orders', 'view');
+        $procReceipts = $allows('procurement:receipts', 'view');
+        $procSuppliers = $allows('procurement:suppliers', 'view');
+        $regView = $allows('assets:register', 'view');
+        $locView = $allows('assets:locations', 'view');
+        $appView = $allows('assets:approvals', 'view');
+        $assetReports = $regView || $locView || $appView;
         $navPerms = [
             'dashboard' => true,
-            'register' => $this->authorizer->allows($actorId, 'assets:register', 'view'),
-            'register_create' => $this->authorizer->allows($actorId, 'assets:register', 'create'),
-            'categories' => $this->authorizer->allows($actorId, 'assets:categories', 'view'),
-            'custody' => $this->authorizer->allows($actorId, 'assets:custody', 'view'),
-            'maintenance' => $this->authorizer->allows($actorId, 'assets:maintenance', 'view'),
-            'inventory' => $this->authorizer->allows($actorId, 'inventory:items', 'view')
-                || $this->authorizer->allows($actorId, 'inventory:movements', 'view')
-                || $this->authorizer->allows($actorId, 'inventory:adjustments', 'view')
-                || $this->authorizer->allows($actorId, 'inventory:stocktakes', 'view'),
-            'inventory_items' => $this->authorizer->allows($actorId, 'inventory:items', 'view'),
-            'inventory_movements' => $this->authorizer->allows($actorId, 'inventory:movements', 'view'),
-            'inventory_adjustments' => $this->authorizer->allows($actorId, 'inventory:adjustments', 'view'),
-            'inventory_stocktakes' => $this->authorizer->allows($actorId, 'inventory:stocktakes', 'view'),
-            'procurement' => $this->authorizer->allows($actorId, 'procurement:requests', 'view')
-                || $this->authorizer->allows($actorId, 'procurement:orders', 'view')
-                || $this->authorizer->allows($actorId, 'procurement:receipts', 'view')
-                || $this->authorizer->allows($actorId, 'procurement:suppliers', 'view'),
-            'procurement_requests' => $this->authorizer->allows($actorId, 'procurement:requests', 'view'),
-            'procurement_orders' => $this->authorizer->allows($actorId, 'procurement:orders', 'view'),
-            'procurement_receipts' => $this->authorizer->allows($actorId, 'procurement:receipts', 'view'),
-            'procurement_suppliers' => $this->authorizer->allows($actorId, 'procurement:suppliers', 'view'),
-            'locations' => $this->authorizer->allows($actorId, 'assets:locations', 'view'),
-            'asset_reports' => $this->authorizer->allows($actorId, 'assets:register', 'view')
-                || $this->authorizer->allows($actorId, 'assets:locations', 'view')
-                || $this->authorizer->allows($actorId, 'assets:approvals', 'view'),
-            'approvals' => $this->authorizer->allows($actorId, 'assets:approvals', 'view'),
-            'reports' => $this->authorizer->allows($actorId, 'assets:register', 'view')
-                || $this->authorizer->allows($actorId, 'assets:locations', 'view')
-                || $this->authorizer->allows($actorId, 'assets:approvals', 'view')
-                || $this->authorizer->allows($actorId, 'inventory:items', 'view')
-                || $this->authorizer->allows($actorId, 'procurement:requests', 'view')
-                || $this->authorizer->allows($actorId, 'procurement:orders', 'view')
-                || $this->authorizer->allows($actorId, 'procurement:receipts', 'view'),
-            'audit' => $this->authorizer->allows($actorId, 'assets:audit', 'view'),
-            'documents' => $this->authorizer->allows($actorId, 'documents:files', 'view'),
-            'numbering' => $this->authorizer->allows($actorId, 'assets:numbering', 'view'),
+            'register' => $regView,
+            'register_create' => $allows('assets:register', 'create'),
+            'categories' => $allows('assets:categories', 'view'),
+            'custody' => $allows('assets:custody', 'view'),
+            'maintenance' => $allows('assets:maintenance', 'view'),
+            'inventory' => $canInvItems || $invMovements || $invAdjustmentsView || $invStocktakesView,
+            'inventory_items' => $canInvItems,
+            'inventory_movements' => $invMovements,
+            'inventory_adjustments' => $invAdjustmentsView,
+            'inventory_stocktakes' => $invStocktakesView,
+            'procurement' => $procRequests || $procOrders || $procReceipts || $procSuppliers,
+            'procurement_requests' => $procRequests,
+            'procurement_requests_create' => $allows('procurement:requests', 'create'),
+            'procurement_orders' => $procOrders,
+            'procurement_receipts' => $procReceipts,
+            'procurement_suppliers' => $procSuppliers,
+            'locations' => $locView,
+            'asset_reports' => $assetReports,
+            'approvals' => $appView
+                || $allows('inventory:adjustments', 'approve')
+                || $allows('inventory:stocktakes', 'approve')
+                || $allows('procurement:requests', 'approve'),
+            'reports' => $assetReports || $canInvItems || $procRequests || $procOrders || $procReceipts,
+            'audit' => $allows('assets:audit', 'view'),
+            'documents' => $allows('documents:files', 'view'),
+            'numbering' => $allows('assets:numbering', 'view'),
+            'settings' => $allows('assets:settings', 'view'),
         ];
+
+        $pendingBadge = ($this->pdo !== null && class_exists(AssetWorkspaceContext::class))
+            ? AssetWorkspaceContext::unifiedPendingApprovalsCount($this->pdo, $allows)
+            : ($navPerms['approvals'] ? ($snapshot->awaitingCount + $snapshot->pendingInventoryCount) : 0);
 
         $html = self::renderHtml(
             $snapshot,
@@ -104,6 +124,7 @@ final class AssetDashboardController
             dirname(__DIR__, 5) . '/public',
             $roleLabel,
             $navPerms,
+            $pendingBadge,
         );
         $response->getBody()->write($html);
         return $response
@@ -119,6 +140,7 @@ final class AssetDashboardController
         string $assetRoot,
         string $roleLabel = 'Asset Manager',
         ?array $navPerms = null,
+        ?int $pendingApprovalsBadge = null,
     ): string {
         $assetUrl = static fn(string $path): string => htmlspecialchars(
             AssetUrl::versioned($path, $assetRoot),

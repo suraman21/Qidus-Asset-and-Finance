@@ -14,6 +14,7 @@ use App\Platform\Documents\Domain\DocumentCatalog;
 use App\Platform\Documents\Infrastructure\DocumentRepository;
 use App\Platform\I18n\Locale;
 use App\Platform\I18n\Translator;
+use App\Platform\Settings\Infrastructure\PlatformSettingsRepository;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -29,6 +30,7 @@ final class AssetMaintenanceController
         private readonly AssetCustodyRepository $custody,
         private readonly ManageMaintenanceUseCase $useCase,
         private readonly ?DocumentRepository $documents = null,
+        private readonly ?PlatformSettingsRepository $settings = null,
     ) {
     }
 
@@ -45,12 +47,17 @@ final class AssetMaintenanceController
         $preselectAssetId = max(0, (int) ($q['asset_id'] ?? 0));
         $returnTo = is_string($q['return_to'] ?? null) ? $q['return_to'] : '';
 
+        $settingsSnap = $this->settings?->load();
+        $defaultReqApproval = $settingsSnap === null
+            || $settingsSnap->enforceMaintenanceApproval()
+            || $settingsSnap->defaultMaintenanceApproval();
+
         return $this->render($response, $actor, $q, $panel, $manageId, [
             'asset_id' => $preselectAssetId > 0 ? (string) $preselectAssetId : '',
             'priority' => 'medium',
             'reported_date_ec' => EthiopianCalendar::today()->formatStorage(),
             'completed_date_ec' => EthiopianCalendar::today()->formatStorage(),
-            'request_approval' => '1',
+            'request_approval' => $defaultReqApproval ? '1' : '0',
             'return_to' => $returnTo,
         ], [], 200);
     }
@@ -192,6 +199,7 @@ final class AssetMaintenanceController
                 'formInput' => $formInput,
                 'errors' => $errors,
                 'todayEc' => EthiopianCalendar::today()->formatStorage(),
+                'enforceMaintenanceApproval' => $this->settings !== null && $this->settings->load()->enforceMaintenanceApproval(),
                 'canViewDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'view'),
                 'canUploadDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'upload') && ($canCreate || $this->ctx->allows($actor['id'], 'assets:maintenance', 'update')),
                 'canDeleteDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'delete') && ($canCreate || $this->ctx->allows($actor['id'], 'assets:maintenance', 'update')),

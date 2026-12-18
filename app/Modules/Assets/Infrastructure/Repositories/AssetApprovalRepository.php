@@ -18,7 +18,7 @@ final class AssetApprovalRepository
     }
 
     /**
-     * @return array{total:int, pending:int, urgent_pending:int, approved:int, rejected:int, cancelled:int, pending_disposal:int, pending_maintenance:int}
+     * @return array{total:int, pending:int, urgent_pending:int, approved:int, rejected:int, cancelled:int, pending_disposal:int, pending_maintenance:int, pending_custody:int, pending_purchase:int}
      */
     public function summary(): array
     {
@@ -31,7 +31,9 @@ final class AssetApprovalRepository
                 COALESCE(SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END), 0) AS rejected,
                 COALESCE(SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END), 0) AS cancelled,
                 COALESCE(SUM(CASE WHEN status = 'pending' AND request_type = 'disposal' THEN 1 ELSE 0 END), 0) AS pending_disposal,
-                COALESCE(SUM(CASE WHEN status = 'pending' AND request_type = 'maintenance' THEN 1 ELSE 0 END), 0) AS pending_maintenance
+                COALESCE(SUM(CASE WHEN status = 'pending' AND request_type = 'maintenance' THEN 1 ELSE 0 END), 0) AS pending_maintenance,
+                COALESCE(SUM(CASE WHEN status = 'pending' AND request_type = 'custody' THEN 1 ELSE 0 END), 0) AS pending_custody,
+                COALESCE(SUM(CASE WHEN status = 'pending' AND request_type = 'purchase' THEN 1 ELSE 0 END), 0) AS pending_purchase
                FROM asset_requests"
         )->fetch(PDO::FETCH_ASSOC) ?: [];
 
@@ -44,7 +46,131 @@ final class AssetApprovalRepository
             'cancelled' => (int) ($row['cancelled'] ?? 0),
             'pending_disposal' => (int) ($row['pending_disposal'] ?? 0),
             'pending_maintenance' => (int) ($row['pending_maintenance'] ?? 0),
+            'pending_custody' => (int) ($row['pending_custody'] ?? 0),
+            'pending_purchase' => (int) ($row['pending_purchase'] ?? 0),
         ];
+    }
+
+    /**
+     * Collects pending approval queues from Inventory and Procurement (without duplicating
+     * purchase requests already mirrored as pending rows in `asset_requests`).
+     *
+     * @return array{
+     *     adjustments_count:int,
+     *     stocktakes_count:int,
+     *     procurement_count:int,
+     *     adjustments:list<array<string, mixed>>,
+     *     stocktakes:list<array<string, mixed>>,
+     *     procurement:list<array<string, mixed>>
+     * }
+     */
+    public function listPendingCrossModule(
+        bool $includeAdjustments,
+        bool $includeStocktakes,
+        bool $includeProcurement,
+        bool $hasAssetMirror,
+        string $search = '',
+    ): array {
+        $out = [
+            'adjustments_count' => 0,
+            'stocktakes_count' => 0,
+            'procurement_count' => 0,
+            'adjustments' => [],
+            'stocktakes' => [],
+            'procurement' => [],
+        ];
+        $q = trim($search);
+        $like = $q !== '' ? '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%' : null;
+
+        if ($includeAdjustments && $this->tableExists('inventory_adjustments')) {
+            $out['adjustments_count'] = (int) $this->pdo->query(
+                "SELECT COUNT(*) FROM inventory_adjustments WHERE status = 'pending'"
+            )->fetchColumn();
+
+            $params = [];
+            $extra = '';
+            if ($like !== null) {
+                $extra = " AND (a.reference_code LIKE :q1 OR i.item_code LIKE :q2 OR i.name LIKE :q3 OR COALESCE(l.name, '') LIKE :q4 OR COALESCE(a.requested_by_name, '') LIKE :q5)";
+                $params = [':q1' => $like, ':q2' => $like, ':q3' => $like, ':q4' => $like, ':q5' => $like];
+            }
+            $stmt = $this->pdo->prepare(
+                "SELECT a.id, a.reference_code, a.direction, a.entered_qty, a.entered_unit, a.reason_code,
+                        a.adjustment_date_ec, a.requested_by_user_id, a.requested_by_name, a.submitted_at,
+                        i.item_code, i.name AS item_name, l.name AS location_name
+                   FROM inventory_adjustments a
+                   JOIN inventory_items i ON i.id = a.item_id
+              LEFT JOIN asset_locations l ON l.id = a.location_id
+                  WHERE a.status = 'pending'{$extra}
+               ORDER BY a.submitted_at ASC, a.id ASC
+                  LIMIT 50"
+            );
+            $stmt->execute($params);
+            $out['adjustments'] = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        }
+
+        if ($includeStocktakes && $this->tableExists('inventory_stocktakes')) {
+            $out['stocktakes_count'] = (int) $this->pdo->query(
+                "SELECT COUNT(*) FROM inventory_stocktakes WHERE status = 'submitted'"
+            )->fetchColumn();
+
+            $params = [];
+            $extra = '';
+            if ($like !== null) {
+                $extra = " AND (s.reference_code LIKE :q1 OR s.title LIKE :q2 OR COALESCE(l.name, '') LIKE :q3 OR COALESCE(s.created_by_name, '') LIKE :q4)";
+                $params = [':q1' => $like, ':q2' => $like, ':q3' => $like, ':q4' => $like];
+            }
+            $stmt = $this->pdo->prepare(
+                "SELECT s.id, s.reference_code, s.title, s.count_date_ec,
+                        s.created_by_user_id, s.created_by_name, COALESCE(s.submitted_at, s.created_at) AS submitted_at,
+                        l.name AS location_name
+                   FROM inventory_stocktakes s
+              LEFT JOIN asset_locations l ON l.id = s.location_id
+                  WHERE s.status = 'submitted'{$extra}
+               ORDER BY COALESCE(s.submitted_at, s.created_at) ASC, s.id ASC
+                  LIMIT 50"
+            );
+            $stmt->execute($params);
+            $out['stocktakes'] = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        }
+
+        if ($includeProcurement && $this->tableExists('procurement_requests')) {
+            $mirrorClause = ($hasAssetMirror && $this->tableExists('asset_requests'))
+                ? " AND NOT EXISTS (SELECT 1 FROM asset_requests ar WHERE ar.request_type = 'purchase' AND ar.reference_code = pr.request_number AND ar.status = 'pending')"
+                : '';
+
+            $out['procurement_count'] = (int) $this->pdo->query(
+                "SELECT COUNT(*) FROM procurement_requests pr WHERE pr.status = 'submitted'{$mirrorClause}"
+            )->fetchColumn();
+
+            $params = [];
+            $extra = '';
+            if ($like !== null) {
+                $extra = " AND (pr.request_number LIKE :q1 OR pr.title LIKE :q2 OR pr.requesting_department LIKE :q3 OR pr.requested_by_name LIKE :q4)";
+                $params = [':q1' => $like, ':q2' => $like, ':q3' => $like, ':q4' => $like];
+            }
+            $stmt = $this->pdo->prepare(
+                "SELECT pr.id, pr.request_number, pr.title, pr.requesting_department, pr.priority,
+                        pr.estimated_total_cents, pr.requested_by_user_id, pr.requested_by_name,
+                        COALESCE(pr.submitted_at, pr.created_at) AS submitted_at
+                   FROM procurement_requests pr
+                  WHERE pr.status = 'submitted'{$mirrorClause}{$extra}
+               ORDER BY FIELD(pr.priority, 'urgent', 'high', 'medium', 'low'), COALESCE(pr.submitted_at, pr.created_at) ASC, pr.id ASC
+                  LIMIT 50"
+            );
+            $stmt->execute($params);
+            $out['procurement'] = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        }
+
+        return $out;
+    }
+
+    private function tableExists(string $table): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT 1 FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :t LIMIT 1'
+        );
+        $stmt->execute([':t' => $table]);
+        return $stmt->fetchColumn() !== false;
     }
 
     /**

@@ -17,6 +17,7 @@ use App\Platform\I18n\Locale;
 use App\Platform\I18n\Translator;
 use App\Platform\Money\EtbMoney;
 use App\Platform\Numbering\SequenceNumberGenerator;
+use App\Platform\Settings\Infrastructure\PlatformSettingsRepository;
 use InvalidArgumentException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -34,6 +35,7 @@ final class AssetRegisterController
         private readonly SequenceNumberGenerator $sequences,
         private readonly RegisterAssetsUseCase $registerUseCase,
         private readonly SecurityAuditWriter $securityAudit,
+        private readonly ?PlatformSettingsRepository $settings = null,
     ) {
     }
 
@@ -352,17 +354,18 @@ final class AssetRegisterController
     /** @return array<string, mixed> */
     private function defaultDraft(string $todayEc): array
     {
+        $snap = $this->settings?->load();
         return [
             'source_type' => 'manual',
             'source_reference' => '',
             'supplier_name' => '',
             'acquisition_date_ec' => $todayEc,
             'warranty_expiry_ec' => '',
-            'condition_label' => 'Good',
+            'condition_label' => $snap !== null ? $snap->defaultCondition() : 'Good',
             'category_id' => '',
             'default_location_id' => '',
-            'depreciation_method' => 'straight_line',
-            'useful_life_months' => '60',
+            'depreciation_method' => $snap !== null ? $snap->defaultDepreciationMethod() : 'straight_line',
+            'useful_life_months' => $snap !== null ? (string) $snap->defaultUsefulLifeMonths() : '60',
             'residual_value' => '0',
             'opening_accumulated_depreciation' => '0',
             'is_legacy' => false,

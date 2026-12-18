@@ -156,9 +156,21 @@ $hasFilters = $search !== '' || $statusFilter !== '' || $priorityFilter !== '';
                     <input id="m-fin" type="text" name="finance_reference" value="<?= $e($val('finance_reference')) ?>" class="ap-input ap-input-full" maxlength="40" placeholder="EXP-000001">
                 </div>
                 <div class="ap-field ap-form-span-2">
-                    <label class="ap-check-row">
-                        <input type="checkbox" name="request_approval" value="1"<?= !empty($formInput['request_approval']) ? ' checked' : '' ?>>
-                        <span><strong><?= $te('assets.mnt_check_approval_title') ?></strong> — <?= $te('assets.mnt_check_approval_desc') ?></span>
+                    <?php $isApprovalLocked = !empty($enforceMaintenanceApproval); ?>
+                    <label class="ap-check-row<?= $isApprovalLocked ? ' ap-check-locked' : '' ?>">
+                        <?php if ($isApprovalLocked): ?>
+                            <input type="hidden" name="request_approval" value="1">
+                            <input type="checkbox" value="1" checked disabled>
+                        <?php else: ?>
+                            <input type="checkbox" name="request_approval" value="1"<?= !empty($formInput['request_approval']) ? ' checked' : '' ?>>
+                        <?php endif; ?>
+                        <span>
+                            <strong><?= $te('assets.mnt_check_approval_title') ?></strong>
+                            <?php if ($isApprovalLocked): ?>
+                                <span class="ap-pill ap-pill-warn"><?= $te('assets.mnt_check_approval_enforced') ?></span>
+                            <?php endif; ?>
+                            — <?= $te($isApprovalLocked ? 'assets.mnt_check_approval_enforced_desc' : 'assets.mnt_check_approval_desc') ?>
+                        </span>
                     </label>
                 </div>
             </div>

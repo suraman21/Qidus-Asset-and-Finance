@@ -96,7 +96,20 @@ $firstErr = $result->firstError();
 <?php endif; ?>
 
 <section class="ap-card ap-rpt-meta-card" aria-label="<?= $te('reports.meta_aria') ?>">
+    <?php
+    $orgId = is_array($orgIdentity ?? null) ? $orgIdentity : [];
+    $orgParts = array_values(array_filter([
+        trim((string) ($orgId['name'] ?? '')),
+        trim((string) ($orgId['department'] ?? '')),
+    ], static fn (string $v): bool => $v !== ''));
+    ?>
     <dl class="ap-audit-meta ap-rpt-meta-dl">
+        <?php if ($orgParts !== []): ?>
+            <div>
+                <dt><?= $te('reports.meta_organization') ?></dt>
+                <dd><?= $e(implode(' · ', $orgParts)) ?></dd>
+            </div>
+        <?php endif; ?>
         <div>
             <dt><?= $te('reports.meta_period') ?><?= !empty($def['date_label_key']) ? ' · ' . $te((string) $def['date_label_key']) : '' ?></dt>
             <dd><?= $e($periodLabel) ?></dd>

@@ -43,6 +43,7 @@ return [
     'table_aria' => 'Report data table',
     'meta_period' => 'Reporting period',
     'meta_generated_at' => 'Generated (E.C.)',
+    'meta_organization' => 'Organization',
     'meta_prepared_by' => 'Prepared by',
     'meta_filters' => 'Active filters',
     'meta_filters_none' => 'None (all matching records)',

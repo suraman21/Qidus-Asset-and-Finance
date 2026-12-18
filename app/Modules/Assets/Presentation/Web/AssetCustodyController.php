@@ -12,6 +12,7 @@ use App\Modules\Assets\Infrastructure\Repositories\AssetLocationRepository;
 use App\Platform\Calendar\EthiopianCalendar;
 use App\Platform\I18n\Locale;
 use App\Platform\I18n\Translator;
+use App\Platform\Settings\Infrastructure\PlatformSettingsRepository;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -26,6 +27,7 @@ final class AssetCustodyController
         private readonly AssetCustodyRepository $custody,
         private readonly AssetLocationRepository $locations,
         private readonly ManageCustodyUseCase $useCase,
+        private readonly ?PlatformSettingsRepository $settings = null,
     ) {
     }
 
@@ -41,10 +43,13 @@ final class AssetCustodyController
         $preselectAssetId = max(0, (int) ($q['asset_id'] ?? 0));
         $returnTo = is_string($q['return_to'] ?? null) ? $q['return_to'] : '';
 
+        $defaultCond = $this->settings !== null ? $this->settings->load()->defaultCondition() : 'Good';
+
         return $this->render($response, $actor, $q, $panel, [
             'action_type' => $panel !== '' ? $panel : 'assign',
             'asset_id' => $preselectAssetId > 0 ? (string) $preselectAssetId : '',
             'handover_date_ec' => EthiopianCalendar::today()->formatStorage(),
+            'condition_label' => $defaultCond,
             'return_to' => $returnTo,
         ], [], 200);
     }
@@ -71,7 +76,10 @@ final class AssetCustodyController
         try {
             if ($action === 'record') {
                 $result = $this->useCase->recordMovement($body, $actor['id'], $actor['display_name']);
-                $this->ctx->flash('ok', Translator::text('assets.flash_custody_recorded', [
+                $flashKey = !empty($result['pending_approval'])
+                    ? 'assets.flash_transfer_requested'
+                    : 'assets.flash_custody_recorded';
+                $this->ctx->flash('ok', Translator::text($flashKey, [
                     'ref' => $result['reference_code'],
                     'code' => $result['asset_number'],
                 ]));
@@ -158,6 +166,7 @@ final class AssetCustodyController
                 'conditions' => MaintenanceWorkflow::CONDITIONS,
                 'formInput' => $formInput,
                 'errors' => $errors,
+                'requireTransferApproval' => $this->settings !== null && $this->settings->load()->requireTransferApproval(),
             ],
             $status,
             true,

@@ -40,8 +40,9 @@ $makeInitials = static function (string $name): string {
 $actorDisplay = trim($actorName) !== '' ? trim($actorName) : $t('assets.role_asset_manager');
 $initials = $makeInitials($actorDisplay);
 $fiscalYearLabel = $locEra($snapshot->fiscalYearLabel);
+$awaitingTotalCount = ($pendingApprovalsBadge ?? ($snapshot->awaitingCount + $snapshot->pendingInventoryCount));
 $pendingApprovalsCount = (!isset($navPerms) || !is_array($navPerms) || !empty($navPerms['approvals']))
-    ? $snapshot->awaitingCount
+    ? $awaitingTotalCount
     : 0;
 
 $nbvShareOfCost = Snap::percent($snapshot->totalNbvCents, $snapshot->totalCostCents);
@@ -139,10 +140,12 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                     </a>
                     <?php endif; ?>
 
-                    <span class="ad-btn ad-btn-secondary is-disabled" aria-disabled="true" title="<?= $te('assets.btn_purchase_request_title') ?>">
+                    <?php if ($dashCan('procurement_requests_create')): ?>
+                    <a class="ad-btn ad-btn-secondary" href="/asset/procurement/requests?panel=new">
                         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#shopping-cart"></use></svg>
                         <span><?= $te('assets.btn_purchase_request') ?></span>
-                    </span>
+                    </a>
+                    <?php endif; ?>
 
                     <?php if ($dashCan('register')): ?>
                     <a class="ad-btn ad-btn-ghost" href="/asset/register">
@@ -236,13 +239,23 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                             <svg aria-hidden="true"><use href="<?= $iconSprite ?>#clock"></use></svg>
                         </span>
                     </div>
+                    <?php $kpiAwaitingNum = $dashCan('approvals') ? $awaitingTotalCount : $snapshot->awaitingCount; ?>
                     <div class="ad-kpi-value">
-                        <strong><?= number_format($snapshot->awaitingCount) ?></strong>
-                        <span class="ad-kpi-unit"><?= $e($unit($snapshot->awaitingCount, 'assets.request_one', 'assets.request_many')) ?></span>
+                        <strong><?= number_format($kpiAwaitingNum) ?></strong>
+                        <span class="ad-kpi-unit"><?= $e($unit($kpiAwaitingNum, 'assets.request_one', 'assets.request_many')) ?></span>
                     </div>
                     <p class="ad-kpi-sub">
-                        <?php if ($awaitingSummaryText !== null): ?>
-                            <?= $e($awaitingSummaryText) ?>
+                        <?php
+                        $awaitSubBits = [];
+                        if ($awaitingSummaryText !== null) {
+                            $awaitSubBits[] = $awaitingSummaryText;
+                        }
+                        if ($snapshot->pendingInventoryCount > 0) {
+                            $awaitSubBits[] = $t('assets.kpi_awaiting_inv_sub', ['count' => number_format($snapshot->pendingInventoryCount)]);
+                        }
+                        ?>
+                        <?php if ($awaitSubBits !== []): ?>
+                            <?= $e(implode(' · ', $awaitSubBits)) ?>
                         <?php else: ?>
                             <?= $te('assets.kpi_awaiting_empty') ?>
                         <?php endif; ?>
@@ -305,7 +318,9 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
 
                     <footer class="ad-card-foot">
                         <span><?= $te('assets.cat_foot_note') ?></span>
-                        <span class="ad-inline-link is-disabled" aria-disabled="true"><?= $te('assets.link_asset_report') ?></span>
+                        <?php if ($dashCan('asset_reports')): ?>
+                            <a class="ad-inline-link" href="/asset/reports"><?= $te('assets.link_asset_report') ?></a>
+                        <?php endif; ?>
                     </footer>
                 </article>
 
@@ -424,8 +439,6 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                         <span><?= $te('assets.recent_foot_note') ?></span>
                         <?php if ($canNav('audit')): ?>
                             <a class="ad-inline-link" href="/asset/audit?tab=activity"><?= $te('assets.link_all_activity') ?></a>
-                        <?php else: ?>
-                            <span class="ad-inline-link is-disabled" aria-disabled="true"><?= $te('assets.link_all_activity') ?></span>
                         <?php endif; ?>
                     </footer>
                 </article>
@@ -433,8 +446,8 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                 <article class="ad-card ad-card-self">
                     <header class="ad-card-head ad-card-head-line">
                         <h2><?= $te('assets.kpi_awaiting') ?></h2>
-                        <span class="ad-pill <?= $snapshot->awaitingCount > 0 ? 'is-amber' : 'is-slate' ?>">
-                            <i aria-hidden="true"></i><?= number_format($snapshot->awaitingCount) ?> <?= $e($unit($snapshot->awaitingCount, 'assets.request_one', 'assets.request_many')) ?>
+                        <span class="ad-pill <?= $kpiAwaitingNum > 0 ? 'is-amber' : 'is-slate' ?>">
+                            <i aria-hidden="true"></i><?= number_format($kpiAwaitingNum) ?> <?= $e($unit($kpiAwaitingNum, 'assets.request_one', 'assets.request_many')) ?>
                         </span>
                     </header>
 
@@ -633,7 +646,9 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
 
                 <footer class="ad-card-foot">
                     <span><?= $te('assets.attention_foot') ?></span>
-                    <span class="ad-inline-link is-disabled" aria-disabled="true"><?= $te('assets.link_approval_inbox') ?></span>
+                    <?php if ($dashCan('approvals')): ?>
+                        <a class="ad-inline-link" href="/asset/approvals"><?= $te('assets.link_approval_inbox') ?></a>
+                    <?php endif; ?>
                 </footer>
             </section>
 <?php

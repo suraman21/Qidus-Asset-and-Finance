@@ -166,6 +166,11 @@ final class PermissionCatalog
             'label_key' => 'admin.perm_res_assets_numbering',
             'actions' => ['view'],
         ],
+        'assets:settings' => [
+            'domain' => 'business',
+            'label_key' => 'admin.perm_res_assets_settings',
+            'actions' => ['view', 'edit'],
+        ],
 
         // Inventory & Consumables (Business — PRD §5.3)
         'inventory:items' => [
@@ -267,6 +272,8 @@ final class PermissionCatalog
             ['assets:approvals', 'reject'],
             ['assets:approvals', 'cancel'],
             ['assets:numbering', 'view'],
+            ['assets:settings', 'view'],
+            ['assets:settings', 'edit'],
             ['inventory:items', 'view'],
             ['inventory:items', 'create'],
             ['inventory:items', 'edit'],
@@ -348,6 +355,7 @@ final class PermissionCatalog
             ['documents:files', 'view'],
             ['documents:files', 'upload'],
             ['documents:files', 'delete'],
+            ['assets:settings', 'view'],
         ],
         'storekeeper' => [
             ['assets:register', 'view'],
@@ -415,6 +423,7 @@ final class PermissionCatalog
             ['procurement:receipts', 'view'],
             ['documents:files', 'view'],
             ['documents:files', 'upload'],
+            ['assets:settings', 'view'],
         ],
         'department_staff' => [
             ['assets:register', 'view'],
@@ -451,6 +460,7 @@ final class PermissionCatalog
             ['procurement:orders', 'view'],
             ['procurement:receipts', 'view'],
             ['documents:files', 'view'],
+            ['assets:settings', 'view'],
         ],
         'management_viewer' => [
             ['assets:dashboard', 'view'],
@@ -469,6 +479,7 @@ final class PermissionCatalog
             ['procurement:orders', 'view'],
             ['procurement:receipts', 'view'],
             ['documents:files', 'view'],
+            ['assets:settings', 'view'],
         ],
         'finance_manager' => [],
         'finance_officer' => [],
@@ -617,6 +628,22 @@ final class PermissionCatalog
             ));
             if ($docs !== []) {
                 $out[$role] = $docs;
+            }
+        }
+        return $out;
+    }
+
+    /** @return array<string, list<array{0:string, 1:string}>> */
+    public static function v1100SettingsPoliciesByRole(): array
+    {
+        $out = [];
+        foreach (self::DEFAULT_POLICIES as $role => $policies) {
+            $settings = array_values(array_filter(
+                $policies,
+                static fn (array $pair): bool => $pair[0] === 'assets:settings',
+            ));
+            if ($settings !== []) {
+                $out[$role] = $settings;
             }
         }
         return $out;
