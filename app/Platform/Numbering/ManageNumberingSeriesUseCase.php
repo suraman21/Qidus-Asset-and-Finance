@@ -209,8 +209,7 @@ final class ManageNumberingSeriesUseCase
             /** @var array<string, list<string>> $prefixOwners */
             $prefixOwners = [];
             foreach ($proposed as $key => $vals) {
-                $isLocked = $current[$key]['last_issued_code'] !== null || $current[$key]['next_number'] > 1;
-                if (isset($errors[$key . '.prefix']) && !$isLocked) {
+                if (isset($errors[$key . '.prefix']) && !self::isPrefixLocked($currentByKey[$key])) {
                     continue;
                 }
                 if (!self::isValidPrefix($vals['prefix'])) {
