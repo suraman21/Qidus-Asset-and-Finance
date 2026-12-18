@@ -814,10 +814,15 @@ def main():
     })
     assert st == 403
 
-    # asset_manager approves PR #1; mirror shows it synced.
-    st, _, html_prd_am = request(asset, "/asset/procurement/requests/1")
+    # asset_manager logs back in and approves PR #1; mirror shows it synced.
+    am_proc = client()
+    _, _, html_aml = request(am_proc, "/login")
+    assert_redirect(request(am_proc, "/login", {
+        "_csrf": csrf(html_aml), "username": ASSET_USERNAME, "password": ASSET_PASSWORD,
+    }), "/asset/dashboard")
+    st, _, html_prd_am = request(am_proc, "/asset/procurement/requests/1")
     assert st == 200
-    assert_redirect(request(asset, "/asset/procurement/requests/1", {
+    assert_redirect(request(am_proc, "/asset/procurement/requests/1", {
         "_csrf": csrf(html_prd_am), "action": "decide_request", "decision": "approve", "decision_note": "Approved in E2E",
     }), "/asset/procurement/requests/1")
 
