@@ -50,8 +50,6 @@ final class DepartmentSettingsAndApprovalsTest extends TestCase
         $this->dropAll();
         $this->loadSchema('identity.sql');
         PlatformPolicyUpgrader::ensureAssetSchema($this->pdo);
-        PlatformPolicyUpgrader::ensureAssetV130Columns($this->pdo);
-        PlatformPolicyUpgrader::ensureLocationHierarchyColumns($this->pdo);
         PlatformPolicyUpgrader::ensureInventorySchema($this->pdo);
         PlatformPolicyUpgrader::ensureProcurementSchema($this->pdo);
         PlatformPolicyUpgrader::seedDefaultAssetSequences($this->pdo);
