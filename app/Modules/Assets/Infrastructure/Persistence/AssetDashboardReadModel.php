@@ -23,7 +23,14 @@ final class AssetDashboardReadModel
     {
     }
 
-    public function collect(?string $rawPeriod = null, ?DateTimeImmutable $nowUtc = null): AssetDashboardSnapshot
+    /**
+     * @param array{
+     *     include_inventory_adjustments?:bool,
+     *     include_inventory_stocktakes?:bool,
+     *     include_low_stock?:bool
+     * } $options
+     */
+    public function collect(?string $rawPeriod = null, ?DateTimeImmutable $nowUtc = null, array $options = []): AssetDashboardSnapshot
     {
         $period = AssetDashboardSnapshot::normalizePeriod($rawPeriod);
         $now = ($nowUtc ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('UTC'));
@@ -36,7 +43,7 @@ final class AssetDashboardReadModel
         $generatedEc = sprintf('%02d/%02d/%04d E.C. · %s', $ecNow['day'], $ecNow['month'], $ecNow['year'], $now->format('H:i'));
 
         try {
-            return $this->querySnapshot($period, $fiscalYearLabel, $generatedEc, $now, $ecNow);
+            return $this->querySnapshot($period, $fiscalYearLabel, $generatedEc, $now, $ecNow, $options);
         } catch (PDOException $error) {
             if (self::isMissingTable($error)) {
                 return new AssetDashboardSnapshot(
@@ -77,13 +84,21 @@ final class AssetDashboardReadModel
         }
     }
 
-    /** @param array{year:int,month:int,day:int} $ecNow */
+    /**
+     * @param array{year:int,month:int,day:int} $ecNow
+     * @param array{
+     *     include_inventory_adjustments?:bool,
+     *     include_inventory_stocktakes?:bool,
+     *     include_low_stock?:bool
+     * } $options
+     */
     private function querySnapshot(
         string $period,
         string $fiscalYearLabel,
         string $generatedEc,
         DateTimeImmutable $now,
         array $ecNow,
+        array $options = [],
     ): AssetDashboardSnapshot {
         // 1. Aggregate totals across non-disposed assets (retired stay until disposal is approved).
         $totals = $this->pdo->query(
@@ -323,6 +338,51 @@ final class AssetDashboardReadModel
             ];
         }
 
+        $pendingInventoryCount = 0;
+        if (!empty($options['include_inventory_adjustments']) && $this->tableExists('inventory_adjustments')) {
+            $pendingInventoryCount += (int) $this->pdo->query("SELECT COUNT(*) FROM inventory_adjustments WHERE status = 'pending'")->fetchColumn();
+        }
+        if (!empty($options['include_inventory_stocktakes']) && $this->tableExists('inventory_stocktakes')) {
+            $pendingInventoryCount += (int) $this->pdo->query("SELECT COUNT(*) FROM inventory_stocktakes WHERE status = 'submitted'")->fetchColumn();
+        }
+
+        $lowStockCount = 0;
+        $outOfStockCount = 0;
+        if (!empty($options['include_low_stock']) && $this->tableExists('inventory_items')) {
+            if ($this->tableExists('inventory_stock_balances')) {
+                $stockRow = $this->pdo->query(
+                    'SELECT
+                        COALESCE(SUM(CASE WHEN COALESCE(b.on_hand, 0) <= 0 THEN 1 ELSE 0 END), 0) AS out_of_stock,
+                        COALESCE(SUM(CASE WHEN i.min_stock_qty > 0 AND COALESCE(b.on_hand, 0) > 0 AND COALESCE(b.on_hand, 0) <= i.min_stock_qty THEN 1 ELSE 0 END), 0) AS low_stock
+                       FROM inventory_items i
+                  LEFT JOIN (
+                        SELECT item_id, SUM(on_hand_qty) AS on_hand
+                          FROM inventory_stock_balances
+                      GROUP BY item_id
+                  ) b ON b.item_id = i.id
+                      WHERE i.is_active = 1'
+                )->fetch(PDO::FETCH_ASSOC) ?: [];
+                $outOfStockCount = (int) ($stockRow['out_of_stock'] ?? 0);
+                $lowStockCount = (int) ($stockRow['low_stock'] ?? 0);
+            }
+        }
+
+        if ($outOfStockCount > 0 || $lowStockCount > 0) {
+            $parts = [];
+            if ($outOfStockCount > 0) {
+                $parts[] = $outOfStockCount . ($outOfStockCount === 1 ? ' item out of stock' : ' items out of stock');
+            }
+            if ($lowStockCount > 0) {
+                $parts[] = $lowStockCount . ($lowStockCount === 1 ? ' item below minimum stock' : ' items below minimum stock');
+            }
+            $attentionItems[] = [
+                'tone' => $outOfStockCount > 0 ? 'warn' : 'info',
+                'icon' => 'alert',
+                'title' => implode(' · ', $parts),
+                'detail' => 'Review stock balances in Inventory and initiate a purchase request or replenishment as needed.',
+            ];
+        }
+
         return new AssetDashboardSnapshot(
             schemaReady: true,
             period: $period,
@@ -350,7 +410,19 @@ final class AssetDashboardReadModel
             awaitingRequests: $awaitingRequests,
             pipelineAdditions: $pipelineAdditions,
             attentionItems: $attentionItems,
+            pendingInventoryCount: $pendingInventoryCount,
+            lowStockCount: $lowStockCount,
+            outOfStockCount: $outOfStockCount,
         );
+    }
+
+    private function tableExists(string $table): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT 1 FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :t LIMIT 1'
+        );
+        $stmt->execute([':t' => $table]);
+        return $stmt->fetchColumn() !== false;
     }
 
     /** @param array{year:int,month:int,day:int} $ecNow */

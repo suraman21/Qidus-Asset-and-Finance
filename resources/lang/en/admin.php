@@ -347,6 +347,7 @@ return [
   'perm_res_procurement_requests' => 'Purchase requests',
   'perm_res_procurement_orders' => 'Purchase orders',
   'perm_res_procurement_receipts' => 'Goods receipts (GRN)',
+    'perm_res_assets_settings' => 'Department settings',
     'perm_res_documents_files' => 'Document Centre & attachments',
 
     // Permission action labels

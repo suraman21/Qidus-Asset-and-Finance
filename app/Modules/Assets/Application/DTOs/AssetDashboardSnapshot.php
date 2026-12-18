@@ -91,6 +91,9 @@ final class AssetDashboardSnapshot
         public readonly array $awaitingRequests,
         public readonly array $pipelineAdditions,
         public readonly array $attentionItems,
+        public readonly int $pendingInventoryCount = 0,
+        public readonly int $lowStockCount = 0,
+        public readonly int $outOfStockCount = 0,
     ) {
     }
 

@@ -43,6 +43,7 @@ return [
     'table_aria' => 'የሪፖርት ዳታ ሰንጠረዥ',
     'meta_period' => 'የሪፖርት ጊዜ',
     'meta_generated_at' => 'የተዘጋጀበት ጊዜ (ዓ.ም.)',
+    'meta_organization' => 'ድርጅት',
     'meta_prepared_by' => 'ያዘጋጀው',
     'meta_filters' => 'ንቁ ማጣሪያዎች',
     'meta_filters_none' => 'የለም (ሁሉም የሚዛመዱ መዝገቦች)',

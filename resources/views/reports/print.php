@@ -80,10 +80,27 @@ if (!empty($def['supports_date_range'])) {
         <?php endif; ?>
     </div>
 
+    <?php
+    $orgId = is_array($orgIdentity ?? null) ? $orgIdentity : [];
+    $orgNameDisplay = trim((string) ($orgId['name'] ?? '')) !== ''
+        ? trim((string) $orgId['name'])
+        : \App\Platform\I18n\Translator::text('common.brand_name');
+    $orgDeptDisplay = trim((string) ($orgId['department'] ?? '')) !== ''
+        ? trim((string) $orgId['department'])
+        : \App\Platform\I18n\Translator::text('common.brand_asset_inventory');
+    $orgContactParts = array_values(array_filter([
+        trim((string) ($orgId['address'] ?? '')),
+        trim((string) ($orgId['phone'] ?? '')),
+        trim((string) ($orgId['email'] ?? '')),
+    ], static fn (string $v): bool => $v !== ''));
+    ?>
     <article class="ap-rpt-sheet">
         <header class="ap-rpt-sheet-hdr">
             <div>
-                <p class="ap-rpt-org"><?= $te('common.brand_name') ?> · <?= $te('common.brand_asset_inventory') ?></p>
+                <p class="ap-rpt-org"><?= $e($orgNameDisplay . ' · ' . $orgDeptDisplay) ?></p>
+                <?php if ($orgContactParts !== []): ?>
+                    <p class="ap-rpt-org-contact"><?= $e(implode(' · ', $orgContactParts)) ?></p>
+                <?php endif; ?>
                 <h1><?= $e($pageTitle) ?></h1>
                 <p class="ap-rpt-sheet-desc"><?= $te((string) $def['desc_key']) ?></p>
             </div>
@@ -167,7 +184,7 @@ if (!empty($def['supports_date_range'])) {
 
         <footer class="ap-rpt-sheet-foot">
             <span><?= $te('reports.print_row_summary', ['shown' => number_format(count($result->rows)), 'total' => number_format($result->total)]) ?></span>
-            <span><?= $te('common.brand_name') ?> · <?= $e($def['code']) ?></span>
+            <span><?= $e($orgNameDisplay . ' · ' . $def['code']) ?></span>
         </footer>
     </article>
 </body>

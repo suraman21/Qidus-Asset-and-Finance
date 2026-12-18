@@ -206,11 +206,12 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
             </a>
             <?php endif; ?>
 
-            <span class="ad-nav-link is-planned" aria-disabled="true">
+            <?php if ($canNav('settings')): ?>
+            <a class="ad-nav-link<?= $activeNav === 'settings' ? ' is-active' : '' ?>" href="/asset/settings"<?= $activeNav === 'settings' ? ' aria-current="page"' : '' ?>>
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#settings"></use></svg>
                 <span><?= $te('assets.nav_settings') ?></span>
-                <small><?= $te('common.soon') ?></small>
-            </span>
+            </a>
+            <?php endif; ?>
         </nav>
 
         <div class="ad-sidebar-footer">

@@ -4,6 +4,22 @@ declare(strict_types=1);
 
 return [
     'exact' => [
+        'Enter a whole number of months between 1 and 1,200.' => 'ከ 1 እስከ 1,200 ያለ ሙሉ ወር ቁጥር ያስገቡ።',
+        'Select a valid default asset condition.' => 'ትክክለኛ ነባሪ የንብረት ሁኔታ ይምረጡ።',
+        'Select a valid default depreciation method.' => 'ትክክለኛ ነባሪ የዋጋ እርጅና ስሌት ዘዴ ይምረጡ።',
+        'Enter a valid contact email address.' => 'ትክክለኛ የኢሜይል አድራሻ ያስገቡ።',
+        'Enter a valid contact phone number (digits, spaces, +, -, or parentheses).' => 'ትክክለኛ የስልክ ቁጥር ያስገቡ (አሃዞች፣ ክፍተቶች፣ +፣ - ወይም ቅንፎች)።',
+        'Organization name must be 160 characters or fewer.' => 'የድርጅቱ ስም ከ 160 ቁምፊዎች መብለጥ የለበትም።',
+        'Department name must be 160 characters or fewer.' => 'የክፍሉ ስም ከ 160 ቁምፊዎች መብለጥ የለበትም።',
+        'Address must be 200 characters or fewer.' => 'አድራሻው ከ 200 ቁምፊዎች መብለጥ የለበትም።',
+        'Contact phone must be 60 characters or fewer.' => 'የስልክ ቁጥሩ ከ 60 ቁምፊዎች መብለጥ የለበትም።',
+        'Contact email must be 160 characters or fewer.' => 'የኢሜይል አድራሻው ከ 160 ቁምፊዎች መብለጥ የለበትም።',
+        'Value exceeds the allowed maximum length.' => 'እሴቱ ከተፈቀደው ከፍተኛ ርዝመት በልጧል።',
+        'Transfer approval' => 'የዝውውር ማጽደቅ',
+        'Disposed or retired assets cannot be transferred.' => 'የተወገዱ ወይም ከአገልግሎት የወጡ ንብረቶችን ማዘዋወር አይቻልም።',
+        'The destination location is no longer active.' => 'መድረሻው ቦታ ከአሁን በኋላ ንቁ አይደለም።',
+        'Review stock balances in Inventory and initiate a purchase request or replenishment as needed.' => 'በክምችት ውስጥ ያሉትን ቀሪዎች ይገምግሙ እና እንደ አስፈላጊነቱ የግዥ ጥያቄ ወይም መሙያ ያስጀምሩ።',
+        'You do not have permission to view the approvals inbox.' => 'የማጽደቂያ ሳጥኑን የማየት ፈቃድ የለዎትም።',
         // WorkspaceHomeResolver
         'Go to user accounts' => 'ወደ ተጠቃሚ መለያዎች ሂድ',
         'Go to system overview' => 'ወደ ሥርዓት አጠቃላይ እይታ ሂድ',
@@ -312,6 +328,22 @@ return [
     ],
 
     'patterns' => [
+        [
+            'regex' => '/\AThis asset already has a pending transfer request \(([^)]+)\)\.\z/',
+            'replace' => 'ይህ ንብረት ቀድሞውኑ በመጠባበቅ ላይ ያለ የዝውውር ጥያቄ (:1) አለው።',
+        ],
+        [
+            'regex' => '/\A(\d+) items? out of stock · (\d+) items? below minimum stock\z/',
+            'replace' => ':1 ዕቃ(ዎች) ክምችታቸው አልቋል · :2 ዕቃ(ዎች) ከዝቅተኛ ክምችት በታች ናቸው',
+        ],
+        [
+            'regex' => '/\A(\d+) items? out of stock\z/',
+            'replace' => ':1 ዕቃ(ዎች) ክምችታቸው አልቋል',
+        ],
+        [
+            'regex' => '/\A(\d+) items? below minimum stock\z/',
+            'replace' => ':1 ዕቃ(ዎች) ከዝቅተኛ ክምችት በታች ናቸው',
+        ],
         [
             'regex' => '/\AEthiopian year must be between (\d+) and (\d+)\.\z/',
             'replace' => 'የኢትዮጵያ ዓመተ ምሕረት ከ:1 እስከ :2 መሆን አለበት።',

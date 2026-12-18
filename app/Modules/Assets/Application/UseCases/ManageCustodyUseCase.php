@@ -12,6 +12,7 @@ use App\Modules\Assets\Infrastructure\Repositories\AssetLocationRepository;
 use App\Platform\Audit\BusinessAuditWriter;
 use App\Platform\Calendar\EthiopianDate;
 use App\Platform\Numbering\SequenceNumberGenerator;
+use App\Platform\Settings\Infrastructure\PlatformSettingsRepository;
 use InvalidArgumentException;
 use PDO;
 use Throwable;
@@ -27,12 +28,13 @@ final class ManageCustodyUseCase
         private readonly AssetLocationRepository $locations,
         private readonly SequenceNumberGenerator $sequences,
         private readonly BusinessAuditWriter $audit,
+        private readonly ?PlatformSettingsRepository $settings = null,
     ) {
     }
 
     /**
      * @param array<string, mixed> $input
-     * @return array{id:int, reference_code:string, asset_number:string, action_type:string}
+     * @return array{id:int, reference_code:string, asset_number:string, action_type:string, pending_approval?:bool}
      */
     public function recordMovement(array $input, int $actorUserId, string $actorName): array
     {
@@ -163,6 +165,133 @@ final class ManageCustodyUseCase
             }
 
             $refCode = $this->sequences->reserve('CST', 1)[0];
+            assert($handoverDate instanceof EthiopianDate);
+
+            // AST-03: when department settings require approval before transfers take effect,
+            // enqueue a pending custody approval request without mutating the live asset record.
+            if ($actionType === 'transfer' && ($this->settings?->load()->requireTransferApproval() ?? false)) {
+                $dupStmt = $this->pdo->prepare(
+                    "SELECT reference_code FROM asset_requests
+                      WHERE asset_id = :asset_id AND request_type = 'custody' AND status = 'pending'
+                      LIMIT 1 FOR UPDATE"
+                );
+                $dupStmt->execute([':asset_id' => $assetId]);
+                $dupRef = $dupStmt->fetchColumn();
+                if (is_string($dupRef) && $dupRef !== '') {
+                    throw new AssetValidationException([
+                        'asset_id' => sprintf('This asset already has a pending transfer request (%s).', $dupRef),
+                    ]);
+                }
+
+                $fromLocName = null;
+                if ($fromLocationId !== null) {
+                    $fl = $this->locations->find($fromLocationId);
+                    $fromLocName = is_array($fl) ? (string) $fl['name'] : null;
+                }
+                $destLocName = is_array($toLocationRow) ? (string) $toLocationRow['name'] : $fromLocName;
+                $targetLabel = $finalCustodian ?? ($destLocName ?? 'Unassigned');
+                $reqTitle = sprintf('Transfer %s (%s) to %s', (string) $asset['asset_number'], (string) $asset['name'], $targetLabel);
+                $summaryParts = [];
+                if ($finalCustodian !== $fromCustodian) {
+                    $summaryParts[] = sprintf('Custodian: %s → %s', $fromCustodian ?? 'Unassigned', $finalCustodian ?? 'Unassigned');
+                }
+                if ($finalLocationId !== $fromLocationId) {
+                    $summaryParts[] = sprintf('Location: %s → %s', $fromLocName ?? 'None', $destLocName ?? 'None');
+                }
+                $payload = [
+                    'kind' => 'transfer_approval',
+                    'from_custodian_name' => $fromCustodian,
+                    'to_custodian_name' => $finalCustodian,
+                    'to_department' => $toDepartment,
+                    'from_location_id' => $fromLocationId,
+                    'from_location_name' => $fromLocName,
+                    'to_location_id' => $finalLocationId,
+                    'to_location_name' => $destLocName,
+                    'handover_date_ec' => $handoverDate->formatStorage(),
+                    'expected_return_date_ec' => $expectedDate?->formatStorage(),
+                    'condition_label' => $condition,
+                    'acknowledged_by' => $acknowledgedBy,
+                    'reason' => $reason,
+                    'notes' => $notes,
+                    'issuing_user_id' => $actorUserId,
+                    'issuing_user_name' => mb_substr($actorName, 0, 160, 'UTF-8'),
+                ];
+                $insReq = $this->pdo->prepare(
+                    "INSERT INTO asset_requests (
+                        request_type, reference_code, asset_id, title, summary, reason,
+                        status, stage_label, is_urgent,
+                        requested_by_user_id, requested_by_name, submitted_at, payload_json
+                     ) VALUES (
+                        'custody', :ref, :asset_id, :title, :summary, :reason,
+                        'pending', 'Transfer approval', 0,
+                        :req_uid, :req_name, UTC_TIMESTAMP(6), :payload
+                     )"
+                );
+                $insReq->execute([
+                    ':ref' => $refCode,
+                    ':asset_id' => $assetId,
+                    ':title' => mb_substr($reqTitle, 0, 200, 'UTF-8'),
+                    ':summary' => mb_substr(implode(' · ', $summaryParts), 0, 500, 'UTF-8'),
+                    ':reason' => $reason !== null ? mb_substr($reason, 0, 255, 'UTF-8') : null,
+                    ':req_uid' => $actorUserId > 0 ? $actorUserId : null,
+                    ':req_name' => mb_substr($actorName, 0, 160, 'UTF-8'),
+                    ':payload' => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+                ]);
+                $requestId = (int) $this->pdo->lastInsertId();
+
+                $evStmt = $this->pdo->prepare(
+                    "INSERT INTO asset_events (
+                        asset_id, asset_number, event_type, title, reference_code,
+                        actor_user_id, actor_name, occurred_at
+                     ) VALUES (
+                        :asset_id, :asset_number, 'custody', :title, :ref,
+                        :actor_id, :actor_name, UTC_TIMESTAMP(6)
+                     )"
+                );
+                $evStmt->execute([
+                    ':asset_id' => $assetId,
+                    ':asset_number' => (string) $asset['asset_number'],
+                    ':title' => mb_substr(sprintf('Transfer requested (%s) to %s — awaiting approval', $refCode, $targetLabel), 0, 240, 'UTF-8'),
+                    ':ref' => $refCode,
+                    ':actor_id' => $actorUserId > 0 ? $actorUserId : null,
+                    ':actor_name' => mb_substr($actorName, 0, 160, 'UTF-8'),
+                ]);
+
+                $this->audit->record(
+                    'assets',
+                    $actorUserId,
+                    $actorName,
+                    'asset.transfer_requested',
+                    'asset_request',
+                    $requestId,
+                    $refCode,
+                    sprintf('Requested transfer of %s (%s) to %s pending approval.', (string) $asset['asset_number'], $refCode, $targetLabel),
+                    [
+                        'custodian_name' => $fromCustodian,
+                        'location_id' => $fromLocationId,
+                        'condition_label' => $asset['condition_label'],
+                    ],
+                    [
+                        'to_custodian_name' => $finalCustodian,
+                        'to_location_id' => $finalLocationId,
+                        'condition_label' => $condition,
+                        'handover_date_ec' => $handoverDate->formatStorage(),
+                        'status' => 'pending',
+                    ],
+                );
+
+                if ($startedTx) {
+                    $this->pdo->commit();
+                }
+
+                return [
+                    'id' => $requestId,
+                    'reference_code' => $refCode,
+                    'asset_number' => (string) $asset['asset_number'],
+                    'action_type' => 'transfer',
+                    'pending_approval' => true,
+                ];
+            }
 
             // Mark any prior active custody record as superseded without modifying its historical fields.
             $closePrior = $this->pdo->prepare(
@@ -171,7 +300,6 @@ final class ManageCustodyUseCase
             $closePrior->execute([':asset_id' => $assetId]);
 
             $isCurrent = $actionType === 'return' ? 0 : 1;
-            assert($handoverDate instanceof EthiopianDate);
 
             $insert = $this->pdo->prepare(
                 'INSERT INTO asset_custody_records (

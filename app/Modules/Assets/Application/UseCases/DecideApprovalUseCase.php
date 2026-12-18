@@ -169,6 +169,129 @@ final class DecideApprovalUseCase
                         $sideEffects = ['maintenance_status_from' => $mCur, 'maintenance_status_to' => $mNext];
                     }
                 }
+            } elseif ($reqType === 'custody' && $cleanDecision === 'approve' && $assetId !== null && is_string($req['payload_json'] ?? null)) {
+                $payload = json_decode((string) $req['payload_json'], true);
+                if (is_array($payload) && ($payload['kind'] ?? null) === 'transfer_approval') {
+                    $aStmt = $this->pdo->prepare(
+                        'SELECT id, asset_number, status, custodian_name, location_id, condition_label
+                           FROM assets WHERE id = :id FOR UPDATE'
+                    );
+                    $aStmt->execute([':id' => $assetId]);
+                    $asset = $aStmt->fetch(PDO::FETCH_ASSOC);
+                    if (!is_array($asset)) {
+                        throw new AssetValidationException(['request' => 'Linked asset record was not found.']);
+                    }
+                    $curStatus = (string) $asset['status'];
+                    if ($curStatus === AssetStatusWorkflow::STATUS_DISPOSED || $curStatus === AssetStatusWorkflow::STATUS_RETIRED) {
+                        throw new AssetValidationException(['request' => 'Disposed or retired assets cannot be transferred.']);
+                    }
+
+                    $toLocationId = isset($payload['to_location_id']) && $payload['to_location_id'] !== null
+                        ? (int) $payload['to_location_id']
+                        : ($asset['location_id'] !== null ? (int) $asset['location_id'] : null);
+                    if ($toLocationId !== null) {
+                        $lStmt = $this->pdo->prepare('SELECT is_active FROM asset_locations WHERE id = :id LIMIT 1');
+                        $lStmt->execute([':id' => $toLocationId]);
+                        $locActive = $lStmt->fetchColumn();
+                        if ($locActive === false || (int) $locActive !== 1) {
+                            throw new AssetValidationException(['request' => 'The destination location is no longer active.']);
+                        }
+                    }
+
+                    $fromCustodian = $asset['custodian_name'] !== null ? (string) $asset['custodian_name'] : null;
+                    $fromLocationId = $asset['location_id'] !== null ? (int) $asset['location_id'] : null;
+                    $finalCustodian = isset($payload['to_custodian_name']) && is_string($payload['to_custodian_name']) && trim($payload['to_custodian_name']) !== ''
+                        ? trim($payload['to_custodian_name'])
+                        : $fromCustodian;
+                    $toDepartment = isset($payload['to_department']) && is_string($payload['to_department']) && trim($payload['to_department']) !== ''
+                        ? trim($payload['to_department'])
+                        : null;
+                    $cond = isset($payload['condition_label']) && is_string($payload['condition_label']) && in_array($payload['condition_label'], MaintenanceWorkflow::CONDITIONS, true)
+                        ? $payload['condition_label']
+                        : (string) ($asset['condition_label'] ?? 'Good');
+                    $hDateRaw = is_string($payload['handover_date_ec'] ?? null) ? $payload['handover_date_ec'] : EthiopianCalendar::today()->formatStorage();
+                    try {
+                        $hDate = EthiopianDate::parse($hDateRaw);
+                    } catch (InvalidArgumentException) {
+                        $hDate = EthiopianCalendar::today();
+                    }
+                    $expDate = is_string($payload['expected_return_date_ec'] ?? null) && $payload['expected_return_date_ec'] !== ''
+                        ? $payload['expected_return_date_ec']
+                        : null;
+                    $ackBy = is_string($payload['acknowledged_by'] ?? null) && trim($payload['acknowledged_by']) !== ''
+                        ? trim($payload['acknowledged_by'])
+                        : null;
+                    $reasonTxt = is_string($payload['reason'] ?? null) ? $payload['reason'] : (is_string($req['reason'] ?? null) ? $req['reason'] : null);
+                    $notesTxt = is_string($payload['notes'] ?? null) ? $payload['notes'] : null;
+                    $issuerId = isset($payload['issuing_user_id']) ? (int) $payload['issuing_user_id'] : ($requestedById ?? $actorUserId);
+                    $issuerName = is_string($payload['issuing_user_name'] ?? null) && $payload['issuing_user_name'] !== ''
+                        ? mb_substr($payload['issuing_user_name'], 0, 160, 'UTF-8')
+                        : mb_substr((string) ($req['requested_by_name'] ?? $actorName), 0, 160, 'UTF-8');
+
+                    $this->pdo->prepare(
+                        'UPDATE asset_custody_records SET is_current = 0 WHERE asset_id = :asset_id AND is_current = 1'
+                    )->execute([':asset_id' => $assetId]);
+
+                    $insCust = $this->pdo->prepare(
+                        'INSERT INTO asset_custody_records (
+                            reference_code, asset_id, action_type,
+                            from_custodian_name, to_custodian_name, to_department,
+                            from_location_id, to_location_id,
+                            handover_date_ec, handover_year, handover_month, handover_day,
+                            expected_return_date_ec, condition_label,
+                            acknowledged_by, acknowledged_at,
+                            issuing_user_id, issuing_user_name, reason, notes, is_current, created_at
+                         ) VALUES (
+                            :ref, :asset_id, \'transfer\',
+                            :from_cust, :to_cust, :to_dept,
+                            :from_loc, :to_loc,
+                            :h_date, :h_year, :h_month, :h_day,
+                            :exp_date, :cond,
+                            :ack_by, ' . ($ackBy !== null ? 'UTC_TIMESTAMP(6)' : 'NULL') . ',
+                            :issuer_id, :issuer_name, :reason, :notes, 1, UTC_TIMESTAMP(6)
+                         )'
+                    );
+                    $insCust->execute([
+                        ':ref' => $refCode,
+                        ':asset_id' => $assetId,
+                        ':from_cust' => $fromCustodian,
+                        ':to_cust' => $finalCustodian,
+                        ':to_dept' => $toDepartment,
+                        ':from_loc' => $fromLocationId,
+                        ':to_loc' => $toLocationId,
+                        ':h_date' => $hDate->formatStorage(),
+                        ':h_year' => $hDate->year,
+                        ':h_month' => $hDate->month,
+                        ':h_day' => $hDate->day,
+                        ':exp_date' => $expDate,
+                        ':cond' => $cond,
+                        ':ack_by' => $ackBy,
+                        ':issuer_id' => $issuerId > 0 ? $issuerId : null,
+                        ':issuer_name' => $issuerName,
+                        ':reason' => $reasonTxt !== null ? mb_substr($reasonTxt, 0, 255, 'UTF-8') : null,
+                        ':notes' => $notesTxt !== null ? mb_substr($notesTxt, 0, 2000, 'UTF-8') : null,
+                    ]);
+                    $custodyRecordId = (int) $this->pdo->lastInsertId();
+
+                    $this->pdo->prepare(
+                        'UPDATE assets SET custodian_name = :custodian, location_id = :location_id, condition_label = :cond WHERE id = :id'
+                    )->execute([
+                        ':custodian' => $finalCustodian,
+                        ':location_id' => $toLocationId,
+                        ':cond' => $cond,
+                        ':id' => $assetId,
+                    ]);
+
+                    $assetNumber = (string) $asset['asset_number'];
+                    $sideEffects = [
+                        'custody_record_id' => $custodyRecordId,
+                        'from_custodian_name' => $fromCustodian,
+                        'to_custodian_name' => $finalCustodian,
+                        'from_location_id' => $fromLocationId,
+                        'to_location_id' => $toLocationId,
+                        'condition_label' => $cond,
+                    ];
+                }
             } elseif ($reqType === 'purchase' && is_string($req['payload_json'] ?? null) && str_contains((string) $req['payload_json'], 'purchase_request_id')) {
                 $prStmt = $this->pdo->prepare(
                     'SELECT id, status FROM procurement_requests WHERE request_number = :ref FOR UPDATE'

@@ -1299,6 +1299,140 @@ def main():
     assert_strict_csp_html(html_pam, "/asset/reports/asset-register/print [am]", h_pam)
     assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_ram), "locale": "en", "next": "/asset/reports"}), "/asset/reports")
 
+    # --- PR #25: Department Settings (v1.10.0), AST-03 Transfer Approval & Unified Approvals ---
+    st_sanon, h_sanon, _ = request(anon, "/asset/settings")
+    assert st_sanon == 303 and "/login" in h_sanon.get("Location", ""), (st_sanon, h_sanon)
+    assert request(admin, "/asset/settings")[0] == 403
+    assert request(stk, "/asset/settings")[0] == 403
+    assert request(proc, "/asset/settings")[0] == 403
+
+    for label, cli in (("aud", aud), ("inv", inv)):
+        st_ro, h_ro, html_ro = request(cli, "/asset/settings")
+        assert st_ro == 200 and "read-only access" in html_ro, (label, st_ro)
+        assert "Save settings" not in html_ro, label
+        assert_strict_csp_html(html_ro, f"/asset/settings [{label}]", h_ro)
+        assert request(cli, "/asset/settings", {"_csrf": "ignored", "org_name": "Blocked"})[0] == 403
+
+    st_set, h_set, html_set = request(am_proc, "/asset/settings")
+    assert st_set == 200 and "Department settings" in html_set and "Locked platform governance" in html_set
+    assert "is-planned" not in html_set, "All Asset sidebar items must now be active"
+    assert 'href="/asset/settings"' in html_set
+    assert_strict_csp_html(html_set, "/asset/settings [am]", h_set)
+
+    # Dashboard polish: zero disabled buttons/links; procurement, reports, and approvals links are active.
+    st_dash, h_dash, html_dash = request(am_proc, "/asset/dashboard")
+    assert st_dash == 200
+    assert "is-disabled" not in html_dash, "Dashboard must not retain disabled placeholder controls"
+    assert "is-planned" not in html_dash
+    assert 'href="/asset/procurement/requests?panel=new"' in html_dash
+    assert 'href="/asset/reports"' in html_dash
+    assert 'href="/asset/approvals"' in html_dash
+    assert_strict_csp_html(html_dash, "/asset/dashboard [polished]", h_dash)
+
+    # Invalid email returns 422 with inline error.
+    st_bad, _, html_bad_s = request(am_proc, "/asset/settings", {
+        "_csrf": csrf(html_set),
+        "org_email": "not-an-email",
+        "default_condition": "Good",
+        "default_useful_life_months": "60",
+        "default_depreciation_method": "straight_line",
+    })
+    assert st_bad == 422 and "valid contact email" in html_bad_s, st_bad
+
+    # Save valid settings + org identity + AST-03 transfer approval + enforced maintenance approval.
+    valid_settings = {
+        "_csrf": csrf(html_bad_s),
+        "org_name": "Qidus Test Org",
+        "org_department_name": "Property Unit",
+        "org_address": "Bole, Addis Ababa",
+        "org_phone": "+251 11 555 0199",
+        "org_email": "assets@qidus.example",
+        "require_transfer_approval": "1",
+        "default_maintenance_approval": "0",
+        "enforce_maintenance_approval": "1",
+        "default_condition": "Fair",
+        "default_useful_life_months": "84",
+        "default_depreciation_method": "none",
+        "low_stock_alert_enabled": "1",
+    }
+    assert_redirect(request(am_proc, "/asset/settings", valid_settings), "/asset/settings")
+    st_set2, _, html_set2 = request(am_proc, "/asset/settings")
+    assert st_set2 == 200 and "Saved " in html_set2 and "Qidus Test Org" in html_set2 and "Property Unit" in html_set2
+
+    # Unchanged re-save reports no changes and audit trail captures settings.updated.
+    valid_settings["_csrf"] = csrf(html_set2)
+    valid_settings["default_maintenance_approval"] = "1"
+    assert_redirect(request(am_proc, "/asset/settings", valid_settings), "/asset/settings")
+    _, _, html_set3 = request(am_proc, "/asset/settings")
+    assert "No changes were made" in html_set3
+    st_sau, _, html_sau = request(am_proc, "/asset/audit?module=assets&entity_type=setting")
+    assert st_sau == 200 and "settings.updated" in html_sau and "DEPT-SETTINGS" in html_sau
+
+    # Organization identity flows to report preview and print sheet; defaults flow to new asset & maintenance forms.
+    _, _, html_rshow = request(am_proc, "/asset/reports/asset-register")
+    assert "Qidus Test Org" in html_rshow and "Property Unit" in html_rshow
+    st_rprn, h_rprn, html_rprn = request(am_proc, "/asset/reports/asset-register/print")
+    assert st_rprn == 200 and "Qidus Test Org" in html_rprn and "Bole, Addis Ababa" in html_rprn
+    assert_strict_csp_html(html_rprn, "/asset/reports/asset-register/print [org]", h_rprn)
+
+    _, _, html_new_a = request(am_proc, "/asset/register/new")
+    assert 'value="84"' in html_new_a and 'value="Fair" selected' in html_new_a and 'value="none" selected' in html_new_a
+    _, _, html_mnt_c = request(am_proc, "/asset/maintenance?panel=create")
+    assert "Required by policy" in html_mnt_c
+
+    # AST-03 transfer approval: submitting queues pending transfer without mutating asset, then approval completes it.
+    st_ct, _, html_ct = request(am_proc, "/asset/custody?panel=transfer")
+    assert st_ct == 200 and "Department policy requires approval for transfers" in html_ct and "Submit transfer for approval" in html_ct
+    m_tr_asset = re.search(r'<select id="c-asset"[^>]*>.*?<option value="(\d+)"', html_ct, re.S)
+    assert m_tr_asset, "Expected selectable asset for transfer approval E2E"
+    tr_asset_id = m_tr_asset.group(1)
+    assert_redirect(request(am_proc, "/asset/custody", {
+        "_csrf": csrf(html_ct),
+        "action": "record",
+        "action_type": "transfer",
+        "asset_id": tr_asset_id,
+        "to_custodian_name": "E2E Pending Custodian",
+        "handover_date_ec": "10/04/2019",
+        "condition_label": "Fair",
+        "reason": "AST-03 E2E policy test",
+    }), "/asset/custody")
+    _, _, html_ct_after = request(am_proc, "/asset/custody")
+    assert "submitted to Approvals" in html_ct_after
+    _, _, html_item_pre = request(am_proc, f"/asset/items/{tr_asset_id}")
+    assert "E2E Pending Custodian" not in html_item_pre, "Asset must not move before transfer approval"
+
+    st_ap_am, h_ap_am, html_ap_am = request(am_proc, "/asset/approvals?type=custody&status=pending")
+    assert st_ap_am == 200 and "E2E Pending Custodian" in html_ap_am
+    assert_strict_csp_html(html_ap_am, "/asset/approvals [custody]", h_ap_am)
+    m_req_id = re.search(r'panel=decide(?:&amp;|&)id=(\d+)', html_ap_am)
+    assert m_req_id, "Expected pending transfer request decide link"
+    tr_req_id = m_req_id.group(1)
+    st_apd, h_apd, html_apd = request(am_proc, f"/asset/approvals?panel=decide&id={tr_req_id}")
+    assert st_apd == 200 and "Custodian change" in html_apd and "E2E Pending Custodian" in html_apd
+    assert_strict_csp_html(html_apd, f"/asset/approvals?panel=decide&id={tr_req_id}", h_apd)
+    assert_redirect(request(am_proc, "/asset/approvals", {
+        "_csrf": csrf(html_apd),
+        "request_id": tr_req_id,
+        "decision": "approve",
+        "decision_note": "Approved AST-03 transfer in E2E.",
+    }), "/asset/approvals?status=all")
+    _, _, html_item_post = request(am_proc, f"/asset/items/{tr_asset_id}")
+    assert "E2E Pending Custodian" in html_item_post, "Approved transfer must update asset custodian"
+
+    # Unified approvals: inventory_manager can access its queues without seeing Fixed Assets requests; storekeeper stays 403.
+    st_inv_ap, h_inv_ap, html_inv_ap = request(inv, "/asset/approvals")
+    assert st_inv_ap == 200 and "Stock adjustments" in html_inv_ap and "Submitted stocktakes" in html_inv_ap
+    assert "Pending disposals" not in html_inv_ap
+    assert_strict_csp_html(html_inv_ap, "/asset/approvals [inv]", h_inv_ap)
+    assert request(stk, "/asset/approvals")[0] == 403
+
+    # Amharic locale roundtrip on /asset/settings.
+    assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_set3), "locale": "am", "next": "/asset/settings"}), "/asset/settings")
+    st_sam, h_sam, html_sam = request(am_proc, "/asset/settings")
+    assert st_sam == 200 and '<html lang="am">' in html_sam and "የክፍል ቅንብሮች" in html_sam
+    assert_strict_csp_html(html_sam, "/asset/settings [am]", h_sam)
+    assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_sam), "locale": "en", "next": "/asset/settings"}), "/asset/settings")
+
     # Self-reset invalidates the Super Administrator's current session too.
     status, _, html = request(admin, "/admin/users")
     token = csrf(html)

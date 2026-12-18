@@ -43,6 +43,24 @@ $baseQuery = [
     'type' => $typeFilter !== '' ? $typeFilter : null,
 ];
 $hasFilters = $search !== '' || $typeFilter !== '' || $statusFilter !== 'pending';
+$canViewAssetRequests = (bool) ($canViewAssetRequests ?? true);
+$canViewInvAdj = (bool) ($canViewInvAdj ?? false);
+$canApproveInvAdj = (bool) ($canApproveInvAdj ?? false);
+$canViewInvStk = (bool) ($canViewInvStk ?? false);
+$canApproveInvStk = (bool) ($canApproveInvStk ?? false);
+$canApproveProcReq = (bool) ($canApproveProcReq ?? false);
+$cross = is_array($crossModule ?? null) ? $crossModule : [
+    'adjustments_count' => 0,
+    'stocktakes_count' => 0,
+    'procurement_count' => 0,
+    'adjustments' => [],
+    'stocktakes' => [],
+    'procurement' => [],
+];
+$invPendingTotal = (int) $cross['adjustments_count'] + (int) $cross['stocktakes_count'];
+$crossPendingTotal = $invPendingTotal + (int) $cross['procurement_count'];
+$unifiedPendingTotal = ($canViewAssetRequests ? (int) $summary['pending'] : 0) + $crossPendingTotal;
+$showCrossQueues = $statusFilter === 'pending' || $statusFilter === 'all' || !$canViewAssetRequests;
 ?>
 
 <section class="ap-head">
@@ -114,6 +132,28 @@ $hasFilters = $search !== '' || $typeFilter !== '' || $statusFilter !== 'pending
                 <?php endif; ?>
                 <?php if ($decideRequest['amount_cents'] !== null): ?>
                     <div><dt><?= $te('assets.apr_field_amount') ?></dt><dd><?= $e(EtbMoney::ofMinor((int) $decideRequest['amount_cents'])->format()) ?> <?= $e($currency) ?></dd></div>
+                <?php endif; ?>
+                <?php if ((string) $decideRequest['request_type'] === 'custody' && is_string($decideRequest['payload_json'] ?? null)): ?>
+                    <?php $trPayload = json_decode((string) $decideRequest['payload_json'], true); ?>
+                    <?php if (is_array($trPayload) && ($trPayload['kind'] ?? null) === 'transfer_approval'): ?>
+                        <div>
+                            <dt><?= $te('assets.apr_tr_custodian') ?></dt>
+                            <dd><?= $e(($trPayload['from_custodian_name'] ?? '—') . ' → ' . ($trPayload['to_custodian_name'] ?? '—')) ?></dd>
+                        </div>
+                        <div>
+                            <dt><?= $te('assets.apr_tr_location') ?></dt>
+                            <dd><?= $e(($trPayload['from_location_name'] ?? '—') . ' → ' . ($trPayload['to_location_name'] ?? '—')) ?></dd>
+                        </div>
+                        <?php if (!empty($trPayload['to_department'])): ?>
+                            <div><dt><?= $te('assets.apr_tr_department') ?></dt><dd><?= $e((string) $trPayload['to_department']) ?></dd></div>
+                        <?php endif; ?>
+                        <?php if (!empty($trPayload['handover_date_ec'])): ?>
+                            <div><dt><?= $te('assets.apr_tr_handover') ?></dt><dd><?= $e(EthiopianCalendar::formatStoredDate((string) $trPayload['handover_date_ec'])) ?></dd></div>
+                        <?php endif; ?>
+                        <?php if (!empty($trPayload['condition_label'])): ?>
+                            <div><dt><?= $te('assets.apr_tr_condition') ?></dt><dd><?= $e($lookup('assets.cond_', (string) $trPayload['condition_label'])) ?></dd></div>
+                        <?php endif; ?>
+                    <?php endif; ?>
                 <?php endif; ?>
                 <?php if (!empty($decideRequest['reason'])): ?>
                     <div class="ap-dl-span"><dt><?= $te('assets.field_justification') ?></dt><dd><?= nl2br($e($decideRequest['reason']), false) ?></dd></div>
@@ -187,7 +227,7 @@ $hasFilters = $search !== '' || $typeFilter !== '' || $statusFilter !== 'pending
                 <?php
                 $docEntityType = 'disposal';
                 $docEntityId = (int) $decideRequest['id'];
-                $docReturnTo = '/asset/approvals?id=' . (int) $decideRequest['id'];
+                $docReturnTo = '/asset/approvals?panel=decide&id=' . (int) $decideRequest['id'];
                 $docItems = $disposalDocuments ?? [];
                 $docCanUpload = !empty($canUploadDocuments);
                 $docCanDelete = !empty($canDeleteDocuments);
@@ -204,26 +244,84 @@ $hasFilters = $search !== '' || $typeFilter !== '' || $statusFilter !== 'pending
 <section class="ap-kpi-band" aria-label="<?= $te('assets.apr_kpi_aria') ?>">
     <div class="ap-kpi-cell ap-kpi-hero">
         <span class="ap-kpi-label"><?= $te('assets.req_status_pending') ?></span>
-        <div class="ap-kpi-value"><?= number_format($summary['pending']) ?></div>
-        <span class="ap-kpi-sub"><?= $te('assets.urgent_count', ['count' => number_format($summary['urgent_pending'])]) ?></span>
+        <div class="ap-kpi-value"><?= number_format($unifiedPendingTotal) ?></div>
+        <span class="ap-kpi-sub">
+            <?php if ($canViewAssetRequests): ?>
+                <?= $te('assets.urgent_count', ['count' => number_format($summary['urgent_pending'])]) ?>
+                <?php if ($invPendingTotal > 0): ?>
+                    · <?= $te('assets.apr_kpi_inv_inline', ['count' => number_format($invPendingTotal)]) ?>
+                <?php endif; ?>
+            <?php else: ?>
+                <?= $te('assets.apr_kpi_queue_sub') ?>
+            <?php endif; ?>
+        </span>
     </div>
-    <div class="ap-kpi-cell">
-        <span class="ap-kpi-label"><?= $te('assets.apr_kpi_disposal') ?></span>
-        <div class="ap-kpi-value"><?= number_format($summary['pending_disposal']) ?></div>
-        <span class="ap-kpi-sub"><?= $te('assets.apr_kpi_mnt_sub', ['count' => number_format($summary['pending_maintenance'])]) ?></span>
-    </div>
-    <div class="ap-kpi-cell">
-        <span class="ap-kpi-label"><?= $te('assets.req_status_approved') ?></span>
-        <div class="ap-kpi-value"><?= number_format($summary['approved']) ?></div>
-        <span class="ap-kpi-sub"><?= $te('assets.apr_kpi_total_sub', ['count' => number_format($summary['total'])]) ?></span>
-    </div>
-    <div class="ap-kpi-cell">
-        <span class="ap-kpi-label"><?= $te('assets.req_status_rejected') ?></span>
-        <div class="ap-kpi-value"><?= number_format($summary['rejected']) ?></div>
-        <span class="ap-kpi-sub"><?= $te('assets.apr_kpi_cancelled_sub', ['count' => number_format($summary['cancelled'])]) ?></span>
-    </div>
+    <?php if ($canViewAssetRequests): ?>
+        <div class="ap-kpi-cell">
+            <span class="ap-kpi-label"><?= $te('assets.apr_kpi_disposal') ?></span>
+            <div class="ap-kpi-value"><?= number_format($summary['pending_disposal']) ?></div>
+            <span class="ap-kpi-sub"><?= $te('assets.apr_kpi_asset_mix', [
+                'mnt' => number_format($summary['pending_maintenance']),
+                'tr' => number_format($summary['pending_custody'] ?? 0),
+                'pr' => number_format($summary['pending_purchase'] ?? 0),
+            ]) ?></span>
+        </div>
+        <div class="ap-kpi-cell">
+            <span class="ap-kpi-label"><?= $te('assets.apr_kpi_inventory') ?></span>
+            <div class="ap-kpi-value"><?= number_format($invPendingTotal) ?></div>
+            <span class="ap-kpi-sub"><?= $te('assets.apr_kpi_inv_mix', [
+                'adj' => number_format((int) $cross['adjustments_count']),
+                'stk' => number_format((int) $cross['stocktakes_count']),
+            ]) ?></span>
+        </div>
+        <div class="ap-kpi-cell">
+            <span class="ap-kpi-label"><?= $te('assets.req_status_approved') ?></span>
+            <div class="ap-kpi-value"><?= number_format($summary['approved']) ?></div>
+            <span class="ap-kpi-sub"><?= $te('assets.apr_kpi_decided_sub', [
+                'rej' => number_format($summary['rejected']),
+                'can' => number_format($summary['cancelled']),
+            ]) ?></span>
+        </div>
+    <?php else: ?>
+        <?php if ($canViewInvAdj): ?>
+            <div class="ap-kpi-cell">
+                <span class="ap-kpi-label"><?= $te('assets.apr_q_adj_title') ?></span>
+                <div class="ap-kpi-value"><?= number_format((int) $cross['adjustments_count']) ?></div>
+                <span class="ap-kpi-sub"><?= $te('assets.req_status_pending') ?></span>
+            </div>
+        <?php endif; ?>
+        <?php if ($canViewInvStk): ?>
+            <div class="ap-kpi-cell">
+                <span class="ap-kpi-label"><?= $te('assets.apr_q_stk_title') ?></span>
+                <div class="ap-kpi-value"><?= number_format((int) $cross['stocktakes_count']) ?></div>
+                <span class="ap-kpi-sub"><?= $te('assets.apr_q_stk_submitted') ?></span>
+            </div>
+        <?php endif; ?>
+        <?php if ($canApproveProcReq): ?>
+            <div class="ap-kpi-cell">
+                <span class="ap-kpi-label"><?= $te('assets.apr_q_pr_title') ?></span>
+                <div class="ap-kpi-value"><?= number_format((int) $cross['procurement_count']) ?></div>
+                <span class="ap-kpi-sub"><?= $te('assets.apr_q_pr_submitted') ?></span>
+            </div>
+        <?php endif; ?>
+    <?php endif; ?>
 </section>
 
+<?php if (!$canViewAssetRequests): ?>
+    <section class="ap-card ap-mb-16" aria-label="<?= $te('assets.apr_list_aria') ?>">
+        <div class="ap-toolbar">
+            <form method="get" action="/asset/approvals" class="ap-filters">
+                <input type="search" name="q" value="<?= $e($search) ?>" placeholder="<?= $te('assets.apr_search_ph') ?>" class="ap-input ap-search-input" aria-label="<?= $te('assets.apr_search_ph') ?>">
+                <button type="submit" class="ad-btn ad-btn-secondary"><?= $te('common.apply') ?></button>
+                <?php if ($search !== ''): ?>
+                    <a class="ap-btn-sm" href="/asset/approvals"><?= $te('assets.apr_btn_clear') ?></a>
+                <?php endif; ?>
+            </form>
+        </div>
+    </section>
+<?php endif; ?>
+
+<?php if ($canViewAssetRequests): ?>
 <section class="ap-card" aria-label="<?= $te('assets.apr_list_aria') ?>">
     <div class="ap-toolbar">
         <form method="get" action="/asset/approvals" class="ap-filters">
@@ -327,3 +425,168 @@ $hasFilters = $search !== '' || $typeFilter !== '' || $statusFilter !== 'pending
         <?php endif; ?>
     <?php endif; ?>
 </section>
+<?php endif; ?>
+
+<?php if ($showCrossQueues && $canViewInvAdj && ($cross['adjustments'] !== [] || !$canViewAssetRequests)): ?>
+    <section class="ap-card ap-mt-16" aria-labelledby="apr-adj-hdr">
+        <header class="ap-card-head">
+            <div>
+                <h2 id="apr-adj-hdr"><?= $te('assets.apr_q_adj_title') ?></h2>
+                <p><?= $te('assets.apr_q_adj_sub') ?></p>
+            </div>
+            <span class="ap-pill <?= (int) $cross['adjustments_count'] > 0 ? 'ap-pill-warn' : 'ap-pill-muted' ?>"><?= number_format((int) $cross['adjustments_count']) ?></span>
+        </header>
+        <?php if ($cross['adjustments'] === []): ?>
+            <div class="ap-empty">
+                <p><?= $te('assets.apr_q_adj_empty') ?></p>
+            </div>
+        <?php else: ?>
+            <div class="ap-table-wrap">
+                <table class="ap-table">
+                    <thead>
+                        <tr>
+                            <th><?= $te('assets.apr_col_ref') ?></th>
+                            <th><?= $te('assets.apr_col_item') ?></th>
+                            <th><?= $te('assets.apr_col_qty') ?></th>
+                            <th><?= $te('assets.apr_col_location') ?></th>
+                            <th><?= $te('assets.apr_field_requester') ?></th>
+                            <th><?= $te('assets.apr_field_submitted') ?></th>
+                            <th><?= $te('common.actions') ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($cross['adjustments'] as $adj): ?>
+                            <?php $isSelfAdj = $canApproveInvAdj && (int) ($adj['requested_by_user_id'] ?? 0) === $actorId; ?>
+                            <tr>
+                                <td><span class="ap-code"><?= $e($adj['reference_code']) ?></span></td>
+                                <td>
+                                    <strong><?= $e($adj['item_code']) ?></strong> · <?= $e($adj['item_name']) ?>
+                                    <?php if ($isSelfAdj): ?>
+                                        <span class="ap-pill ap-pill-warn"><?= $te('assets.apr_self_badge') ?></span>
+                                    <?php endif; ?>
+                                </td>
+                                <td><?= $e(((string) $adj['direction'] === 'decrease' ? '−' : '+') . rtrim(rtrim((string) $adj['entered_qty'], '0'), '.') . ' ' . (string) $adj['entered_unit']) ?></td>
+                                <td><?= $e($adj['location_name'] ?? '—') ?></td>
+                                <td><?= $e($adj['requested_by_name'] ?? '—') ?></td>
+                                <td><?= $e(!empty($adj['submitted_at']) ? EthiopianCalendar::formatUtcTimestamp((string) $adj['submitted_at'], false) : EthiopianCalendar::formatStoredDate((string) ($adj['adjustment_date_ec'] ?? ''))) ?></td>
+                                <td>
+                                    <a class="ap-btn-sm" href="/asset/inventory/adjustments?decide=<?= (int) $adj['id'] ?>">
+                                        <?= $te($canApproveInvAdj ? 'assets.apr_btn_review' : 'assets.apr_btn_view') ?>
+                                    </a>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </section>
+<?php endif; ?>
+
+<?php if ($showCrossQueues && $canViewInvStk && ($cross['stocktakes'] !== [] || !$canViewAssetRequests)): ?>
+    <section class="ap-card ap-mt-16" aria-labelledby="apr-stk-hdr">
+        <header class="ap-card-head">
+            <div>
+                <h2 id="apr-stk-hdr"><?= $te('assets.apr_q_stk_title') ?></h2>
+                <p><?= $te('assets.apr_q_stk_sub') ?></p>
+            </div>
+            <span class="ap-pill <?= (int) $cross['stocktakes_count'] > 0 ? 'ap-pill-warn' : 'ap-pill-muted' ?>"><?= number_format((int) $cross['stocktakes_count']) ?></span>
+        </header>
+        <?php if ($cross['stocktakes'] === []): ?>
+            <div class="ap-empty">
+                <p><?= $te('assets.apr_q_stk_empty') ?></p>
+            </div>
+        <?php else: ?>
+            <div class="ap-table-wrap">
+                <table class="ap-table">
+                    <thead>
+                        <tr>
+                            <th><?= $te('assets.apr_col_ref') ?></th>
+                            <th><?= $te('assets.apr_col_title') ?></th>
+                            <th><?= $te('assets.apr_col_location') ?></th>
+                            <th><?= $te('assets.apr_col_count_date') ?></th>
+                            <th><?= $te('assets.apr_field_requester') ?></th>
+                            <th><?= $te('common.actions') ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($cross['stocktakes'] as $stk): ?>
+                            <?php $isSelfStk = $canApproveInvStk && (int) ($stk['created_by_user_id'] ?? 0) === $actorId; ?>
+                            <tr>
+                                <td><span class="ap-code"><?= $e($stk['reference_code']) ?></span></td>
+                                <td>
+                                    <?= $e($stk['title']) ?>
+                                    <?php if ($isSelfStk): ?>
+                                        <span class="ap-pill ap-pill-warn"><?= $te('assets.apr_self_badge') ?></span>
+                                    <?php endif; ?>
+                                </td>
+                                <td><?= $e($stk['location_name'] ?? '—') ?></td>
+                                <td><?= $e(EthiopianCalendar::formatStoredDate((string) ($stk['count_date_ec'] ?? ''))) ?></td>
+                                <td><?= $e($stk['created_by_name'] ?? '—') ?></td>
+                                <td>
+                                    <a class="ap-btn-sm" href="/asset/inventory/stocktakes?id=<?= (int) $stk['id'] ?>">
+                                        <?= $te($canApproveInvStk ? 'assets.apr_btn_review' : 'assets.apr_btn_view') ?>
+                                    </a>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </section>
+<?php endif; ?>
+
+<?php if ($showCrossQueues && $canApproveProcReq && ($cross['procurement'] !== [] || !$canViewAssetRequests)): ?>
+    <section class="ap-card ap-mt-16" aria-labelledby="apr-pr-hdr">
+        <header class="ap-card-head">
+            <div>
+                <h2 id="apr-pr-hdr"><?= $te('assets.apr_q_pr_title') ?></h2>
+                <p><?= $te('assets.apr_q_pr_sub') ?></p>
+            </div>
+            <span class="ap-pill <?= (int) $cross['procurement_count'] > 0 ? 'ap-pill-warn' : 'ap-pill-muted' ?>"><?= number_format((int) $cross['procurement_count']) ?></span>
+        </header>
+        <?php if ($cross['procurement'] === []): ?>
+            <div class="ap-empty">
+                <p><?= $te('assets.apr_q_pr_empty') ?></p>
+            </div>
+        <?php else: ?>
+            <div class="ap-table-wrap">
+                <table class="ap-table">
+                    <thead>
+                        <tr>
+                            <th><?= $te('assets.apr_col_ref') ?></th>
+                            <th><?= $te('assets.apr_col_title') ?></th>
+                            <th><?= $te('assets.apr_tr_department') ?></th>
+                            <th><?= $te('assets.apr_field_amount') ?></th>
+                            <th><?= $te('assets.apr_field_requester') ?></th>
+                            <th><?= $te('common.actions') ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($cross['procurement'] as $pr): ?>
+                            <?php $isSelfPr = (int) ($pr['requested_by_user_id'] ?? 0) === $actorId; ?>
+                            <tr>
+                                <td><span class="ap-code"><?= $e($pr['request_number']) ?></span></td>
+                                <td>
+                                    <?= $e($pr['title']) ?>
+                                    <?php if ($isSelfPr): ?>
+                                        <span class="ap-pill ap-pill-warn"><?= $te('assets.apr_self_badge') ?></span>
+                                    <?php endif; ?>
+                                </td>
+                                <td><?= $e($pr['requesting_department'] ?? '—') ?></td>
+                                <td><?= $e(EtbMoney::ofMinor((int) ($pr['estimated_total_cents'] ?? 0))->format()) ?> <?= $e($currency) ?></td>
+                                <td><?= $e($pr['requested_by_name'] ?? '—') ?></td>
+                                <td>
+                                    <a class="ap-btn-sm" href="/asset/procurement/requests/<?= (int) $pr['id'] ?>">
+                                        <?= $te('assets.apr_btn_review') ?>
+                                    </a>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </section>
+<?php endif; ?>

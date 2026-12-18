@@ -13,6 +13,7 @@ use App\Platform\Calendar\EthiopianCalendar;
 use App\Platform\Calendar\EthiopianDate;
 use App\Platform\Money\EtbMoney;
 use App\Platform\Numbering\SequenceNumberGenerator;
+use App\Platform\Settings\Infrastructure\PlatformSettingsRepository;
 use InvalidArgumentException;
 use PDO;
 use Throwable;
@@ -28,6 +29,7 @@ final class ManageMaintenanceUseCase
         private readonly AssetMaintenanceRepository $maintenance,
         private readonly SequenceNumberGenerator $sequences,
         private readonly BusinessAuditWriter $audit,
+        private readonly ?PlatformSettingsRepository $settings = null,
     ) {
     }
 
@@ -84,7 +86,8 @@ final class ManageMaintenanceUseCase
             }
         }
 
-        $requestApproval = !empty($input['request_approval']);
+        $enforceApproval = $this->settings !== null && $this->settings->load()->enforceMaintenanceApproval();
+        $requestApproval = $enforceApproval || !empty($input['request_approval']);
 
         if ($errors !== []) {
             throw new AssetValidationException($errors);

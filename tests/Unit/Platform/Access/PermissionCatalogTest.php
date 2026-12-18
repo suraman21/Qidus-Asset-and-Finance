@@ -63,7 +63,7 @@ final class PermissionCatalogTest extends TestCase
     {
         self::assertSame('active', PermissionCatalog::roleStatus('inventory_manager'));
         self::assertSame('active', PermissionCatalog::roleStatus('procurement_officer'));
-        self::assertCount(21, PermissionCatalog::RESOURCES);
+        self::assertCount(22, PermissionCatalog::RESOURCES);
         self::assertContains(['inventory:adjustments', 'approve'], PermissionCatalog::defaultPoliciesForRole('inventory_manager'));
         self::assertContains(['inventory:stocktakes', 'approve'], PermissionCatalog::defaultPoliciesForRole('inventory_manager'));
         self::assertNotContains(['inventory:adjustments', 'approve'], PermissionCatalog::defaultPoliciesForRole('storekeeper'));
@@ -83,7 +83,7 @@ final class PermissionCatalogTest extends TestCase
         self::assertContains(['procurement:requests', 'approve'], PermissionCatalog::defaultPoliciesForRole('department_head'));
         self::assertContains(['procurement:requests', 'edit'], PermissionCatalog::defaultPoliciesForRole('storekeeper'));
         self::assertNotContains(['procurement:orders', 'create'], PermissionCatalog::defaultPoliciesForRole('storekeeper'));
-        self::assertCount(74, PermissionCatalog::defaultPoliciesForRole('asset_manager'));
+        self::assertCount(76, PermissionCatalog::defaultPoliciesForRole('asset_manager'));
 
         $v190 = PermissionCatalog::v190DocumentPoliciesByRole();
         self::assertSame(17, array_sum(array_map('count', $v190)));
@@ -99,6 +99,19 @@ final class PermissionCatalogTest extends TestCase
         self::assertCount(3, $v190['inventory_manager']);
         self::assertCount(3, $v190['procurement_officer']);
         self::assertCount(22, PermissionCatalog::v170ProcurementPoliciesByRole()['procurement_officer']);
+
+        $v1100 = PermissionCatalog::v1100SettingsPoliciesByRole();
+        self::assertSame(6, array_sum(array_map('count', $v1100)));
+        self::assertCount(2, $v1100['asset_manager']);
+        self::assertSame([['assets:settings', 'view']], $v1100['inventory_manager']);
+        self::assertSame([['assets:settings', 'view']], $v1100['department_head']);
+        self::assertSame([['assets:settings', 'view']], $v1100['auditor']);
+        self::assertSame([['assets:settings', 'view']], $v1100['management_viewer']);
+        self::assertArrayNotHasKey('super_admin', $v1100);
+        self::assertArrayNotHasKey('org_admin', $v1100);
+        self::assertArrayNotHasKey('finance_manager', $v1100);
+        self::assertArrayNotHasKey('storekeeper', $v1100);
+        self::assertArrayNotHasKey('procurement_officer', $v1100);
     }
 
     public function testAssetManagerPoliciesMatchUpgraderConstant(): void

@@ -92,29 +92,99 @@ final class AssetWorkspaceContext
             || $this->authorizer->allows($actorId, self::SA_OVERVIEW_RESOURCE, 'view');
     }
 
+    /**
+     * Returns true when the caller may open the unified `/asset/approvals` inbox —
+     * either via `assets:approvals:view` or by holding a module approval decision right.
+     *
+     * @param callable(string, string): bool $allows
+     */
+    public static function canAccessApprovals(callable $allows): bool
+    {
+        return $allows('assets:approvals', 'view')
+            || $allows('inventory:adjustments', 'approve')
+            || $allows('inventory:stocktakes', 'approve')
+            || $allows('procurement:requests', 'approve');
+    }
+
+    /**
+     * Counts pending approval items visible to the caller across Fixed Assets (which
+     * includes mirrored Purchase Requests), Inventory adjustments, Inventory stocktakes,
+     * and any unmirrored submitted Purchase Requests without double-counting.
+     *
+     * @param callable(string, string): bool $allows
+     */
+    public static function unifiedPendingApprovalsCount(PDO $pdo, callable $allows): int
+    {
+        if (!self::canAccessApprovals($allows)) {
+            return 0;
+        }
+        try {
+            $total = 0;
+            $hasAssetMirror = $allows('assets:approvals', 'view') && self::hasTable($pdo, 'asset_requests');
+            if ($hasAssetMirror) {
+                $total += (int) $pdo->query("SELECT COUNT(*) FROM asset_requests WHERE status = 'pending'")->fetchColumn();
+            }
+            if (($allows('inventory:adjustments', 'view') || $allows('inventory:adjustments', 'approve')) && self::hasTable($pdo, 'inventory_adjustments')) {
+                $total += (int) $pdo->query("SELECT COUNT(*) FROM inventory_adjustments WHERE status = 'pending'")->fetchColumn();
+            }
+            if (($allows('inventory:stocktakes', 'view') || $allows('inventory:stocktakes', 'approve')) && self::hasTable($pdo, 'inventory_stocktakes')) {
+                $total += (int) $pdo->query("SELECT COUNT(*) FROM inventory_stocktakes WHERE status = 'submitted'")->fetchColumn();
+            }
+            if ($allows('procurement:requests', 'approve') && self::hasTable($pdo, 'procurement_requests')) {
+                if ($hasAssetMirror) {
+                    $total += (int) $pdo->query(
+                        "SELECT COUNT(*) FROM procurement_requests pr
+                          WHERE pr.status = 'submitted'
+                            AND NOT EXISTS (
+                                SELECT 1 FROM asset_requests ar
+                                 WHERE ar.request_type = 'purchase'
+                                   AND ar.reference_code = pr.request_number
+                                   AND ar.status = 'pending'
+                            )"
+                    )->fetchColumn();
+                } else {
+                    $total += (int) $pdo->query("SELECT COUNT(*) FROM procurement_requests WHERE status = 'submitted'")->fetchColumn();
+                }
+            }
+            return $total;
+        } catch (Throwable) {
+            return 0;
+        }
+    }
+
+    private static function hasTable(PDO $pdo, string $table): bool
+    {
+        $stmt = $pdo->prepare(
+            'SELECT 1 FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :t LIMIT 1'
+        );
+        $stmt->execute([':t' => $table]);
+        return $stmt->fetchColumn() !== false;
+    }
+
     /** @return array<string, bool> */
     public function navPermissions(int $actorId): array
     {
-        $invItems = $this->allows($actorId, 'inventory:items', 'view');
-        $invMovements = $this->allows($actorId, 'inventory:movements', 'view');
-        $invAdjustments = $this->allows($actorId, 'inventory:adjustments', 'view');
-        $invStocktakes = $this->allows($actorId, 'inventory:stocktakes', 'view');
-        $procRequests = $this->allows($actorId, 'procurement:requests', 'view');
-        $procOrders = $this->allows($actorId, 'procurement:orders', 'view');
-        $procReceipts = $this->allows($actorId, 'procurement:receipts', 'view');
-        $procSuppliers = $this->allows($actorId, 'procurement:suppliers', 'view');
-        $regView = $this->allows($actorId, 'assets:register', 'view');
-        $locView = $this->allows($actorId, 'assets:locations', 'view');
-        $appView = $this->allows($actorId, 'assets:approvals', 'view');
+        $allows = fn (string $res, string $act): bool => $this->allows($actorId, $res, $act);
+        $invItems = $allows('inventory:items', 'view');
+        $invMovements = $allows('inventory:movements', 'view');
+        $invAdjustments = $allows('inventory:adjustments', 'view');
+        $invStocktakes = $allows('inventory:stocktakes', 'view');
+        $procRequests = $allows('procurement:requests', 'view');
+        $procOrders = $allows('procurement:orders', 'view');
+        $procReceipts = $allows('procurement:receipts', 'view');
+        $procSuppliers = $allows('procurement:suppliers', 'view');
+        $regView = $allows('assets:register', 'view');
+        $locView = $allows('assets:locations', 'view');
+        $appView = $allows('assets:approvals', 'view');
         $assetReports = $regView || $locView || $appView;
         $anyReports = $assetReports || $invItems || $procRequests || $procOrders || $procReceipts;
         return [
-            'dashboard' => $this->allows($actorId, 'assets:dashboard', 'view'),
+            'dashboard' => $allows('assets:dashboard', 'view'),
             'register' => $regView,
-            'register_create' => $this->allows($actorId, 'assets:register', 'create'),
-            'categories' => $this->allows($actorId, 'assets:categories', 'view'),
-            'custody' => $this->allows($actorId, 'assets:custody', 'view'),
-            'maintenance' => $this->allows($actorId, 'assets:maintenance', 'view'),
+            'register_create' => $allows('assets:register', 'create'),
+            'categories' => $allows('assets:categories', 'view'),
+            'custody' => $allows('assets:custody', 'view'),
+            'maintenance' => $allows('assets:maintenance', 'view'),
             'inventory' => $invItems || $invMovements || $invAdjustments || $invStocktakes,
             'inventory_items' => $invItems,
             'inventory_movements' => $invMovements,
@@ -122,16 +192,18 @@ final class AssetWorkspaceContext
             'inventory_stocktakes' => $invStocktakes,
             'procurement' => $procRequests || $procOrders || $procReceipts || $procSuppliers,
             'procurement_requests' => $procRequests,
+            'procurement_requests_create' => $allows('procurement:requests', 'create'),
             'procurement_orders' => $procOrders,
             'procurement_receipts' => $procReceipts,
             'procurement_suppliers' => $procSuppliers,
             'locations' => $locView,
             'asset_reports' => $assetReports,
-            'approvals' => $appView,
+            'approvals' => self::canAccessApprovals($allows),
             'reports' => $anyReports,
-            'audit' => $this->allows($actorId, 'assets:audit', 'view'),
-            'documents' => $this->allows($actorId, 'documents:files', 'view'),
-            'numbering' => $this->allows($actorId, 'assets:numbering', 'view'),
+            'audit' => $allows('assets:audit', 'view'),
+            'documents' => $allows('documents:files', 'view'),
+            'numbering' => $allows('assets:numbering', 'view'),
+            'settings' => $allows('assets:settings', 'view'),
         ];
     }
 
@@ -184,8 +256,15 @@ final class AssetWorkspaceContext
             ->withHeader('Cache-Control', 'no-store, private');
     }
 
-    public function pendingApprovalsCount(): int
+    public function pendingApprovalsCount(?int $actorId = null): int
     {
+        $uid = $actorId ?? (int) ($_SESSION['user_id'] ?? 0);
+        if ($uid > 0) {
+            return self::unifiedPendingApprovalsCount(
+                $this->pdo,
+                fn (string $res, string $act): bool => $this->allows($uid, $res, $act),
+            );
+        }
         try {
             return (int) $this->pdo->query("SELECT COUNT(*) FROM asset_requests WHERE status = 'pending'")->fetchColumn();
         } catch (Throwable) {

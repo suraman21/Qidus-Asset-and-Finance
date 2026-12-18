@@ -1,4 +1,4 @@
-# RBAC Roles & Permission Matrix (Schema v1.9.0)
+# RBAC Roles & Permission Matrix (Schema v1.10.0)
 
 This document records the authoritative role catalog, permission boundaries, and default Casbin policies implemented in `App\Platform\Access\PermissionCatalog` and seeded by `PlatformPolicyUpgrader` / migrations `20261217000006_expand_rbac_roles_and_permissions.php`, `20261217000007_create_inventory_module.php`, `20261217000009_create_procurement_module.php`, `20261217000010_add_location_hierarchy.php`, and `20261217000011_create_documents_module.php`.
 
@@ -64,5 +64,15 @@ This document records the authoritative role catalog, permission boundaries, and
   - `super_admin`, `org_admin`, `finance_manager`, `accountant`, `finance_officer`, `cashier`, `finance_approver`: none (`0`, default-deny)
 - **Object-level parent-entity authorization (AC-19):** Holding `documents:files:view` alone does not expose attachments from modules the user cannot access. Every hub query, download, upload, and delete also checks the linked record type's parent permission (`DocumentCatalog::ENTITY_VIEW_PERMISSIONS` / `ENTITY_WRITE_PERMISSIONS`). General (`unlinked`) files are accessible to any user with `documents:files:*`.
 - **Audit retention lock:** Deleting an attachment linked to a `disposed` asset, an `approved` disposal request, or a `posted` goods receipt (GRN) is blocked server-side so historical evidence cannot be removed.
-- **Totals:** `21` registered resources; `asset_manager` has `74` default policies; `procurement_officer` has `25` default policies.
+- **Totals:** `22` registered resources; `asset_manager` has `76` default policies; `procurement_officer` has `25` default policies.
+
+## 7. Department Settings (v1.9.0 → v1.10.0, PRD §5.6, §7.2, §14, AST-03)
+
+- `assets:settings` → `view`, `edit`
+- **6 default policies across 5 active roles:**
+  - `asset_manager`: `view`, `edit` (2)
+  - `inventory_manager`, `department_head`, `auditor`, `management_viewer`: `view` (1 each, read-only)
+  - `storekeeper`, `department_staff`, `procurement_officer`, `super_admin`, `org_admin`, `finance_*`: none (`0`)
+- Persists strictly whitelisted organization identity, AST-03 transfer approval policy, maintenance approval defaults/enforcement, registration defaults, and dashboard low-stock alert flag in the shared `platform_settings` table. Locked platform governance rules (`OD-08`, `OD-15`, Ethiopian-only calendar, `ETB`) remain read-only. Every change writes an append-only `settings.updated` (`entity_type = 'setting'`) diff to `business_audit_events`.
+- **Unified approvals inbox (`/asset/approvals`):** Accessible to callers holding `assets:approvals:view` or any module decision right (`inventory:adjustments:approve`, `inventory:stocktakes:approve`, `procurement:requests:approve`). Each queue and the sidebar badge only display items permitted for the signed-in caller; `storekeeper` and `procurement_officer` remain excluded (`403`).
 

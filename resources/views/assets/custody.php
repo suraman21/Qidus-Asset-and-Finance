@@ -106,6 +106,13 @@ $formMode = in_array($panel, ['assign', 'transfer', 'return'], true) ? $panel : 
                 <input type="hidden" name="return_to" value="<?= $e($val('return_to')) ?>">
             <?php endif; ?>
 
+            <?php $transferNeedsApproval = $formMode === 'transfer' && !empty($requireTransferApproval); ?>
+            <?php if ($transferNeedsApproval): ?>
+                <div class="ap-flash ap-flash-info ap-mb-16" role="status">
+                    <?= $te('assets.cust_transfer_approval_notice') ?>
+                </div>
+            <?php endif; ?>
+
             <div class="ap-form-grid">
                 <div class="ap-field ap-form-span-2">
                     <label class="ap-label" for="c-asset"><?= $te('assets.field_asset') ?> <span class="ap-req">*</span></label>
@@ -212,7 +219,7 @@ $formMode = in_array($panel, ['assign', 'transfer', 'return'], true) ? $panel : 
             </div>
 
             <div class="ap-actions ap-mt-16">
-                <button type="submit" class="ad-btn ad-btn-primary"><?= $te('assets.cust_btn_submit') ?></button>
+                <button type="submit" class="ad-btn ad-btn-primary"><?= $te($transferNeedsApproval ? 'assets.cust_btn_submit_transfer_approval' : 'assets.cust_btn_submit') ?></button>
                 <a class="ad-btn ad-btn-secondary" href="/asset/custody"><?= $te('common.cancel') ?></a>
             </div>
         </form>

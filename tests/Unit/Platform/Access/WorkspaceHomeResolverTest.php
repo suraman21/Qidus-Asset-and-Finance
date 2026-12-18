@@ -31,6 +31,7 @@ final class WorkspaceHomeResolverTest extends TestCase
             || ($res === 'procurement:orders' && $act === 'view');
         $receiptsOnly = static fn(string $res, string $act): bool => $res === 'procurement:receipts' && $act === 'view';
         $auditOnly = static fn(string $res, string $act): bool => $res === 'assets:audit' && $act === 'view';
+        $settingsOnly = static fn(string $res, string $act): bool => $res === 'assets:settings' && $act === 'view';
         self::assertSame('/admin/roles', WorkspaceHomeResolver::resolvePath($rolesOnly));
         self::assertSame('/asset/register', WorkspaceHomeResolver::resolvePath($registerOnly));
         self::assertSame('/asset/locations', WorkspaceHomeResolver::resolvePath($locationsOnly));
@@ -38,6 +39,7 @@ final class WorkspaceHomeResolverTest extends TestCase
         self::assertSame('/asset/inventory', WorkspaceHomeResolver::resolvePath($invMgr));
         self::assertSame('/asset/procurement/receipts', WorkspaceHomeResolver::resolvePath($receiptsOnly));
         self::assertSame('/asset/audit', WorkspaceHomeResolver::resolvePath($auditOnly));
+        self::assertSame('/asset/settings', WorkspaceHomeResolver::resolvePath($settingsOnly));
 
         self::assertSame(['url' => '/admin/users', 'label' => 'Go to user accounts'], WorkspaceHomeResolver::resolveFallbackAction($sa));
         self::assertSame(['url' => '/asset/dashboard', 'label' => 'Go to asset dashboard'], WorkspaceHomeResolver::resolveFallbackAction($assetManager));

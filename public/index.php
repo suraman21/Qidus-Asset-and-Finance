@@ -499,22 +499,38 @@ if ($installed) {
     // Dedicated Asset & Inventory department workspace (/asset/* avoids colliding
     // with the public/assets/ static browser-asset directory; lazy-loaded to remain
     // resilient against stale Composer authoritative class maps on source-only deploys).
+    $loadSettingsRepo = static function () use ($projectRoot, $pdo): \App\Platform\Settings\Infrastructure\PlatformSettingsRepository {
+        static $repo = null;
+        if ($repo instanceof \App\Platform\Settings\Infrastructure\PlatformSettingsRepository) {
+            return $repo;
+        }
+        require_once $projectRoot . '/app/Platform/Settings/Domain/DepartmentSettingsCatalog.php';
+        require_once $projectRoot . '/app/Platform/Settings/Domain/SettingsSnapshot.php';
+        require_once $projectRoot . '/app/Platform/Settings/Infrastructure/PlatformSettingsRepository.php';
+        $repo = new \App\Platform\Settings\Infrastructure\PlatformSettingsRepository($pdo);
+        return $repo;
+    };
+
     $app->get('/asset', static fn($request, $response) => $response->withStatus(303)->withHeader('Location', WorkspaceHomeResolver::homePath($authorizer, (int)($_SESSION['user_id'] ?? 0))));
-    $app->get('/asset/dashboard', static function ($request, $response) use ($projectRoot, $pdo, $sessions, $guard, $authorizer) {
+    $app->get('/asset/dashboard', static function ($request, $response) use ($projectRoot, $pdo, $sessions, $guard, $authorizer, $loadSettingsRepo) {
+        require_once $projectRoot . '/app/Core/Security/AccessDeniedException.php';
         require_once $projectRoot . '/app/Modules/Assets/Application/DTOs/AssetDashboardSnapshot.php';
         require_once $projectRoot . '/app/Modules/Assets/Infrastructure/Persistence/AssetDashboardReadModel.php';
+        require_once $projectRoot . '/app/Modules/Assets/Presentation/Web/AssetWorkspaceContext.php';
         require_once $projectRoot . '/app/Modules/Assets/Presentation/Web/AssetDashboardController.php';
         $controller = new AssetDashboardController(
             $sessions,
             $guard,
             $authorizer,
             new AssetDashboardReadModel($pdo),
+            $pdo,
+            $loadSettingsRepo(),
         );
         return $controller->index($request, $response);
     });
 
     // Shared lazy-loader for Fixed Assets core routes (A-02..A-04, A-21, categories, numbering).
-    $loadAssetCore = static function () use ($projectRoot, $pdo, $sessions, $guard, $authorizer, $audit): array {
+    $loadAssetCore = static function () use ($projectRoot, $pdo, $sessions, $guard, $authorizer, $audit, $loadSettingsRepo): array {
         static $bag = null;
         if (is_array($bag)) {
             return $bag;
@@ -573,6 +589,7 @@ if ($installed) {
         $sequences = new \App\Platform\Numbering\SequenceNumberGenerator($pdo);
         $businessAudit = new \App\Platform\Audit\BusinessAuditWriter($pdo);
         $documentsRepo = new \App\Platform\Documents\Infrastructure\DocumentRepository($pdo);
+        $deptSettingsRepo = $loadSettingsRepo();
 
         $bag = [
             'register' => new \App\Modules\Assets\Presentation\Web\AssetRegisterController(
@@ -583,6 +600,7 @@ if ($installed) {
                 $sequences,
                 new \App\Modules\Assets\Application\UseCases\RegisterAssetsUseCase($pdo, $categories, $locations, $sequences, $businessAudit),
                 $audit,
+                $deptSettingsRepo,
             ),
             'detail' => new \App\Modules\Assets\Presentation\Web\AssetDetailController(
                 $ctx,
@@ -612,14 +630,16 @@ if ($installed) {
                 $ctx,
                 $custodyRepo,
                 $locations,
-                new \App\Modules\Assets\Application\UseCases\ManageCustodyUseCase($pdo, $locations, $sequences, $businessAudit),
+                new \App\Modules\Assets\Application\UseCases\ManageCustodyUseCase($pdo, $locations, $sequences, $businessAudit, $deptSettingsRepo),
+                $deptSettingsRepo,
             ),
             'maintenance' => new \App\Modules\Assets\Presentation\Web\AssetMaintenanceController(
                 $ctx,
                 $maintenanceRepo,
                 $custodyRepo,
-                new \App\Modules\Assets\Application\UseCases\ManageMaintenanceUseCase($pdo, $maintenanceRepo, $sequences, $businessAudit),
+                new \App\Modules\Assets\Application\UseCases\ManageMaintenanceUseCase($pdo, $maintenanceRepo, $sequences, $businessAudit, $deptSettingsRepo),
                 $documentsRepo,
+                $deptSettingsRepo,
             ),
             'approvals' => new \App\Modules\Assets\Presentation\Web\AssetApprovalController(
                 $ctx,
@@ -976,7 +996,7 @@ if ($installed) {
     $app->get('/asset/audit/export', static fn($req, $res) => $loadAuditCore()->export($req, $res));
 
     // Lazy-loader for Asset Department Reports & Exports (PRD §14).
-    $loadReportsCore = static function () use ($projectRoot, $pdo, $sessions, $guard, $authorizer, $audit): \App\Platform\Reports\Presentation\Web\ReportController {
+    $loadReportsCore = static function () use ($projectRoot, $pdo, $sessions, $guard, $authorizer, $audit, $loadSettingsRepo): \App\Platform\Reports\Presentation\Web\ReportController {
         static $controller = null;
         if ($controller instanceof \App\Platform\Reports\Presentation\Web\ReportController) {
             return $controller;
@@ -1004,7 +1024,7 @@ if ($installed) {
         $repo = new \App\Platform\Reports\Infrastructure\AssetReportRepository($pdo);
         $useCase = new \App\Platform\Reports\Application\RunAssetReportUseCase($repo);
         $businessAudit = new \App\Platform\Audit\BusinessAuditWriter($pdo);
-        $controller = new \App\Platform\Reports\Presentation\Web\ReportController($ctx, $repo, $useCase, $businessAudit, $audit);
+        $controller = new \App\Platform\Reports\Presentation\Web\ReportController($ctx, $repo, $useCase, $businessAudit, $audit, $loadSettingsRepo());
         return $controller;
     };
 
@@ -1012,6 +1032,35 @@ if ($installed) {
     $app->get('/asset/reports/{slug:[a-z0-9-]+}', static fn($req, $res, $args) => $loadReportsCore()->show($req, $res, $args));
     $app->get('/asset/reports/{slug:[a-z0-9-]+}/print', static fn($req, $res, $args) => $loadReportsCore()->printView($req, $res, $args));
     $app->get('/asset/reports/{slug:[a-z0-9-]+}/export', static fn($req, $res, $args) => $loadReportsCore()->export($req, $res, $args));
+
+    // Lazy-loader for Asset & Inventory Department Settings (PRD §5.6, §7.2, AST-03).
+    $loadSettingsCore = static function () use ($projectRoot, $pdo, $sessions, $guard, $authorizer, $loadSettingsRepo): \App\Platform\Settings\Presentation\Web\DepartmentSettingsController {
+        static $controller = null;
+        if ($controller instanceof \App\Platform\Settings\Presentation\Web\DepartmentSettingsController) {
+            return $controller;
+        }
+        $files = [
+            '/app/Core/Security/AccessDeniedException.php',
+            '/app/Platform/Calendar/EthiopianDate.php',
+            '/app/Platform/Calendar/EthiopianCalendar.php',
+            '/app/Platform/Audit/BusinessAuditWriter.php',
+            '/app/Platform/Settings/Application/SaveDepartmentSettingsUseCase.php',
+            '/app/Platform/Settings/Presentation/Web/DepartmentSettingsController.php',
+            '/app/Modules/Assets/Presentation/Web/AssetWorkspaceContext.php',
+        ];
+        foreach ($files as $rel) {
+            require_once $projectRoot . $rel;
+        }
+        $deptSettingsRepo = $loadSettingsRepo();
+        $ctx = new \App\Modules\Assets\Presentation\Web\AssetWorkspaceContext($pdo, $sessions, $guard, $authorizer);
+        $businessAudit = new \App\Platform\Audit\BusinessAuditWriter($pdo);
+        $useCase = new \App\Platform\Settings\Application\SaveDepartmentSettingsUseCase($pdo, $deptSettingsRepo, $businessAudit);
+        $controller = new \App\Platform\Settings\Presentation\Web\DepartmentSettingsController($ctx, $deptSettingsRepo, $useCase);
+        return $controller;
+    };
+
+    $app->get('/asset/settings', static fn($req, $res) => $loadSettingsCore()->index($req, $res));
+    $app->post('/asset/settings', static fn($req, $res) => $loadSettingsCore()->submit($req, $res));
 }
 
 $app->run();
