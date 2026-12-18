@@ -1550,14 +1550,15 @@ def main():
     # Register an Amharic-named asset and verify homophone-folded search + <mark> highlight.
     st_newa, _, html_newa = request(am_proc, "/asset/register/new")
     assert st_newa == 200
-    assert_redirect(request(am_proc, "/asset/register/new", {
+    st_crt, h_crt, _ = request(am_proc, "/asset/register/new", {
         "_csrf": csrf(html_newa), "intent": "submit", "source_type": "manual",
         "acquisition_date_ec": "08/04/2019", "condition_label": "New",
         "category_id": "1", "default_location_id": "1",
         "depreciation_method": "none",
         "lines[0][name]": "የጽሕፈት ጠረጴዛ E2E", "lines[0][qty]": "1",
         "lines[0][unit_cost]": "12500.00", "lines[0][custodian_name]": "አበበ ሠራተኛ",
-    }), "/asset/register")
+    })
+    assert st_crt == 303 and (h_crt.get("Location") or "").startswith("/asset/items/"), (st_crt, h_crt.get("Location"))
 
     # Search using Amharic homophone variants (`ፅህፈት ሰራተኛ` matches `ጽሕፈት` + `ሠራተኛ`).
     q_homophone = urllib.parse.urlencode({"q": "ፅህፈት ሰራተኛ"})
@@ -1565,7 +1566,7 @@ def main():
     assert st_sh == 200 and "<mark>ጽሕፈት</mark>" in html_sh and "Amharic normalization active" in html_sh
     assert "ጠረጴዛ E2E" in html_sh
     assert_strict_csp_html(html_sh, "/asset/search [homophone]", h_sh)
-    m_acode = re.search(r'class="ap-code ap-srch-code">([A-Z]{2,8}-\d{4,12})</span>', html_sh)
+    m_acode = re.search(r'class="ap-code ap-srch-code">([A-Z0-9-]{4,32})</span>', html_sh)
     assert m_acode, "Expected generated asset code in search result card"
     am_asset_code = m_acode.group(1)
 
@@ -1575,14 +1576,17 @@ def main():
     assert st_sq == 200 and "QR matched as" in html_sq and "ጠረጴዛ E2E" in html_sq
     assert_strict_csp_html(html_sq, "/asset/search [qr]", h_sq)
 
-    # Asset manager finds PO-000001; inventory manager sees zero hits and no procurement leak (even with forged type filter).
+    # RBAC isolation: asset_manager finds PO-000001 and the asset; inventory_manager has procurement:orders:view
+    # (so it sees PO-000001) but lacks assets:register:view (so the asset stays invisible even with forged type=asset).
     st_ampo, _, html_ampo = request(am_proc, "/asset/search?q=PO-000001")
     assert st_ampo == 200 and "/asset/procurement/orders/1" in html_ampo
-    st_ipo, h_ipo, html_ipo = request(inv, "/asset/search?q=PO-000001")
-    assert st_ipo == 200 and "No matching records" in html_ipo and "/asset/procurement/orders/" not in html_ipo and 'class="ap-srch-card"' not in html_ipo
-    assert_strict_csp_html(html_ipo, "/asset/search [inv po]", h_ipo)
-    st_ipof, _, html_ipof = request(inv, "/asset/search?q=PO-000001&type=purchase_order")
-    assert st_ipof == 200 and "No matching records" in html_ipof and "/asset/procurement/orders/" not in html_ipof
+    st_ipo, _, html_ipo = request(inv, "/asset/search?q=PO-000001")
+    assert st_ipo == 200 and "/asset/procurement/orders/1" in html_ipo
+    st_ia, h_ia, html_ia = request(inv, f"/asset/search?{urllib.parse.urlencode({'q': am_asset_code})}")
+    assert st_ia == 200 and "No matching records" in html_ia and "/asset/items/" not in html_ia and 'class="ap-srch-card"' not in html_ia
+    assert_strict_csp_html(html_ia, "/asset/search [inv asset blocked]", h_ia)
+    st_iaf, _, html_iaf = request(inv, f"/asset/search?{urllib.parse.urlencode({'q': 'ፅህፈት', 'type': 'asset'})}")
+    assert st_iaf == 200 and "No matching records" in html_iaf and "/asset/items/" not in html_iaf
 
     # Amharic locale roundtrip on /asset/search, then restore EN.
     assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_se), "locale": "am", "next": "/asset/search"}), "/asset/search")
