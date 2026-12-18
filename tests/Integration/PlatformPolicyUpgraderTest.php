@@ -342,6 +342,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
         PlatformPolicyUpgrader::upgradeIfNeeded($this->pdo, '1.0.0');
         $this->pdo->exec('DROP TABLE platform_settings');
         $this->pdo->exec("DELETE FROM casbin_rule WHERE ptype='p' AND v1='assets:settings'");
+        $this->pdo->exec("DELETE FROM casbin_rule WHERE ptype='p' AND v1='assets:numbering' AND v2='edit'");
         $this->pdo->exec("DELETE FROM casbin_rule WHERE ptype='p' AND v0='asset_manager' AND v1='assets:dashboard'");
         $this->pdo->exec("UPDATE installation_state SET schema_version='1.9.0' WHERE id=1");
 

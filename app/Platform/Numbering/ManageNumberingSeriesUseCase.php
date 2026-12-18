@@ -209,7 +209,11 @@ final class ManageNumberingSeriesUseCase
             /** @var array<string, list<string>> $prefixOwners */
             $prefixOwners = [];
             foreach ($proposed as $key => $vals) {
-                if (isset($errors[$key . '.prefix'])) {
+                $isLocked = $current[$key]['last_issued_code'] !== null || $current[$key]['next_number'] > 1;
+                if (isset($errors[$key . '.prefix']) && !$isLocked) {
+                    continue;
+                }
+                if (!self::isValidPrefix($vals['prefix'])) {
                     continue;
                 }
                 $norm = strtoupper($vals['prefix']);
@@ -220,7 +224,7 @@ final class ManageNumberingSeriesUseCase
                     continue;
                 }
                 foreach ($owners as $ownerKey) {
-                    if (isset($submittedKeys[$ownerKey])) {
+                    if (isset($submittedKeys[$ownerKey]) && !isset($errors[$ownerKey . '.prefix'])) {
                         $others = array_values(array_filter($owners, static fn (string $k): bool => $k !== $ownerKey));
                         $errors[$ownerKey . '.prefix'] = sprintf(
                             'Prefix %s is already used by series %s.',
