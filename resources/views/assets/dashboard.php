@@ -422,7 +422,11 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
 
                     <footer class="ad-card-foot">
                         <span><?= $te('assets.recent_foot_note') ?></span>
-                        <span class="ad-inline-link is-disabled" aria-disabled="true"><?= $te('assets.link_all_activity') ?></span>
+                        <?php if ($canNav('audit')): ?>
+                            <a class="ad-inline-link" href="/asset/audit?tab=activity"><?= $te('assets.link_all_activity') ?></a>
+                        <?php else: ?>
+                            <span class="ad-inline-link is-disabled" aria-disabled="true"><?= $te('assets.link_all_activity') ?></span>
+                        <?php endif; ?>
                     </footer>
                 </article>
 

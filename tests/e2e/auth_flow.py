@@ -1149,6 +1149,74 @@ def main():
     assert_strict_csp_html(html_dam, "/asset/documents [am]", h_dam)
     assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_dam), "locale": "en", "next": "/asset/documents"}), "/asset/documents")
 
+    # 13. Activity & Audit Viewer (/asset/audit, PRD §5.6, §12.2–§12.3).
+    # Unauthenticated -> 303 /login; super_admin & procurement_officer (no assets:audit:view) -> 403.
+    for audit_ep in ("/asset/audit", "/asset/audit?tab=activity", "/asset/audit/export", "/asset/audit/export?tab=activity"):
+        st_un, h_un, _ = request(anon, audit_ep)
+        assert st_un == 303 and h_un.get("Location") == "/login", ("anon", audit_ep, st_un)
+        st_sa, h_sa, _ = request(admin, audit_ep)
+        assert st_sa == 403 and (h_sa.get("X-Error-Code") or "").startswith("QIDUS-403-"), ("admin", audit_ep, st_sa)
+        st_pr, h_pr, _ = request(proc, audit_ep)
+        assert st_pr == 403 and (h_pr.get("X-Error-Code") or "").startswith("QIDUS-403-"), ("proc", audit_ep, st_pr)
+
+    # Auditor and Asset Manager can view /asset/audit under strict datepicker CSP, and security audit logs never leak.
+    for label, cli in (("aud", aud), ("am_proc", am_proc)):
+        st_au, h_au, html_au = request(cli, "/asset/audit")
+        assert st_au == 200 and "Activity &amp; Audit" in html_au, (label, st_au)
+        assert "identity.login.succeeded" not in html_au, f"Security audit leaked to {label}"
+        assert 'href="/asset/audit"' in html_au
+        assert_datepicker_csp_html(html_au, h_au, f"/asset/audit [{label}]")
+
+    # Dashboard shows active Activity & Audit & Document Centre links for Asset Manager, and live 'View all' timeline link.
+    st_db, _, html_db = request(am_proc, "/asset/dashboard")
+    assert st_db == 200 and 'href="/asset/audit"' in html_db and 'href="/asset/documents"' in html_db and 'href="/asset/audit?tab=activity"' in html_db
+
+    # Inspect before/after diff panel for an existing business audit row, and confirm unknown id returns 404.
+    m_insp = re.search(r'href="/asset/audit\?inspect=(\d+)"', html_au)
+    assert m_insp, "Expected at least one inspectable audit row on /asset/audit"
+    st_in, h_in, html_in = request(am_proc, f"/asset/audit?inspect={m_insp.group(1)}")
+    assert st_in == 200 and "Audit event details" in html_in and "Before / after field changes" in html_in
+    assert_datepicker_csp_html(html_in, h_in, "/asset/audit?inspect")
+    st_404, _, _ = request(am_proc, "/asset/audit?inspect=999999999")
+    assert st_404 == 404, st_404
+
+    # Asset activity timeline tab renders AST-000001 and obeys datepicker CSP.
+    st_ac, h_ac, html_ac = request(aud, "/asset/audit?tab=activity")
+    assert st_ac == 200 and "AST-000001" in html_ac and "Asset activity timeline" in html_ac
+    assert_datepicker_csp_html(html_ac, h_ac, "/asset/audit?tab=activity")
+
+    # Ethiopian date filter accepts a valid range and rejects reversed dates with an inline alert.
+    st_dr, h_dr, html_dr = request(am_proc, "/asset/audit?from_ec=01/01/2015&to_ec=30/12/2025")
+    assert st_dr == 200 and 'role="alert"' not in html_dr
+    st_rv, _, html_rv = request(am_proc, "/asset/audit?from_ec=10/04/2019&to_ec=01/04/2019")
+    assert st_rv == 200 and "Start date must be on or before end date." in html_rv
+    assert_redirect(request(am_proc, "/asset/audit/export?from_ec=10/04/2019&to_ec=01/04/2019"), "/asset/audit")
+
+    # Formula-safe CSV exports (audit trail & activity timeline) include UTF-8 BOM, headers, and nosniff, and are audit-logged.
+    st_ce, h_ce, body_ce = request(aud, "/asset/audit/export")
+    assert st_ce == 200 and "text/csv" in (h_ce.get("Content-Type") or "")
+    assert "qidus-audit-trail-" in (h_ce.get("Content-Disposition") or "") and "-ec.csv" in (h_ce.get("Content-Disposition") or "")
+    assert (h_ce.get("X-Content-Type-Options") or "").lower() == "nosniff"
+    assert "no-store" in (h_ce.get("Cache-Control") or "")
+    assert body_ce.startswith("\ufeff") and "Timestamp (E.C.)" in body_ce and "identity.login.succeeded" not in body_ce
+
+    st_ae, h_ae, body_ae = request(aud, "/asset/audit/export?tab=activity")
+    assert st_ae == 200 and "text/csv" in (h_ae.get("Content-Type") or "")
+    assert "qidus-asset-activity-" in (h_ae.get("Content-Disposition") or "")
+    assert body_ae.startswith("\ufeff") and "AST-000001" in body_ae
+
+    st_log, _, html_log = request(am_proc, "/asset/audit?operation=audit.exported")
+    assert st_log == 200 and "audit.exported" in html_log
+
+    # Amharic locale on /asset/audit and /asset/items/1?tab=audit deep-link, then restore EN.
+    assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_au), "locale": "am", "next": "/asset/audit"}), "/asset/audit")
+    st_aam, h_aam, html_aam = request(am_proc, "/asset/audit")
+    assert st_aam == 200 and '<html lang="am">' in html_aam and "እንቅስቃሴ እና ኦዲት" in html_aam
+    assert_datepicker_csp_html(html_aam, h_aam, "/asset/audit [am]")
+    assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_aam), "locale": "en", "next": "/asset/audit"}), "/asset/audit")
+    st_ad, _, html_ad = request(am_proc, "/asset/items/1?tab=audit")
+    assert st_ad == 200 and "Open full audit trail" in html_ad and "/asset/audit?inspect=" in html_ad
+
     # Self-reset invalidates the Super Administrator's current session too.
     status, _, html = request(admin, "/admin/users")
     token = csrf(html)

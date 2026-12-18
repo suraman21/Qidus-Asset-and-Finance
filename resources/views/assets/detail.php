@@ -511,6 +511,7 @@ $showApprovalsLink = (bool) ($canViewApprovals ?? true);
                 <h2><?= $te('assets.audit_title') ?></h2>
                 <p><?= $te('assets.audit_sub', ['code' => (string) $asset['asset_number']]) ?></p>
             </div>
+            <a class="ap-btn-sm" href="/asset/audit?q=<?= rawurlencode((string) $asset['asset_number']) ?>&amp;module=assets"><?= $te('assets.audit_open_viewer') ?></a>
         </header>
         <?php if ($auditRows === []): ?>
             <div class="ap-card-pad"><p class="ap-note-muted"><?= $te('assets.audit_empty') ?></p></div>
@@ -524,6 +525,7 @@ $showApprovalsLink = (bool) ($canViewApprovals ?? true);
                             <th><?= $te('assets.col_operation') ?></th>
                             <th><?= $te('assets.col_summary') ?></th>
                             <th><?= $te('assets.col_outcome') ?></th>
+                            <th><?= $te('common.actions') ?></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -534,6 +536,7 @@ $showApprovalsLink = (bool) ($canViewApprovals ?? true);
                                 <td><span class="ap-code"><?= $e($ar['operation']) ?></span></td>
                                 <td><?= $tm((string) $ar['summary']) ?></td>
                                 <td><span class="ap-pill ap-pill-<?= $ar['outcome'] === 'success' ? 'ok' : 'danger' ?>"><?= $e($lookup('common.outcome_', (string) $ar['outcome'])) ?></span></td>
+                                <td><a class="ap-btn-sm" href="/asset/audit?inspect=<?= (int) $ar['id'] ?>"><?= $te('assets.audit_inspect') ?></a></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

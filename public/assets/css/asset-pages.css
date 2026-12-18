@@ -1522,6 +1522,118 @@ a.ad-btn {
     margin-top: 12px;
 }
 
+/* ── Activity & Audit Viewer (PRD §5.6, §12) ─────────────────────────────── */
+.ap-audit-filter-form {
+    border-bottom: 1px solid var(--border-subtle, #e2e8f0);
+}
+.ap-audit-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 10px 12px;
+    align-items: end;
+}
+.ap-audit-filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+}
+.ap-audit-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.82rem;
+    color: var(--text-secondary, #475569);
+    cursor: pointer;
+    margin-left: 6px;
+}
+.ap-audit-meta {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 10px 16px;
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--border-subtle, #e2e8f0);
+    border-radius: 8px;
+    background: var(--surface-muted, #f8fafc);
+}
+.ap-audit-meta dt {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-secondary, #64748b);
+    margin: 0 0 3px;
+}
+.ap-audit-meta dd {
+    margin: 0;
+    font-size: 0.86rem;
+    color: var(--text-primary, #0f172a);
+}
+.ap-diff-heading {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+.ap-diff-note {
+    margin: 4px 0 0;
+    font-size: 0.8rem;
+}
+.ap-diff-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.78rem;
+    word-break: break-word;
+    white-space: pre-wrap;
+    max-width: 340px;
+}
+.ap-diff-row-added .ap-diff-after {
+    background: rgba(22, 163, 74, 0.08);
+}
+.ap-diff-row-removed .ap-diff-before {
+    background: rgba(220, 38, 38, 0.08);
+}
+.ap-diff-row-changed .ap-diff-before {
+    background: rgba(220, 38, 38, 0.06);
+}
+.ap-diff-row-changed .ap-diff-after {
+    background: rgba(22, 163, 74, 0.06);
+}
+.ap-audit-raw-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 12px;
+}
+.ap-audit-details {
+    border: 1px solid var(--border-subtle, #e2e8f0);
+    border-radius: 8px;
+    padding: 8px 12px;
+    background: var(--surface-muted, #f8fafc);
+}
+.ap-audit-details summary {
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-primary, #0f172a);
+}
+.ap-audit-json {
+    margin: 8px 0 0;
+    padding: 10px;
+    border-radius: 6px;
+    background: #0f172a;
+    color: #e2e8f0;
+    font-size: 0.74rem;
+    line-height: 1.45;
+    overflow-x: auto;
+    max-height: 320px;
+}
+.ap-row-highlight {
+    background: rgba(37, 99, 235, 0.06);
+}
+.ap-nowrap {
+    white-space: nowrap;
+}
+
 @media print {
     body.ap-label-page {
         background: #ffffff;

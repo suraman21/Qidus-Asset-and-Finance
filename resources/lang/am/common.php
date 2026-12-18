@@ -78,6 +78,7 @@ return [
     'yes' => 'አዎ',
     'no' => 'አይ',
     'outcome_success' => 'ተሳክቷል',
+    'outcome_rejected' => 'ውድቅ ተደርጓል',
     'outcome_denied' => 'ተከልክሏል',
     'outcome_failure' => 'አልተሳካም',
     'severity_critical' => 'አሳሳቢ',

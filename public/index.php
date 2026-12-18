@@ -941,6 +941,39 @@ if ($installed) {
     $app->post('/asset/documents', static fn($req, $res) => $loadDocumentsCore()->upload($req, $res));
     $app->get('/asset/documents/{id:[0-9]+}/download', static fn($req, $res, $args) => $loadDocumentsCore()->download($req, $res, $args));
     $app->post('/asset/documents/{id:[0-9]+}/delete', static fn($req, $res, $args) => $loadDocumentsCore()->delete($req, $res, $args));
+
+    // Lazy-loader for Activity & Audit viewer (PRD §5.6, §12.2–§12.3).
+    $loadAuditCore = static function () use ($projectRoot, $pdo, $sessions, $guard, $authorizer, $audit): \App\Platform\Audit\Presentation\Web\AuditController {
+        static $controller = null;
+        if ($controller instanceof \App\Platform\Audit\Presentation\Web\AuditController) {
+            return $controller;
+        }
+        $files = [
+            '/app/Core/Security/AccessDeniedException.php',
+            '/app/Platform/Calendar/EthiopianDate.php',
+            '/app/Platform/Calendar/EthiopianCalendar.php',
+            '/app/Platform/Money/EtbMoney.php',
+            '/app/Platform/Export/CsvExporter.php',
+            '/app/Platform/Audit/BusinessAuditWriter.php',
+            '/app/Platform/Audit/SecurityAuditWriter.php',
+            '/app/Platform/Audit/Domain/AuditCatalog.php',
+            '/app/Platform/Audit/Domain/AuditDiff.php',
+            '/app/Platform/Audit/Infrastructure/AuditReadRepository.php',
+            '/app/Modules/Assets/Presentation/Web/AssetWorkspaceContext.php',
+            '/app/Platform/Audit/Presentation/Web/AuditController.php',
+        ];
+        foreach ($files as $rel) {
+            require_once $projectRoot . $rel;
+        }
+        $ctx = new \App\Modules\Assets\Presentation\Web\AssetWorkspaceContext($pdo, $sessions, $guard, $authorizer);
+        $repo = new \App\Platform\Audit\Infrastructure\AuditReadRepository($pdo);
+        $businessAudit = new \App\Platform\Audit\BusinessAuditWriter($pdo);
+        $controller = new \App\Platform\Audit\Presentation\Web\AuditController($ctx, $repo, $businessAudit, $audit);
+        return $controller;
+    };
+
+    $app->get('/asset/audit', static fn($req, $res) => $loadAuditCore()->index($req, $res));
+    $app->get('/asset/audit/export', static fn($req, $res) => $loadAuditCore()->export($req, $res));
 }
 
 $app->run();

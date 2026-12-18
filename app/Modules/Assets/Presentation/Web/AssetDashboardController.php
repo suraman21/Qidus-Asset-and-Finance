@@ -82,6 +82,8 @@ final class AssetDashboardController
             'procurement_suppliers' => $this->authorizer->allows($actorId, 'procurement:suppliers', 'view'),
             'locations' => $this->authorizer->allows($actorId, 'assets:locations', 'view'),
             'approvals' => $this->authorizer->allows($actorId, 'assets:approvals', 'view'),
+            'audit' => $this->authorizer->allows($actorId, 'assets:audit', 'view'),
+            'documents' => $this->authorizer->allows($actorId, 'documents:files', 'view'),
             'numbering' => $this->authorizer->allows($actorId, 'assets:numbering', 'view'),
         ];
 
