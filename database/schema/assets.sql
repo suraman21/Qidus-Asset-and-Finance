@@ -1,4 +1,4 @@
--- Qidus Asset & Inventory department schema (v1.4.0). InnoDB is required.
+-- Qidus Asset & Inventory department schema (v1.8.0). InnoDB is required.
 -- Monetary values are stored as integer minor units (ETB santim/cents) to avoid floating-point drift.
 -- Business dates use canonical Ethiopian calendar parts alongside compact DD/MM/YYYY storage strings.
 
@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS asset_categories (
 
 CREATE TABLE IF NOT EXISTS asset_locations (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    parent_id BIGINT UNSIGNED NULL,
+    parent_scope_id BIGINT UNSIGNED GENERATED ALWAYS AS (COALESCE(parent_id, 0)) STORED,
     code VARCHAR(32) NOT NULL,
     name VARCHAR(140) NOT NULL,
     location_type VARCHAR(60) NULL,
@@ -30,8 +32,10 @@ CREATE TABLE IF NOT EXISTS asset_locations (
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
     UNIQUE KEY uq_asset_locations_code (code),
-    UNIQUE KEY uq_asset_locations_name (name),
+    UNIQUE KEY uq_asset_locations_parent_name (parent_scope_id, name),
+    KEY ix_asset_locations_parent (parent_id),
     KEY ix_asset_locations_lead (lead_user_id),
+    CONSTRAINT fk_asset_locations_parent FOREIGN KEY (parent_id) REFERENCES asset_locations(id) ON DELETE RESTRICT,
     CONSTRAINT fk_asset_locations_lead FOREIGN KEY (lead_user_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

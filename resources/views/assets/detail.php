@@ -192,7 +192,7 @@ $val = static fn (string $key, mixed $fallback): string => (string) (array_key_e
                         <option value=""><?= $te('common.unassigned') ?></option>
                         <?php foreach ($locations as $loc): ?>
                             <option value="<?= (int) $loc['id'] ?>"<?= (string) $val('location_id', $asset['location_id'] ?? '') === (string) $loc['id'] ? ' selected' : '' ?>>
-                                <?= $e($loc['name']) ?><?= !$loc['is_active'] ? ' ' . $te('common.inactive_paren') : '' ?>
+                                <?= $e($loc['path'] ?? $loc['name']) ?><?= !$loc['is_active'] ? ' ' . $te('common.inactive_paren') : '' ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -619,7 +619,11 @@ $showApprovalsLink = (bool) ($canViewApprovals ?? true);
                             <dt><?= $te('assets.col_location') ?></dt>
                             <dd>
                                 <?php if (!empty($asset['location_id'])): ?>
-                                    <a href="/asset/register?location=<?= (int) $asset['location_id'] ?>"><?= $e($asset['location_name']) ?></a>
+                                    <?php if (!empty($canViewLocations)): ?>
+                                        <a href="/asset/locations/<?= (int) $asset['location_id'] ?>"><?= $e($asset['location_name']) ?></a>
+                                    <?php else: ?>
+                                        <a href="/asset/register?location=<?= (int) $asset['location_id'] ?>"><?= $e($asset['location_name']) ?></a>
+                                    <?php endif; ?>
                                     <span class="ap-note-muted">(<?= $e($asset['location_code']) ?>)</span>
                                 <?php else: ?>
                                     <?= $te('common.unassigned') ?>

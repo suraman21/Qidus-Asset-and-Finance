@@ -160,7 +160,7 @@ $exportUrl = '/asset/register/export.csv' . Ctx::queryString([
                 <option value=""><?= $te('assets.all_locations') ?></option>
                 <?php foreach ($locations as $loc): ?>
                     <option value="<?= (int) $loc['id'] ?>"<?= (int) $filters['location_id'] === (int) $loc['id'] ? ' selected' : '' ?>>
-                        <?= $e($loc['name']) ?><?= !$loc['is_active'] ? ' ' . $te('common.inactive_paren') : '' ?>
+                        <?= $e($loc['path'] ?? $loc['name']) ?><?= !$loc['is_active'] ? ' ' . $te('common.inactive_paren') : '' ?>
                     </option>
                 <?php endforeach; ?>
             </select>

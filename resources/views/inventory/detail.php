@@ -232,7 +232,13 @@ $convMessages = array_filter($convErrors, static fn (string $k): bool => !str_st
                     <tbody>
                         <?php foreach ($balances as $b): ?>
                             <tr>
-                                <td><?= $e($b['location_name'] . ' (' . $b['location_code'] . ')') ?></td>
+                                <td>
+                                    <?php if (!empty($canViewLocations)): ?>
+                                        <a href="/asset/locations/<?= (int) $b['location_id'] ?>?tab=inventory"><?= $e($b['location_name'] . ' (' . $b['location_code'] . ')') ?></a>
+                                    <?php else: ?>
+                                        <?= $e($b['location_name'] . ' (' . $b['location_code'] . ')') ?>
+                                    <?php endif; ?>
+                                </td>
                                 <td class="ap-num"><?= $e(UnitCatalog::format((string) $b['on_hand_qty']) . ' ' . $unitSym) ?></td>
                                 <td class="ap-num"><?= $e(UnitCatalog::format((string) $b['on_hand_qty']) . ' ' . $unitSym) ?></td>
                                 <?php if ($isReusable): ?>

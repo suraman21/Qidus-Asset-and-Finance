@@ -110,6 +110,12 @@ return [
         'Default useful life must be between 1 and 1,200 months.' => 'ነባሪ የአገልግሎት ዘመን ከ1 እስከ 1,200 ወራት መሆን አለበት።',
         'Category was not found.' => 'ምድቡ አልተገኘም።',
         'A location with that code already exists.' => 'በዚህ ኮድ የተመዘገበ መገኛ ቦታ ቀድሞውኑ አለ።',
+        'Another location under the same parent already uses that name.' => 'በተመሳሳይ ወላጅ ቦታ ሥር ይህን ስም የሚጠቀም ሌላ ቦታ ቀድሞውኑ አለ።',
+        'Select a valid parent location.' => 'ትክክለኛ ወላጅ መገኛ ቦታ ይምረጡ።',
+        'A location cannot be its own parent.' => 'አንድ መገኛ ቦታ የራሱ ወላጅ ሊሆን አይችልም።',
+        'Selected parent location was not found.' => 'የተመረጠው ወላጅ መገኛ ቦታ አልተገኘም።',
+        'Selected parent location is inactive. Choose an active parent or leave it as a top-level location.' => 'የተመረጠው ወላጅ ቦታ ቦዝኗል። ንቁ ወላጅ ቦታ ይምረጡ ወይም ከፍተኛ ደረጃ ቦታ አድርገው ይተዉት።',
+        'Cannot set a descendant location as parent (this would create a cycle).' => 'ንዑስ ቦታን እንደ ወላጅ መመደብ አይቻልም (ይህ ክብ ዝምድና ይፈጥራል)።',
         'A category with that code already exists.' => 'በዚህ ኮድ የተመዘገበ ምድብ ቀድሞውኑ አለ።',
         'Invalid location code or duplicate entry.' => 'የተሳሳተ ወይም የተደገመ የቦታ ኮድ ነው።',
         'Invalid category code or duplicate entry.' => 'የተሳሳተ ወይም የተደገመ የምድብ ኮድ ነው።',
@@ -307,6 +313,22 @@ return [
         [
             'regex' => '/\ACannot deactivate "(.+)" while (\d+) non-disposed asset\(s\) are still assigned here\. Move those assets first\.\z/',
             'replace' => ':2 ያልተወገዱ ንብረቶች አሁንም በ":1" ውስጥ ስላሉ ማቦዘን አይቻልም። መጀመሪያ ንብረቶቹን ወደ ሌላ ቦታ ያዛውሩ።',
+        ],
+        [
+            'regex' => '/\ACannot deactivate "(.+)" while (\d+) active sub-location\(s\) are nested under it\. Deactivate or move those sub-locations first\.\z/',
+            'replace' => ':2 ንቁ ንዑስ ቦታዎች አሁንም በ":1" ሥር ስላሉ ማቦዘን አይቻልም። መጀመሪያ ንዑስ ቦታዎቹን ያቦዝኑ ወይም ወደ ሌላ ያዛውሩ።',
+        ],
+        [
+            'regex' => '/\ACannot deactivate "(.+)" while (\d+) inventory item\(s\) still have on-hand or issued balances here\. Clear or adjust those balances first\.\z/',
+            'replace' => ':2 የክምችት እቃዎች አሁንም በ":1" ውስጥ ያለ ወይም የተሰጠ ሚዛን ስላላቸው ማቦዘን አይቻልም። መጀመሪያ ሚዛኖቹን ያጽዱ ወይም ያስተካክሉ።',
+        ],
+        [
+            'regex' => '/\ACannot reactivate "(.+)" while its parent location is inactive\. Reactivate the parent first or move this location\.\z/',
+            'replace' => 'ወላጅ ቦታው ቦዝኖ እያለ ":1"ን እንደገና ማንቃት አይቻልም። መጀመሪያ ወላጅ ቦታውን ያንቁ ወይም ይህን ቦታ ወደ ሌላ ያዛውሩ።',
+        ],
+        [
+            'regex' => '/\ALocation hierarchy cannot exceed (\d+) levels deep\.\z/',
+            'replace' => 'የመገኛ ቦታዎች ተዋረድ ከ:1 ደረጃ በላይ ጥልቅ ሊሆን አይችልም።',
         ],
         // SystemOverviewReadModel dynamic strings
         [

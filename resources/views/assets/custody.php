@@ -146,7 +146,7 @@ $formMode = in_array($panel, ['assign', 'transfer', 'return'], true) ? $panel : 
                         <?php $selLoc = $val('to_location_id'); ?>
                         <?php foreach ($locations as $loc): ?>
                             <option value="<?= (int) $loc['id'] ?>"<?= (string) $loc['id'] === $selLoc ? ' selected' : '' ?>>
-                                <?= $e($loc['name'] . ' (' . $loc['code'] . ')') ?>
+                                <?= $e(($loc['path'] ?? $loc['name']) . ' (' . $loc['code'] . ')') ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
