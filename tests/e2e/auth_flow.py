@@ -1497,7 +1497,7 @@ def main():
     # Audit log records the numbering_series update.
     st_nau, h_nau, html_nau = request(am_proc, "/asset/audit?module=assets&entity_type=numbering_series")
     assert st_nau == 200 and target_key in html_nau and "Numbering series" in html_nau
-    assert_strict_csp_html(html_nau, "/asset/audit [numbering]", h_nau)
+    assert_datepicker_csp_html(html_nau, h_nau, "/asset/audit [numbering]")
 
     # Custody Handover Certificate (A-08): A4, 60x40 label, opaque QR SVG, RBAC, 404, and Amharic roundtrip.
     st_cl, _, html_cl = request(am_proc, "/asset/custody")
