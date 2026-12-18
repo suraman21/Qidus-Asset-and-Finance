@@ -14,6 +14,8 @@ use App\Modules\Procurement\Domain\ProcurementValidationException;
 use App\Modules\Procurement\Infrastructure\Repositories\GoodsReceiptRepository;
 use App\Modules\Procurement\Infrastructure\Repositories\PurchaseOrderRepository;
 use App\Platform\Calendar\EthiopianCalendar;
+use App\Platform\Documents\Domain\DocumentCatalog;
+use App\Platform\Documents\Infrastructure\DocumentRepository;
 use App\Platform\I18n\Translator;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -31,6 +33,7 @@ final class GoodsReceiptController
         private readonly InventoryCatalogRepository $inventory,
         private readonly AssetCategoryRepository $assetCategories,
         private readonly RecordGoodsReceiptUseCase $useCase,
+        private readonly ?DocumentRepository $documents = null,
     ) {
     }
 
@@ -252,6 +255,13 @@ final class GoodsReceiptController
                 'canViewAssets' => $this->ctx->allows($actor['id'], 'assets:register', 'view'),
                 'canViewInventory' => $this->ctx->allows($actor['id'], 'inventory:items', 'view'),
                 'canViewAudit' => $canViewAudit,
+                'canViewDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'view'),
+                'canUploadDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'upload') && $this->ctx->allows($actor['id'], 'procurement:receipts', 'create'),
+                'canDeleteDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'delete') && $this->ctx->allows($actor['id'], 'procurement:receipts', 'create') && !array_any($lines, static fn (array $l): bool => (string) ($l['posting_status'] ?? '') === 'posted'),
+                'documentsLocked' => array_any($lines, static fn (array $l): bool => (string) ($l['posting_status'] ?? '') === 'posted'),
+                'grnDocuments' => ($this->documents !== null && $this->ctx->allows($actor['id'], 'documents:files', 'view'))
+                    ? $this->documents->listForEntity(DocumentCatalog::TYPE_GOODS_RECEIPT, (int) $grn['id'])
+                    : [],
             ],
             status: $status,
         );

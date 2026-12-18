@@ -450,6 +450,18 @@ $fullPath = (string) ($node['path'] ?? $location['name']);
         </section>
     <?php endif; ?>
 
+    <?php if (!empty($canViewDocuments)): ?>
+        <?php
+        $docEntityType = 'location';
+        $docEntityId = $locId;
+        $docReturnTo = $selfPath;
+        $docItems = $locationDocuments ?? [];
+        $docCanUpload = !empty($canUploadDocuments);
+        $docCanDelete = !empty($canDeleteDocuments);
+        require dirname(__DIR__) . '/components/documents-panel.php';
+        ?>
+    <?php endif; ?>
+
 <?php elseif ($tab === 'assets' && $canViewAssets): ?>
     <section class="ap-card" aria-label="<?= $te('assets.loc_tab_assets') ?>">
         <div class="ap-toolbar">

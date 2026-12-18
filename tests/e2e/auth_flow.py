@@ -49,6 +49,47 @@ def request(opener, path, data=None):
     return response.status, response.headers, response.read().decode("utf-8", "replace")
 
 
+def multipart_request(opener, path, fields, file_field, filename, content_bytes, content_type):
+    boundary = "----QidusE2EBoundary7MA4YWxkTrZu0gW"
+    parts = []
+    for k, v in fields.items():
+        parts.append(
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode("utf-8")
+        )
+    parts.append(
+        (
+            f"--{boundary}\r\n"
+            f"Content-Disposition: form-data; name=\"{file_field}\"; filename=\"{filename}\"\r\n"
+            f"Content-Type: {content_type}\r\n\r\n"
+        ).encode("utf-8")
+        + content_bytes
+        + b"\r\n"
+    )
+    parts.append(f"--{boundary}--\r\n".encode("utf-8"))
+    body = b"".join(parts)
+    headers = {
+        "Accept": "text/html",
+        "User-Agent": "Qidus-Identity-E2E/1.0",
+        "Content-Type": f"multipart/form-data; boundary={boundary}",
+    }
+    req = urllib.request.Request(BASE + path, data=body, headers=headers)
+    try:
+        response = opener.open(req, timeout=10)
+    except urllib.error.HTTPError as error:
+        response = error
+    return response.status, response.headers, response.read().decode("utf-8", "replace")
+
+
+def raw_get(opener, path):
+    headers = {"User-Agent": "Qidus-Identity-E2E/1.0"}
+    req = urllib.request.Request(BASE + path, headers=headers)
+    try:
+        response = opener.open(req, timeout=10)
+    except urllib.error.HTTPError as error:
+        response = error
+    return response.status, response.headers, response.read()
+
+
 def csrf(html):
     match = re.search(r'name="_csrf"\s+value="([a-f0-9]{64})"', html)
     assert match, "CSRF token missing from rendered form"
@@ -1000,6 +1041,113 @@ def main():
     assert st_am == 200 and '<html lang="am">' in html_am_li and "መገኛ ቦታዎች" in html_am_li
     assert_strict_csp_html(html_am_li, "/asset/locations [am]", h_am)
     assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_am_li), "locale": "en", "next": "/asset/locations"}), "/asset/locations")
+
+    # Shared Documents & Document Centre (PRD §5.6, §9.2, §12.4, AC-19, v1.9.0):
+    import base64
+    anon = client()
+    st_an, h_an, _ = request(anon, "/asset/documents")
+    assert st_an == 303 and h_an.get("Location") == "/login", (st_an, h_an.get("Location"))
+    st_sa, _, _ = request(admin, "/asset/documents")
+    assert st_sa == 403, f"super_admin must be blocked from /asset/documents, got {st_sa}"
+
+    st_dc, h_dc, html_dc = request(am_proc, "/asset/documents")
+    assert st_dc == 200 and "Document Centre" in html_dc and 'href="/asset/documents"' in html_dc
+    assert_strict_csp_html(html_dc, "/asset/documents", h_dc)
+
+    # Upload a general PDF from Document Centre.
+    pdf_bytes = b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%%EOF\n"
+    st_up, h_up, html_up = request(am_proc, "/asset/documents?panel=upload")
+    assert st_up == 200 and 'enctype="multipart/form-data"' in html_up
+    assert_strict_csp_html(html_up, "/asset/documents?panel=upload", h_up)
+    assert_redirect(multipart_request(am_proc, "/asset/documents", {
+        "_csrf": csrf(html_up), "entity_type": "general", "category": "invoice",
+        "title": "E2E Vendor Invoice", "return_to": "/asset/documents",
+    }, "file", "vendor-invoice.pdf", pdf_bytes, "application/pdf"), "/asset/documents")
+
+    st_dc, _, html_dc = request(am_proc, "/asset/documents")
+    assert st_dc == 200 and "DOC-000001" in html_dc and "E2E Vendor Invoice" in html_dc
+    m_pdf = re.search(r'/asset/documents/(\d+)/download', html_dc)
+    assert m_pdf, "PDF download link missing from Document Centre"
+    pdf_doc_id = m_pdf.group(1)
+
+    # Verify authorized PDF download + strict security headers, and confirm ?inline=1 stays attachment for PDFs.
+    st_dl, h_dl, raw_dl = raw_get(am_proc, f"/asset/documents/{pdf_doc_id}/download")
+    assert st_dl == 200 and raw_dl == pdf_bytes, (st_dl, len(raw_dl))
+    assert h_dl.get("Content-Type") == "application/pdf", h_dl.get("Content-Type")
+    assert (h_dl.get("Content-Disposition") or "").startswith("attachment;"), h_dl.get("Content-Disposition")
+    assert h_dl.get("X-Content-Type-Options") == "nosniff"
+    assert "no-store" in (h_dl.get("Cache-Control") or "")
+    assert "sandbox" in (h_dl.get("Content-Security-Policy") or "")
+    st_pi, h_pi, _ = raw_get(am_proc, f"/asset/documents/{pdf_doc_id}/download?inline=1")
+    assert st_pi == 200 and (h_pi.get("Content-Disposition") or "").startswith("attachment;")
+
+    # Upload a valid 1x1 PNG attached to an existing asset from the asset detail Documents tab.
+    _, _, html_reg = request(am_proc, "/asset/register")
+    m_ast = re.search(r'href="/asset/items/(\d+)"', html_reg)
+    assert m_ast, "Expected at least one registered asset for document attachment E2E"
+    e2e_asset_id = m_ast.group(1)
+    st_at, h_at, html_at = request(am_proc, f"/asset/items/{e2e_asset_id}?tab=documents")
+    assert st_at == 200 and 'enctype="multipart/form-data"' in html_at
+    assert_strict_csp_html(html_at, f"/asset/items/{e2e_asset_id}?tab=documents", h_at)
+    png_bytes = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNQSFgAAAHEASFiX4r9AAAAAElFTkSuQmCC")
+    assert_redirect(multipart_request(am_proc, "/asset/documents", {
+        "_csrf": csrf(html_at), "entity_type": "asset", "entity_id": e2e_asset_id,
+        "category": "photo", "title": "Asset Front Photo",
+        "return_to": f"/asset/items/{e2e_asset_id}?tab=documents",
+    }, "file", "front.png", png_bytes, "image/png"), f"/asset/items/{e2e_asset_id}?tab=documents")
+
+    _, _, html_at = request(am_proc, f"/asset/items/{e2e_asset_id}?tab=documents")
+    m_png = re.search(r'/asset/documents/(\d+)/download\?inline=1', html_at)
+    assert m_png and "Asset Front Photo" in html_at, "Asset PNG inline preview missing"
+    png_doc_id = m_png.group(1)
+    st_img, h_img, _ = raw_get(am_proc, f"/asset/documents/{png_doc_id}/download?inline=1")
+    assert st_img == 200 and h_img.get("Content-Type") == "image/png"
+    assert (h_img.get("Content-Disposition") or "").startswith("inline;")
+    assert "sandbox" in (h_img.get("Content-Security-Policy") or "")
+
+    # AC-19: unauthenticated, super_admin, and unauthorized module role cannot download asset photo.
+    st_u1, h_u1, _ = raw_get(anon, f"/asset/documents/{png_doc_id}/download")
+    assert st_u1 == 303 and h_u1.get("Location") == "/login"
+    st_u2, _, _ = raw_get(admin, f"/asset/documents/{png_doc_id}/download")
+    assert st_u2 == 403
+    st_u3, _, _ = raw_get(proc, f"/asset/documents/{png_doc_id}/download")
+    assert st_u3 == 403, f"procurement_officer lacks assets:register:view and must get 403, got {st_u3}"
+    # Procurement officer CAN still see general PDF in Document Centre, not the asset photo.
+    st_pd, _, html_pd = request(proc, "/asset/documents")
+    assert st_pd == 200 and "E2E Vendor Invoice" in html_pd and "Asset Front Photo" not in html_pd
+    # Auditor can view & download asset photo, cannot delete.
+    st_ad, _, _ = raw_get(aud, f"/asset/documents/{png_doc_id}/download")
+    assert st_ad == 200
+    _, _, html_aud_dc = request(aud, "/asset/documents")
+    assert "Upload document" not in html_aud_dc
+
+    # Reject executable, double-extension, and spoofed uploads with 422.
+    for bad_name, bad_bytes, bad_ct in [
+        ("evil.php", b"<?php echo 1; ?>", "application/x-php"),
+        ("shell.php.jpg", png_bytes, "image/jpeg"),
+        ("fake.pdf", b"<html><script>alert(1)</script></html>", "application/pdf"),
+    ]:
+        _, _, h_form = request(am_proc, "/asset/documents?panel=upload")
+        st_bad, _, _ = multipart_request(am_proc, "/asset/documents", {
+            "_csrf": csrf(h_form), "entity_type": "general", "return_to": "/asset/documents",
+        }, "file", bad_name, bad_bytes, bad_ct)
+        assert st_bad == 422, f"Expected 422 for {bad_name}, got {st_bad}"
+
+    # Delete general PDF and confirm 404 thereafter.
+    _, _, html_dc = request(am_proc, "/asset/documents")
+    assert_redirect(request(am_proc, f"/asset/documents/{pdf_doc_id}/delete", {
+        "_csrf": csrf(html_dc), "return_to": "/asset/documents",
+    }), "/asset/documents")
+    st_gone, _, _ = raw_get(am_proc, f"/asset/documents/{pdf_doc_id}/download")
+    assert st_gone == 404, f"Expected 404 after delete, got {st_gone}"
+
+    # Amharic locale check on Document Centre.
+    _, _, html_dc = request(am_proc, "/asset/documents")
+    assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_dc), "locale": "am", "next": "/asset/documents"}), "/asset/documents")
+    st_dam, h_dam, html_dam = request(am_proc, "/asset/documents")
+    assert st_dam == 200 and '<html lang="am">' in html_dam and "የሰነዶች ማዕከል" in html_dam
+    assert_strict_csp_html(html_dam, "/asset/documents [am]", h_dam)
+    assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_dam), "locale": "en", "next": "/asset/documents"}), "/asset/documents")
 
     # Self-reset invalidates the Super Administrator's current session too.
     status, _, html = request(admin, "/admin/users")

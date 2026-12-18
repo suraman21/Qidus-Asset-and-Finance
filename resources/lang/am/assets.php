@@ -655,6 +655,8 @@ return [
       'series_PO_desc' => 'ከጸደቁ ጥያቄዎች ተነስቶ ለአቅራቢዎች የሚወጡ መደበኛ የግዥ ትዕዛዞች።',
       'series_GRN_label' => 'የዕቃ መቀበያ ሰነድ',
       'series_GRN_desc' => 'ወደ ንብረት ወይም ክምችት ከመመዝገቡ በፊት በግዥ ትዕዛዝ ላይ የሚመዘገቡ መቀበያዎች።',
+    'series_DOC_label' => 'የሰነድ አባሪ',
+    'series_DOC_desc' => 'በሰነዶች ማዕከል ወይም በተያያዙ መዝገቦች የሚጫኑ የግል ደጋፊ ፋይሎች።',
 
     // Flash messages
     'flash_reg_csrf' => 'የምዝገባ ቅጹ ጊዜ አልፎበታል። እባክዎ የገቡትን መረጃዎች ገምግመው እንደገና ያስገቡ።',
@@ -679,6 +681,7 @@ return [
     'nav_maintenance' => 'ጥገናና እድሳት',
     'tab_custody' => 'ኃላፊነት',
     'tab_maintenance' => 'ጥገና',
+    'tab_documents' => 'ሰነዶች',
     'col_ref' => 'ማጣቀሻ ቁጥር',
     'field_asset' => 'ንብረት',
     'select_asset' => 'ንብረት ይምረጡ…',

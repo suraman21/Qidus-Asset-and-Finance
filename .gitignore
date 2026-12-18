@@ -14,5 +14,6 @@
 !/storage/search-indexes/.gitkeep
 /storage/app/private/*
 !/storage/app/private/.gitkeep
+!/storage/app/private/.htaccess
 /phpunit.xml.cache
 /.phpunit.result.cache

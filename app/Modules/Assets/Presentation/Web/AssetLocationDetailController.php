@@ -9,6 +9,8 @@ use App\Modules\Assets\Domain\AssetStatusWorkflow;
 use App\Modules\Assets\Domain\LocationHierarchy;
 use App\Modules\Assets\Infrastructure\Persistence\LocationDetailReadModel;
 use App\Modules\Assets\Infrastructure\Repositories\AssetLocationRepository;
+use App\Platform\Documents\Domain\DocumentCatalog;
+use App\Platform\Documents\Infrastructure\DocumentRepository;
 use App\Platform\I18n\Translator;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -26,6 +28,7 @@ final class AssetLocationDetailController
         private readonly AssetWorkspaceContext $ctx,
         private readonly AssetLocationRepository $locations,
         private readonly LocationDetailReadModel $readModel,
+        private readonly ?DocumentRepository $documents = null,
     ) {
     }
 
@@ -182,6 +185,12 @@ final class AssetLocationDetailController
                 'canCreateCustody' => $canCreateCustody,
                 'canViewInvMovements' => $canViewInvMovements,
                 'canViewMovements' => $canViewMovements,
+                'canViewDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'view'),
+                'canUploadDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'upload') && ($canCreate || $canEdit),
+                'canDeleteDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'delete') && ($canCreate || $canEdit),
+                'locationDocuments' => ($tab === 'overview' && $this->documents !== null && $this->ctx->allows($actor['id'], 'documents:files', 'view'))
+                    ? $this->documents->listForEntity(DocumentCatalog::TYPE_LOCATION, $id)
+                    : [],
                 'selfPath' => '/asset/locations/' . $id,
             ],
             status: 200,

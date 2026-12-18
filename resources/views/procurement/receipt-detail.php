@@ -198,6 +198,19 @@ $grnId = (int) $grn['id'];
     </div>
 </section>
 
+<?php if (!empty($canViewDocuments)): ?>
+    <?php
+    $docEntityType = 'goods_receipt';
+    $docEntityId = (int) $grn['id'];
+    $docReturnTo = '/asset/procurement/receipts/' . (int) $grn['id'];
+    $docItems = $grnDocuments ?? [];
+    $docCanUpload = !empty($canUploadDocuments);
+    $docCanDelete = !empty($canDeleteDocuments);
+    $docLocked = !empty($documentsLocked);
+    require dirname(__DIR__) . '/components/documents-panel.php';
+    ?>
+<?php endif; ?>
+
 <?php if ($canViewAudit && $auditEvents !== []): ?>
     <section class="ap-card ap-mt-16" aria-label="<?= $te('procurement.sec_audit') ?>">
         <header class="ap-card-head"><h2><?= $te('procurement.sec_audit') ?></h2></header>

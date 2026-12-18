@@ -30,6 +30,7 @@ final class SequenceNumberGenerator
         'PR' => ['label' => 'Purchase Request', 'module' => 'Procurement', 'description' => 'Requisitions for fixed assets, inventory stock, or services awaiting approval.'],
         'PO' => ['label' => 'Purchase Order', 'module' => 'Procurement', 'description' => 'Formal purchase orders issued to suppliers from approved purchase requests.'],
         'GRN' => ['label' => 'Goods Received Note', 'module' => 'Procurement', 'description' => 'Receiving notes recording accepted, damaged, and missing deliveries against purchase orders.'],
+        'DOC' => ['label' => 'Document Attachment', 'module' => 'Shared Platform', 'description' => 'Private uploaded attachments and supporting files stored in the Document Centre.'],
     ];
 
     public function __construct(private readonly PDO $pdo)

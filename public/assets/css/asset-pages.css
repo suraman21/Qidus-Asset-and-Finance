@@ -1425,6 +1425,103 @@ a.ad-btn {
     }
 }
 
+/* ── Shared Documents & Document Centre (v1.9.0) ─────────────────────────── */
+.ap-doc-embedded {
+    padding-top: 14px;
+}
+.ap-doc-embedded-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+.ap-doc-embedded-head h3 {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text-primary, #0f172a);
+}
+.ap-doc-embedded-head p {
+    margin: 4px 0 0;
+    font-size: 0.8rem;
+}
+.ap-doc-empty {
+    padding: 8px 0 4px;
+}
+.ap-doc-thumbs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.ap-doc-thumb {
+    margin: 0;
+    border: 1px solid var(--border-subtle, #e2e8f0);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--surface-muted, #f8fafc);
+}
+.ap-doc-thumb a {
+    display: block;
+    line-height: 0;
+}
+.ap-doc-thumb-img {
+    width: 100%;
+    height: 92px;
+    object-fit: cover;
+    display: block;
+}
+.ap-doc-thumb figcaption {
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.75rem;
+}
+.ap-doc-thumb-title {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.ap-doc-row-main {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.ap-doc-mini-thumb {
+    width: 34px;
+    height: 34px;
+    border-radius: 6px;
+    object-fit: cover;
+    border: 1px solid var(--border-subtle, #e2e8f0);
+    flex-shrink: 0;
+}
+.ap-doc-ext {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--surface-muted, #f1f5f9);
+    border: 1px solid var(--border-subtle, #cbd5e1);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.72rem;
+    font-weight: 600;
+    margin-right: 4px;
+}
+.ap-doc-inline-form {
+    display: inline;
+    margin: 0;
+}
+.ap-doc-upload {
+    margin-top: 12px;
+}
+.ap-doc-file-input {
+    padding: 6px 8px;
+}
+.ap-mt-12 {
+    margin-top: 12px;
+}
+
 @media print {
     body.ap-label-page {
         background: #ffffff;

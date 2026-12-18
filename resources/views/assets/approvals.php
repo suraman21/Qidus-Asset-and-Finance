@@ -183,6 +183,20 @@ $hasFilters = $search !== '' || $typeFilter !== '' || $statusFilter !== 'pending
                     </div>
                 </form>
             <?php endif; ?>
+            <?php if ((string) ($decideRequest['request_type'] ?? '') === 'disposal' && !empty($canViewDocuments)): ?>
+                <?php
+                $docEntityType = 'disposal';
+                $docEntityId = (int) $decideRequest['id'];
+                $docReturnTo = '/asset/approvals?id=' . (int) $decideRequest['id'];
+                $docItems = $disposalDocuments ?? [];
+                $docCanUpload = !empty($canUploadDocuments);
+                $docCanDelete = !empty($canDeleteDocuments);
+                $docLocked = !empty($documentsLocked);
+                $docEmbedded = true;
+                $docHeadingKey = 'documents.panel_disposal_title';
+                require dirname(__DIR__) . '/components/documents-panel.php';
+                ?>
+            <?php endif; ?>
         </div>
     </section>
 <?php endif; ?>

@@ -417,6 +417,18 @@ $convMessages = array_filter($convErrors, static fn (string $k): bool => !str_st
     </section>
 <?php endif; ?>
 
+<?php if (!empty($canViewDocuments)): ?>
+    <?php
+    $docEntityType = 'inventory_item';
+    $docEntityId = (int) $item['id'];
+    $docReturnTo = '/asset/inventory/items/' . (int) $item['id'];
+    $docItems = $itemDocuments ?? [];
+    $docCanUpload = !empty($canUploadDocuments);
+    $docCanDelete = !empty($canDeleteDocuments);
+    require dirname(__DIR__) . '/components/documents-panel.php';
+    ?>
+<?php endif; ?>
+
 <?php if ($canViewAudit && $auditEvents !== []): ?>
     <section class="ap-card" aria-label="<?= $te('inventory.sec_audit') ?>">
         <header class="ap-card-head"><div><h2><?= $te('inventory.sec_audit') ?></h2></div></header>

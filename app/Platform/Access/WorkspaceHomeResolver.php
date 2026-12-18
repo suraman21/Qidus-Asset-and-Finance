@@ -38,6 +38,7 @@ final class WorkspaceHomeResolver
         ['resource' => 'assets:locations', 'path' => '/asset/locations', 'label' => 'Go to locations'],
         ['resource' => 'assets:categories', 'path' => '/asset/categories', 'label' => 'Go to categories'],
         ['resource' => 'assets:numbering', 'path' => '/asset/numbering', 'label' => 'Go to numbering'],
+        ['resource' => 'documents:files', 'path' => '/asset/documents', 'label' => 'Go to document centre'],
     ];
 
     public static function homePath(?CasbinAuthorizer $authorizer, int $userId): string

@@ -8,6 +8,8 @@ use App\Modules\Assets\Application\UseCases\DecideApprovalUseCase;
 use App\Modules\Assets\Domain\AssetValidationException;
 use App\Modules\Assets\Infrastructure\Repositories\AssetApprovalRepository;
 use App\Platform\Calendar\EthiopianCalendar;
+use App\Platform\Documents\Domain\DocumentCatalog;
+use App\Platform\Documents\Infrastructure\DocumentRepository;
 use App\Platform\I18n\Translator;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -22,6 +24,7 @@ final class AssetApprovalController
         private readonly AssetWorkspaceContext $ctx,
         private readonly AssetApprovalRepository $approvals,
         private readonly DecideApprovalUseCase $useCase,
+        private readonly ?DocumentRepository $documents = null,
     ) {
     }
 
@@ -148,6 +151,13 @@ final class AssetApprovalController
                 'formInput' => $formInput,
                 'errors' => $errors,
                 'todayEc' => EthiopianCalendar::today()->formatStorage(),
+                'canViewDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'view'),
+                'canUploadDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'upload') && ($canApprove || $this->ctx->allows($actor['id'], 'assets:register', 'dispose_request')),
+                'canDeleteDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'delete') && ($canApprove || $this->ctx->allows($actor['id'], 'assets:register', 'dispose_request')) && ($decideRequest === null || (string) $decideRequest['status'] !== 'approved'),
+                'documentsLocked' => $decideRequest !== null && (string) $decideRequest['status'] === 'approved',
+                'disposalDocuments' => ($decideRequest !== null && (string) $decideRequest['request_type'] === 'disposal' && $this->documents !== null && $this->ctx->allows($actor['id'], 'documents:files', 'view'))
+                    ? $this->documents->listForEntity(DocumentCatalog::TYPE_DISPOSAL, (int) $decideRequest['id'])
+                    : [],
             ],
             $status,
             true,

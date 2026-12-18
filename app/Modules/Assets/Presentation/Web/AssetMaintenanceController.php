@@ -10,6 +10,8 @@ use App\Modules\Assets\Domain\MaintenanceWorkflow;
 use App\Modules\Assets\Infrastructure\Repositories\AssetCustodyRepository;
 use App\Modules\Assets\Infrastructure\Repositories\AssetMaintenanceRepository;
 use App\Platform\Calendar\EthiopianCalendar;
+use App\Platform\Documents\Domain\DocumentCatalog;
+use App\Platform\Documents\Infrastructure\DocumentRepository;
 use App\Platform\I18n\Locale;
 use App\Platform\I18n\Translator;
 use Psr\Http\Message\ResponseInterface;
@@ -26,6 +28,7 @@ final class AssetMaintenanceController
         private readonly AssetMaintenanceRepository $maintenance,
         private readonly AssetCustodyRepository $custody,
         private readonly ManageMaintenanceUseCase $useCase,
+        private readonly ?DocumentRepository $documents = null,
     ) {
     }
 
@@ -189,6 +192,12 @@ final class AssetMaintenanceController
                 'formInput' => $formInput,
                 'errors' => $errors,
                 'todayEc' => EthiopianCalendar::today()->formatStorage(),
+                'canViewDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'view'),
+                'canUploadDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'upload') && ($canCreate || $this->ctx->allows($actor['id'], 'assets:maintenance', 'update')),
+                'canDeleteDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'delete') && ($canCreate || $this->ctx->allows($actor['id'], 'assets:maintenance', 'update')),
+                'manageDocuments' => ($manageRecord !== null && $this->documents !== null && $this->ctx->allows($actor['id'], 'documents:files', 'view'))
+                    ? $this->documents->listForEntity(DocumentCatalog::TYPE_MAINTENANCE, (int) $manageRecord['id'])
+                    : [],
             ],
             $status,
             true,
