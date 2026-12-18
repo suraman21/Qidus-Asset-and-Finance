@@ -62,9 +62,9 @@ final class DepartmentSettingsAndApprovalsTest extends TestCase
 
         $this->pdo->exec("INSERT INTO asset_categories (code,name,is_active) VALUES ('IT','IT Equipment',1)");
         $catId = (int) $this->pdo->lastInsertId();
-        $this->pdo->exec("INSERT INTO asset_locations (code,name,parent_scope_id,is_active) VALUES ('LOC-A','HQ Store',0,1)");
+        $this->pdo->exec("INSERT INTO asset_locations (code,name,is_active) VALUES ('LOC-A','HQ Store',1)");
         $this->locAId = (int) $this->pdo->lastInsertId();
-        $this->pdo->exec("INSERT INTO asset_locations (code,name,parent_scope_id,is_active) VALUES ('LOC-B','Branch Office',0,1)");
+        $this->pdo->exec("INSERT INTO asset_locations (code,name,is_active) VALUES ('LOC-B','Branch Office',1)");
         $this->locBId = (int) $this->pdo->lastInsertId();
 
         $this->pdo->exec(
