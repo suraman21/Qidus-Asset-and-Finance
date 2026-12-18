@@ -230,9 +230,11 @@ final class ProcurementFlowTest extends TestCase
         $w['prUc']->selectQuotation($pr['id'], $q2, $this->buyerId, 'Procurement Officer');
         $quotes = $w['requests']->listQuotations($pr['id']);
         self::assertCount(2, $quotes);
-        self::assertFalse((bool) $quotes[0]['is_selected']);
-        self::assertTrue((bool) $quotes[1]['is_selected']);
-        self::assertGreaterThan(0, $q1);
+        // Selected quotation is ordered first (is_selected DESC).
+        self::assertSame($q2, $quotes[0]['id']);
+        self::assertTrue((bool) $quotes[0]['is_selected']);
+        self::assertSame($q1, $quotes[1]['id']);
+        self::assertFalse((bool) $quotes[1]['is_selected']);
 
         // 4. Submit -> Return -> Edit header -> Resubmit (verifies asset_requests mirror upsert).
         $w['prUc']->submit($pr['id'], $this->buyerId, 'Procurement Officer');

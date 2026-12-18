@@ -46,7 +46,9 @@ final class ProcurementRulesTest extends TestCase
         $ex = new ProcurementValidationException(['title' => 'Title required', 'reason' => 'Reason required']);
         self::assertSame('Title required', $ex->firstError());
         self::assertSame(['title' => 'Title required', 'reason' => 'Reason required'], $ex->errors());
-        self::assertSame('Title required', $ex->getMessage());
+        self::assertSame('Please review the highlighted fields.', $ex->getMessage());
+        $empty = new ProcurementValidationException([], 'Custom failure');
+        self::assertSame('Custom failure', $empty->firstError());
     }
 
     public function testSequenceMetadataRegistersAllFourProcurementSeries(): void
