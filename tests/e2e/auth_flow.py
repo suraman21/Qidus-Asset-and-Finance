@@ -1399,7 +1399,9 @@ def main():
     _, _, html_ct_after = request(am_proc, "/asset/custody")
     assert "submitted to Approvals" in html_ct_after
     _, _, html_item_pre = request(am_proc, f"/asset/items/{tr_asset_id}")
-    assert "E2E Pending Custodian" not in html_item_pre, "Asset must not move before transfer approval"
+    m_cust_pre = re.search(r"<dt>[^<]*[Cc]ustodian[^<]*</dt>\s*<dd>(.*?)</dd>", html_item_pre, re.S)
+    assert m_cust_pre and "E2E Pending Custodian" not in m_cust_pre.group(1), "Asset custodian must not change before transfer approval"
+    assert "awaiting approval" in html_item_pre
 
     st_ap_am, h_ap_am, html_ap_am = request(am_proc, "/asset/approvals?type=custody&status=pending")
     assert st_ap_am == 200 and "E2E Pending Custodian" in html_ap_am
@@ -1417,7 +1419,8 @@ def main():
         "decision_note": "Approved AST-03 transfer in E2E.",
     }), "/asset/approvals?status=all")
     _, _, html_item_post = request(am_proc, f"/asset/items/{tr_asset_id}")
-    assert "E2E Pending Custodian" in html_item_post, "Approved transfer must update asset custodian"
+    m_cust_post = re.search(r"<dt>[^<]*[Cc]ustodian[^<]*</dt>\s*<dd>(.*?)</dd>", html_item_post, re.S)
+    assert m_cust_post and "E2E Pending Custodian" in m_cust_post.group(1), "Approved transfer must update asset custodian"
 
     # Unified approvals: inventory_manager can access its queues without seeing Fixed Assets requests; storekeeper stays 403.
     st_inv_ap, h_inv_ap, html_inv_ap = request(inv, "/asset/approvals")

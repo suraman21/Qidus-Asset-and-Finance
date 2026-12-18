@@ -251,7 +251,7 @@ final class ManageCustodyUseCase
                 $evStmt->execute([
                     ':asset_id' => $assetId,
                     ':asset_number' => (string) $asset['asset_number'],
-                    ':title' => mb_substr(sprintf('Transfer requested (%s) to %s — awaiting approval', $refCode, $targetLabel), 0, 240, 'UTF-8'),
+                    ':title' => mb_substr(sprintf('Transfer requested (%s) to %s — awaiting approval', $refCode, $targetLabel), 0, 200, 'UTF-8'),
                     ':ref' => $refCode,
                     ':actor_id' => $actorUserId > 0 ? $actorUserId : null,
                     ':actor_name' => mb_substr($actorName, 0, 160, 'UTF-8'),
