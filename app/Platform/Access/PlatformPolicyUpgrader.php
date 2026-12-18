@@ -19,7 +19,7 @@ use Throwable;
  */
 final class PlatformPolicyUpgrader
 {
-    public const string CURRENT_SCHEMA_VERSION = '1.5.0';
+    public const string CURRENT_SCHEMA_VERSION = '1.6.0';
     public const string ASSET_MANAGER_ROLE = 'asset_manager';
     public const string ASSET_MANAGER_DESCRIPTION = 'Asset & Inventory department manager — dedicated Asset workspace only (no Finance or System Administration access)';
     public const string ASSETS_DASHBOARD_RESOURCE = 'assets:dashboard';
@@ -86,9 +86,30 @@ final class PlatformPolicyUpgrader
         ['assets:approvals', 'reject'],
         ['assets:approvals', 'cancel'],
         ['assets:numbering', 'view'],
+        ['inventory:items', 'view'],
+        ['inventory:items', 'create'],
+        ['inventory:items', 'edit'],
+        ['inventory:items', 'export'],
+        ['inventory:items', 'deactivate'],
+        ['inventory:movements', 'view'],
+        ['inventory:movements', 'receive'],
+        ['inventory:movements', 'issue'],
+        ['inventory:movements', 'return'],
+        ['inventory:movements', 'acknowledge'],
+        ['inventory:adjustments', 'view'],
+        ['inventory:adjustments', 'create'],
+        ['inventory:adjustments', 'approve'],
+        ['inventory:adjustments', 'reject'],
+        ['inventory:adjustments', 'cancel'],
+        ['inventory:stocktakes', 'view'],
+        ['inventory:stocktakes', 'create'],
+        ['inventory:stocktakes', 'count'],
+        ['inventory:stocktakes', 'submit'],
+        ['inventory:stocktakes', 'approve'],
+        ['inventory:stocktakes', 'cancel'],
     ];
 
-    private const array UPGRADEABLE_VERSIONS = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0'];
+    private const array UPGRADEABLE_VERSIONS = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0'];
     private const string LOCK_NAME = 'qidus_identity_upgrade';
 
     public static function needsUpgrade(?string $schemaVersion): bool
@@ -120,6 +141,7 @@ final class PlatformPolicyUpgrader
             self::ensureAssetSchema($pdo);
             self::ensureAssetV130Columns($pdo);
             self::ensureAssetV140Columns($pdo);
+            self::ensureInventorySchema($pdo);
 
             $pdo->beginTransaction();
             $version = $pdo->query('SELECT schema_version FROM installation_state WHERE id = 1 FOR UPDATE')->fetchColumn();
@@ -171,6 +193,11 @@ final class PlatformPolicyUpgrader
                 [$v150Roles, $v150Policies] = self::applyV150RbacExpansion($pdo);
                 $rolesAdded += $v150Roles;
                 $policiesAdded += $v150Policies;
+            }
+
+            if (in_array($version, ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0'], true)) {
+                self::seedDefaultAssetSequences($pdo);
+                $policiesAdded += self::applyV160InventoryExpansion($pdo);
             }
 
             $update = $pdo->prepare('UPDATE installation_state SET schema_version = :version WHERE id = 1');
@@ -226,13 +253,22 @@ final class PlatformPolicyUpgrader
 
     public static function ensureAssetSchema(PDO $pdo): void
     {
-        $path = dirname(__DIR__, 3) . '/database/schema/assets.sql';
+        self::executeSchemaFile($pdo, dirname(__DIR__, 3) . '/database/schema/assets.sql', 'Asset');
+    }
+
+    public static function ensureInventorySchema(PDO $pdo): void
+    {
+        self::executeSchemaFile($pdo, dirname(__DIR__, 3) . '/database/schema/inventory.sql', 'Inventory');
+    }
+
+    private static function executeSchemaFile(PDO $pdo, string $path, string $label): void
+    {
         if (!is_readable($path)) {
-            throw new RuntimeException('Asset schema source is unavailable.');
+            throw new RuntimeException($label . ' schema source is unavailable.');
         }
         $sql = file_get_contents($path);
         if (!is_string($sql)) {
-            throw new RuntimeException('Asset schema source could not be read.');
+            throw new RuntimeException($label . ' schema source could not be read.');
         }
         $sql = preg_replace('/^\s*--.*$/m', '', $sql) ?? $sql;
         foreach (preg_split('/;\s*(?:\r?\n|$)/', $sql, -1, PREG_SPLIT_NO_EMPTY) as $statement) {
@@ -311,7 +347,17 @@ final class PlatformPolicyUpgrader
     {
         $pdo->exec(
             "INSERT IGNORE INTO asset_sequences (series_key, prefix, digits, next_number)
-             VALUES ('AST', 'AST', 6, 1), ('CST', 'CST', 6, 1), ('DSP', 'DSP', 6, 1), ('MNT', 'MNT', 6, 1)"
+             VALUES
+               ('AST', 'AST', 6, 1),
+               ('CST', 'CST', 6, 1),
+               ('DSP', 'DSP', 6, 1),
+               ('MNT', 'MNT', 6, 1),
+               ('ITM', 'ITM', 6, 1),
+               ('RCV', 'RCV', 6, 1),
+               ('ISS', 'ISS', 6, 1),
+               ('RTN', 'RTN', 6, 1),
+               ('ADJ', 'ADJ', 6, 1),
+               ('STK', 'STK', 6, 1)"
         );
     }
 
@@ -390,6 +436,9 @@ final class PlatformPolicyUpgrader
             if ($roleInsert->rowCount() === 1) {
                 $rolesAdded++;
                 foreach (PermissionCatalog::defaultPoliciesForRole($roleName) as [$resource, $action]) {
+                    if (str_starts_with($resource, 'inventory:')) {
+                        continue;
+                    }
                     $policiesAdded += self::insertPolicyIfRoleExists($pdo, $roleName, $resource, $action);
                 }
             }
@@ -417,6 +466,33 @@ final class PlatformPolicyUpgrader
         }
 
         return [$rolesAdded, $policiesAdded];
+    }
+
+    /**
+     * Seeds least-privilege inventory:* Casbin policies for active Inventory roles
+     * (v1.6.0) without touching existing assets:* or platform:* policies.
+     * Never grants business permissions to super_admin, org_admin, or planned roles.
+     */
+    public static function applyV160InventoryExpansion(PDO $pdo): int
+    {
+        $policiesAdded = 0;
+        foreach (PermissionCatalog::v160InventoryPoliciesByRole() as $roleName => $policies) {
+            foreach ($policies as [$resource, $action]) {
+                $policiesAdded += self::insertPolicyIfRoleExists($pdo, $roleName, $resource, $action);
+            }
+        }
+
+        $upd = $pdo->prepare('UPDATE roles SET description = :desc WHERE name = :name AND is_system = 1');
+        $upd->execute([
+            'name' => 'inventory_manager',
+            'desc' => PermissionCatalog::BUILT_IN_ROLES['inventory_manager']['description'],
+        ]);
+        $upd->execute([
+            'name' => 'storekeeper',
+            'desc' => PermissionCatalog::BUILT_IN_ROLES['storekeeper']['description'],
+        ]);
+
+        return $policiesAdded;
     }
 
     /** Seeds all non-super_admin PRD §4.1 built-in roles and default policies during fresh installation. */

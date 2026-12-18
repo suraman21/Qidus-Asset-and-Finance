@@ -633,6 +633,88 @@ if ($installed) {
     $app->post('/asset/maintenance', static fn($req, $res) => $loadAssetCore()['maintenance']->submit($req, $res));
     $app->get('/asset/approvals', static fn($req, $res) => $loadAssetCore()['approvals']->index($req, $res));
     $app->post('/asset/approvals', static fn($req, $res) => $loadAssetCore()['approvals']->submit($req, $res));
+
+    // Lazy-loader for Inventory & Consumables routes (PRD §5.3, INV-01..03, v1.6.0).
+    $loadInventoryCore = static function () use ($projectRoot, $pdo, $sessions, $guard, $authorizer): array {
+        static $bag = null;
+        if (is_array($bag)) {
+            return $bag;
+        }
+        $files = [
+            '/app/Platform/Calendar/EthiopianDate.php',
+            '/app/Platform/Calendar/EthiopianCalendar.php',
+            '/app/Platform/Money/EtbMoney.php',
+            '/app/Platform/Units/UnitCatalog.php',
+            '/app/Platform/Numbering/SequenceNumberGenerator.php',
+            '/app/Platform/Export/CsvExporter.php',
+            '/app/Platform/Audit/BusinessAuditWriter.php',
+            '/app/Modules/Assets/Presentation/Web/AssetWorkspaceContext.php',
+            '/app/Modules/Inventory/Domain/InventoryValidationException.php',
+            '/app/Modules/Inventory/Domain/InventoryRules.php',
+            '/app/Modules/Inventory/Infrastructure/Repositories/InventoryCatalogRepository.php',
+            '/app/Modules/Inventory/Infrastructure/Repositories/InventoryMovementRepository.php',
+            '/app/Modules/Inventory/Infrastructure/Repositories/InventoryAdjustmentRepository.php',
+            '/app/Modules/Inventory/Infrastructure/Repositories/InventoryStocktakeRepository.php',
+            '/app/Modules/Inventory/Application/UseCases/ManageInventoryCatalogUseCase.php',
+            '/app/Modules/Inventory/Application/UseCases/RecordStockMovementUseCase.php',
+            '/app/Modules/Inventory/Application/UseCases/ManageStockAdjustmentUseCase.php',
+            '/app/Modules/Inventory/Application/UseCases/ManageStocktakeUseCase.php',
+            '/app/Modules/Inventory/Presentation/Web/InventoryCatalogController.php',
+            '/app/Modules/Inventory/Presentation/Web/InventoryMovementController.php',
+            '/app/Modules/Inventory/Presentation/Web/InventoryAdjustmentController.php',
+            '/app/Modules/Inventory/Presentation/Web/InventoryStocktakeController.php',
+        ];
+        foreach ($files as $rel) {
+            require_once $projectRoot . $rel;
+        }
+        $ctx = new \App\Modules\Assets\Presentation\Web\AssetWorkspaceContext($pdo, $sessions, $guard, $authorizer);
+        $catalog = new \App\Modules\Inventory\Infrastructure\Repositories\InventoryCatalogRepository($pdo);
+        $movements = new \App\Modules\Inventory\Infrastructure\Repositories\InventoryMovementRepository($pdo);
+        $adjustments = new \App\Modules\Inventory\Infrastructure\Repositories\InventoryAdjustmentRepository($pdo);
+        $stocktakes = new \App\Modules\Inventory\Infrastructure\Repositories\InventoryStocktakeRepository($pdo);
+        $sequences = new \App\Platform\Numbering\SequenceNumberGenerator($pdo);
+        $businessAudit = new \App\Platform\Audit\BusinessAuditWriter($pdo);
+
+        $bag = [
+            'catalog' => new \App\Modules\Inventory\Presentation\Web\InventoryCatalogController(
+                $ctx,
+                $catalog,
+                $movements,
+                new \App\Modules\Inventory\Application\UseCases\ManageInventoryCatalogUseCase($pdo, $catalog, $sequences, $businessAudit),
+            ),
+            'movements' => new \App\Modules\Inventory\Presentation\Web\InventoryMovementController(
+                $ctx,
+                $catalog,
+                $movements,
+                new \App\Modules\Inventory\Application\UseCases\RecordStockMovementUseCase($pdo, $catalog, $movements, $sequences, $businessAudit),
+            ),
+            'adjustments' => new \App\Modules\Inventory\Presentation\Web\InventoryAdjustmentController(
+                $ctx,
+                $catalog,
+                $adjustments,
+                new \App\Modules\Inventory\Application\UseCases\ManageStockAdjustmentUseCase($pdo, $catalog, $movements, $adjustments, $sequences, $businessAudit),
+            ),
+            'stocktakes' => new \App\Modules\Inventory\Presentation\Web\InventoryStocktakeController(
+                $ctx,
+                $catalog,
+                $stocktakes,
+                new \App\Modules\Inventory\Application\UseCases\ManageStocktakeUseCase($pdo, $catalog, $movements, $adjustments, $stocktakes, $sequences, $businessAudit),
+            ),
+        ];
+        return $bag;
+    };
+
+    $app->get('/asset/inventory', static fn($req, $res) => $loadInventoryCore()['catalog']->index($req, $res));
+    $app->post('/asset/inventory', static fn($req, $res) => $loadInventoryCore()['catalog']->submit($req, $res));
+    $app->get('/asset/inventory/export.csv', static fn($req, $res) => $loadInventoryCore()['catalog']->exportCsv($req, $res));
+    $app->get('/asset/inventory/items/{id:[0-9]+}', static fn($req, $res, $args) => $loadInventoryCore()['catalog']->detail($req, $res, $args));
+    $app->post('/asset/inventory/items/{id:[0-9]+}', static fn($req, $res, $args) => $loadInventoryCore()['catalog']->detailSubmit($req, $res, $args));
+    $app->get('/asset/inventory/movements', static fn($req, $res) => $loadInventoryCore()['movements']->index($req, $res));
+    $app->post('/asset/inventory/movements', static fn($req, $res) => $loadInventoryCore()['movements']->submit($req, $res));
+    $app->get('/asset/inventory/adjustments', static fn($req, $res) => $loadInventoryCore()['adjustments']->index($req, $res));
+    $app->post('/asset/inventory/adjustments', static fn($req, $res) => $loadInventoryCore()['adjustments']->submit($req, $res));
+    $app->get('/asset/inventory/stocktakes', static fn($req, $res) => $loadInventoryCore()['stocktakes']->index($req, $res));
+    $app->post('/asset/inventory/stocktakes', static fn($req, $res) => $loadInventoryCore()['stocktakes']->submit($req, $res));
 }
 
 $app->run();

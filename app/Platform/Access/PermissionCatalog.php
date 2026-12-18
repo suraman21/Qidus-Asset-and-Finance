@@ -42,13 +42,13 @@ final class PermissionCatalog
         ],
         'inventory_manager' => [
             'scope' => 'business',
-            'status' => 'planned',
-            'description' => 'Controls inventory setup, stock levels, adjustments, and stocktaking (inventory screens coming next)',
+            'status' => 'active',
+            'description' => 'Controls inventory catalogue, unit conversions, stock movements, adjustments, and stocktaking',
         ],
         'storekeeper' => [
             'scope' => 'business',
             'status' => 'active',
-            'description' => 'Receives, stores, issues, and records asset custody handovers and acknowledgments',
+            'description' => 'Receives, stores, issues, and returns inventory stock, records custody handovers, and counts stocktakes',
         ],
         'department_head' => [
             'scope' => 'business',
@@ -166,6 +166,28 @@ final class PermissionCatalog
             'label_key' => 'admin.perm_res_assets_numbering',
             'actions' => ['view'],
         ],
+
+        // Inventory & Consumables (Business — PRD §5.3)
+        'inventory:items' => [
+            'domain' => 'business',
+            'label_key' => 'admin.perm_res_inventory_items',
+            'actions' => ['view', 'create', 'edit', 'export', 'deactivate'],
+        ],
+        'inventory:movements' => [
+            'domain' => 'business',
+            'label_key' => 'admin.perm_res_inventory_movements',
+            'actions' => ['view', 'receive', 'issue', 'return', 'acknowledge'],
+        ],
+        'inventory:adjustments' => [
+            'domain' => 'business',
+            'label_key' => 'admin.perm_res_inventory_adjustments',
+            'actions' => ['view', 'create', 'approve', 'reject', 'cancel'],
+        ],
+        'inventory:stocktakes' => [
+            'domain' => 'business',
+            'label_key' => 'admin.perm_res_inventory_stocktakes',
+            'actions' => ['view', 'create', 'count', 'submit', 'approve', 'cancel'],
+        ],
     ];
 
     /**
@@ -216,9 +238,51 @@ final class PermissionCatalog
             ['assets:approvals', 'reject'],
             ['assets:approvals', 'cancel'],
             ['assets:numbering', 'view'],
+            ['inventory:items', 'view'],
+            ['inventory:items', 'create'],
+            ['inventory:items', 'edit'],
+            ['inventory:items', 'export'],
+            ['inventory:items', 'deactivate'],
+            ['inventory:movements', 'view'],
+            ['inventory:movements', 'receive'],
+            ['inventory:movements', 'issue'],
+            ['inventory:movements', 'return'],
+            ['inventory:movements', 'acknowledge'],
+            ['inventory:adjustments', 'view'],
+            ['inventory:adjustments', 'create'],
+            ['inventory:adjustments', 'approve'],
+            ['inventory:adjustments', 'reject'],
+            ['inventory:adjustments', 'cancel'],
+            ['inventory:stocktakes', 'view'],
+            ['inventory:stocktakes', 'create'],
+            ['inventory:stocktakes', 'count'],
+            ['inventory:stocktakes', 'submit'],
+            ['inventory:stocktakes', 'approve'],
+            ['inventory:stocktakes', 'cancel'],
         ],
         'inventory_manager' => [
             ['assets:locations', 'view'],
+            ['inventory:items', 'view'],
+            ['inventory:items', 'create'],
+            ['inventory:items', 'edit'],
+            ['inventory:items', 'export'],
+            ['inventory:items', 'deactivate'],
+            ['inventory:movements', 'view'],
+            ['inventory:movements', 'receive'],
+            ['inventory:movements', 'issue'],
+            ['inventory:movements', 'return'],
+            ['inventory:movements', 'acknowledge'],
+            ['inventory:adjustments', 'view'],
+            ['inventory:adjustments', 'create'],
+            ['inventory:adjustments', 'approve'],
+            ['inventory:adjustments', 'reject'],
+            ['inventory:adjustments', 'cancel'],
+            ['inventory:stocktakes', 'view'],
+            ['inventory:stocktakes', 'create'],
+            ['inventory:stocktakes', 'count'],
+            ['inventory:stocktakes', 'submit'],
+            ['inventory:stocktakes', 'approve'],
+            ['inventory:stocktakes', 'cancel'],
         ],
         'storekeeper' => [
             ['assets:register', 'view'],
@@ -228,6 +292,20 @@ final class PermissionCatalog
             ['assets:custody', 'acknowledge'],
             ['assets:maintenance', 'view'],
             ['assets:maintenance', 'create'],
+            ['inventory:items', 'view'],
+            ['inventory:items', 'create'],
+            ['inventory:items', 'edit'],
+            ['inventory:movements', 'view'],
+            ['inventory:movements', 'receive'],
+            ['inventory:movements', 'issue'],
+            ['inventory:movements', 'return'],
+            ['inventory:movements', 'acknowledge'],
+            ['inventory:adjustments', 'view'],
+            ['inventory:adjustments', 'create'],
+            ['inventory:stocktakes', 'view'],
+            ['inventory:stocktakes', 'create'],
+            ['inventory:stocktakes', 'count'],
+            ['inventory:stocktakes', 'submit'],
         ],
         'department_head' => [
             ['assets:dashboard', 'view'],
@@ -241,12 +319,22 @@ final class PermissionCatalog
             ['assets:approvals', 'approve'],
             ['assets:approvals', 'reject'],
             ['assets:approvals', 'cancel'],
+            ['inventory:items', 'view'],
+            ['inventory:movements', 'view'],
+            ['inventory:adjustments', 'view'],
+            ['inventory:adjustments', 'approve'],
+            ['inventory:adjustments', 'reject'],
+            ['inventory:adjustments', 'cancel'],
+            ['inventory:stocktakes', 'view'],
+            ['inventory:stocktakes', 'approve'],
+            ['inventory:stocktakes', 'cancel'],
         ],
         'department_staff' => [
             ['assets:register', 'view'],
             ['assets:locations', 'view'],
             ['assets:maintenance', 'view'],
             ['assets:maintenance', 'create'],
+            ['inventory:items', 'view'],
         ],
         'auditor' => [
             ['assets:dashboard', 'view'],
@@ -259,6 +347,11 @@ final class PermissionCatalog
             ['assets:maintenance', 'view'],
             ['assets:approvals', 'view'],
             ['assets:numbering', 'view'],
+            ['inventory:items', 'view'],
+            ['inventory:items', 'export'],
+            ['inventory:movements', 'view'],
+            ['inventory:adjustments', 'view'],
+            ['inventory:stocktakes', 'view'],
         ],
         'management_viewer' => [
             ['assets:dashboard', 'view'],
@@ -268,6 +361,10 @@ final class PermissionCatalog
             ['assets:custody', 'view'],
             ['assets:maintenance', 'view'],
             ['assets:approvals', 'view'],
+            ['inventory:items', 'view'],
+            ['inventory:movements', 'view'],
+            ['inventory:adjustments', 'view'],
+            ['inventory:stocktakes', 'view'],
         ],
         'finance_manager' => [],
         'finance_officer' => [],
@@ -335,6 +432,22 @@ final class PermissionCatalog
             array_keys(self::BUILT_IN_ROLES),
             static fn (string $name): bool => $name !== 'super_admin' && $name !== 'asset_manager',
         ));
+    }
+
+    /** @return array<string, list<array{0:string, 1:string}>> */
+    public static function v160InventoryPoliciesByRole(): array
+    {
+        $out = [];
+        foreach (self::DEFAULT_POLICIES as $role => $policies) {
+            $inv = array_values(array_filter(
+                $policies,
+                static fn (array $pair): bool => str_starts_with($pair[0], 'inventory:'),
+            ));
+            if ($inv !== []) {
+                $out[$role] = $inv;
+            }
+        }
+        return $out;
     }
 
     /** @return array<string, array{domain:string, label_key:string, actions:list<string>}> */

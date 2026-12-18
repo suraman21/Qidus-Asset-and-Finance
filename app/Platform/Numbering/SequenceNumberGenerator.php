@@ -20,6 +20,12 @@ final class SequenceNumberGenerator
         'CST' => ['label' => 'Custody Handover', 'module' => 'Fixed Assets', 'description' => 'Custody assignment and return handover certificates.'],
         'DSP' => ['label' => 'Asset Disposal Request', 'module' => 'Fixed Assets', 'description' => 'Disposal approval requests linked to fixed assets.'],
         'MNT' => ['label' => 'Maintenance Record', 'module' => 'Fixed Assets', 'description' => 'Preventive service and repair work records.'],
+        'ITM' => ['label' => 'Inventory Item', 'module' => 'Inventory', 'description' => 'Permanent catalogue codes for consumable and reusable stock items.'],
+        'RCV' => ['label' => 'Stock Receipt', 'module' => 'Inventory', 'description' => 'Goods receipt records adding stock into store locations.'],
+        'ISS' => ['label' => 'Stock Issue', 'module' => 'Inventory', 'description' => 'Stock issue records allocating consumables or reusable items.'],
+        'RTN' => ['label' => 'Stock Return', 'module' => 'Inventory', 'description' => 'Return records linked to previously issued reusable items.'],
+        'ADJ' => ['label' => 'Stock Adjustment', 'module' => 'Inventory', 'description' => 'Controlled adjustment requests for loss, damage, expiry, or corrections.'],
+        'STK' => ['label' => 'Physical Stocktake', 'module' => 'Inventory', 'description' => 'Location-based physical count sheets and discrepancy reconciliations.'],
     ];
 
     public function __construct(private readonly PDO $pdo)

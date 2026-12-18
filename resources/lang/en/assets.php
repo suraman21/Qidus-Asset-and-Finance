@@ -559,6 +559,18 @@ return [
     'series_DSP_desc' => 'Disposal approval requests linked to fixed assets.',
     'series_MNT_label' => 'Maintenance Record',
     'series_MNT_desc' => 'Preventive service and repair work records.',
+    'series_ITM_label' => 'Inventory Item',
+    'series_ITM_desc' => 'Permanent catalogue codes for consumable and reusable stock items.',
+    'series_RCV_label' => 'Stock Receipt',
+    'series_RCV_desc' => 'Goods receipt records adding stock into store locations.',
+    'series_ISS_label' => 'Stock Issue',
+    'series_ISS_desc' => 'Stock issue records allocating consumables or reusable items.',
+    'series_RTN_label' => 'Stock Return',
+    'series_RTN_desc' => 'Return records linked to previously issued reusable items.',
+    'series_ADJ_label' => 'Stock Adjustment',
+    'series_ADJ_desc' => 'Controlled adjustment requests for loss, damage, expiry, or corrections.',
+    'series_STK_label' => 'Physical Stocktake',
+    'series_STK_desc' => 'Location-based physical count sheets and discrepancy reconciliations.',
 
     // Flash messages
     'flash_reg_csrf' => 'The registration form expired. Please review your entries and submit again.',

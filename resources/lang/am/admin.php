@@ -339,6 +339,10 @@ return [
     'perm_res_assets_maintenance' => 'ጥገናና እድሳት',
     'perm_res_assets_approvals' => 'የማጽደቂያ ሳጥን',
     'perm_res_assets_numbering' => 'ተከታታይ ቁጥር አሰጣጥ',
+    'perm_res_inventory_items' => 'የክምችት ካታሎግ',
+    'perm_res_inventory_movements' => 'የክምችት እንቅስቃሴዎች',
+    'perm_res_inventory_adjustments' => 'የክምችት ማስተካከያዎች',
+    'perm_res_inventory_stocktakes' => 'አካላዊ ቆጠራዎች',
 
     // Permission action labels
     'perm_act_view' => 'መመልከት',
@@ -355,4 +359,9 @@ return [
     'perm_act_approve' => 'ማጽደቅ',
     'perm_act_reject' => 'ውድቅ ማድረግ',
     'perm_act_cancel' => 'መሰረዝ',
+    'perm_act_receive' => 'ገቢ ማድረግ',
+    'perm_act_issue' => 'ወጪ ማድረግ',
+    'perm_act_return' => 'መመለስ መመዝገብ',
+    'perm_act_count' => 'ቆጠራ ማስገባት',
+    'perm_act_submit' => 'ለማጽደቅ ማቅረብ',
 ];

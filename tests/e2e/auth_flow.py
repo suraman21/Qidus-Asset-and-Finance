@@ -593,6 +593,139 @@ def main():
     st, _, _ = request(stk, "/asset/maintenance", {"_csrf": csrf(html_sm), "action": "transition", "record_id": "1", "transition": "approve"})
     assert st == 403
 
+    # Inventory & Consumables v1.6.0 (PRD §5.3, INV-01..03):
+    # Create inventory_manager account and verify workspace landing on /asset/inventory.
+    st, _, html_u = request(admin, "/admin/users?panel=create")
+    assert st == 200
+    assert_redirect(request(admin, "/admin/users", {
+        "_csrf": csrf(html_u), "action": "create",
+        "username": "invmgr_e2e", "display_name": "Inventory Lead",
+        "password": "Inventory Lead Passphrase 2026!", "password_confirmation": "Inventory Lead Passphrase 2026!",
+        "roles[]": "inventory_manager",
+    }), "/admin/users")
+
+    # super_admin stays strictly isolated from Inventory routes.
+    st, _, _ = request(admin, "/asset/inventory")
+    assert st == 403
+
+    # auditor can view catalogue & export CSV, but cannot create items.
+    st, _, html_ai = request(aud, "/asset/inventory")
+    assert st == 200 and 'href="/asset/inventory?panel=new"' not in html_ai
+    st, hdr_csv, _ = request(aud, "/asset/inventory/export.csv")
+    assert st == 200 and "text/csv" in hdr_csv.get("Content-Type", "")
+    st, _, _ = request(aud, "/asset/inventory", {"_csrf": csrf(html_ai), "action": "create_item", "name": "Nope"})
+    assert st == 403
+
+    # inventory_manager lands directly on /asset/inventory, creates category + consumable + conversion + movements.
+    inv = client()
+    _, _, html_l = request(inv, "/login")
+    assert_redirect(request(inv, "/login", {"_csrf": csrf(html_l), "username": "invmgr_e2e", "password": "Inventory Lead Passphrase 2026!"}), "/asset/inventory")
+    st, hdr_ic, html_ic = request(inv, "/asset/inventory")
+    assert st == 200 and "Inventory &amp; Consumables" in html_ic and "script-src 'none'" in hdr_ic.get("Content-Security-Policy", "")
+    assert_redirect(request(inv, "/asset/inventory", {
+        "_csrf": csrf(html_ic), "action": "create_category", "name": "Stationery", "code": "STAT",
+    }), "/asset/inventory?panel=category")
+    st, _, html_in = request(inv, "/asset/inventory?panel=new")
+    assert st == 200
+    assert_redirect(request(inv, "/asset/inventory", {
+        "_csrf": csrf(html_in), "action": "create_item",
+        "name": "A4 Paper 80gsm", "sku": "PPR-A4-E2E",
+        "item_type": "consumable", "base_unit": "pcs", "min_stock_qty": "10",
+        "category_id": "1", "default_location_id": "1",
+    }), "/asset/inventory/items/1")
+    st, _, html_id1 = request(inv, "/asset/inventory/items/1")
+    assert st == 200 and "ITM-000001" in html_id1 and "A4 Paper 80gsm" in html_id1
+    # Cross-dimension kg -> pcs rejected with 422.
+    st, _, html_bad = request(inv, "/asset/inventory/items/1", {
+        "_csrf": csrf(html_id1), "action": "add_conversion", "from_unit": "kg", "to_base_factor": "10",
+    })
+    assert st == 422 and "unrelated dimensions" in html_bad
+    # Valid 1 box = 12 pcs conversion.
+    assert_redirect(request(inv, "/asset/inventory/items/1", {
+        "_csrf": csrf(html_bad), "action": "add_conversion", "from_unit": "box", "to_base_factor": "12",
+    }), "/asset/inventory/items/1")
+    # Receive 2 boxes (= 24 pcs) at 450 ETB/box on datepicker-enabled form.
+    st, hdr_mr, html_mr = request(inv, "/asset/inventory/movements?panel=receive&item_id=1")
+    assert st == 200 and "script-src 'self'" in hdr_mr.get("Content-Security-Policy", "")
+    assert_redirect(request(inv, "/asset/inventory/movements", {
+        "_csrf": csrf(html_mr), "action": "receive", "item_id": "1", "location_id": "1",
+        "quantity": "2", "unit": "box", "date_ec": "08/04/2019", "supplier_name": "Ethio Paper", "unit_cost": "450",
+    }), "/asset/inventory/movements")
+    # Storekeeper issues 5 pcs -> 19 left; over-issue 30 fails 422; storekeeper submits adjustment (can't approve!).
+    st, _, html_si = request(stk, "/asset/inventory/movements?panel=issue&item_id=1")
+    assert st == 200
+    assert_redirect(request(stk, "/asset/inventory/movements", {
+        "_csrf": csrf(html_si), "action": "issue", "item_id": "1", "location_id": "1",
+        "quantity": "5", "unit": "", "date_ec": "08/04/2019", "recipient_name": "Admin Office", "purpose": "Reports",
+    }), "/asset/inventory/movements")
+    st, _, html_so = request(stk, "/asset/inventory/movements?panel=issue&item_id=1")
+    st, _, html_over = request(stk, "/asset/inventory/movements", {
+        "_csrf": csrf(html_so), "action": "issue", "item_id": "1", "location_id": "1",
+        "quantity": "30", "unit": "", "date_ec": "08/04/2019", "recipient_name": "Admin Office", "purpose": "Excess",
+    })
+    assert st == 422 and "Insufficient stock" in html_over
+    st, _, html_sa = request(stk, "/asset/inventory/adjustments?panel=create")
+    assert st == 200
+    assert_redirect(request(stk, "/asset/inventory/adjustments", {
+        "_csrf": csrf(html_sa), "action": "create", "item_id": "1", "location_id": "1",
+        "direction": "decrease", "quantity": "2", "reason_code": "damage",
+        "date_ec": "08/04/2019", "explanation": "Water damage on shelf corner",
+    }), "/asset/inventory/adjustments")
+    st, _, html_sal = request(stk, "/asset/inventory/adjustments")
+    st, _, _ = request(stk, "/asset/inventory/adjustments", {
+        "_csrf": csrf(html_sal), "action": "decide", "adjustment_id": "1", "decision": "approve",
+    })
+    assert st == 403
+    # inventory_manager approves ADJ-000001 -> balance 17 pcs.
+    st, _, html_iadj = request(inv, "/asset/inventory/adjustments?decide=1")
+    assert st == 200 and "ADJ-000001" in html_iadj
+    assert_redirect(request(inv, "/asset/inventory/adjustments", {
+        "_csrf": csrf(html_iadj), "action": "decide", "adjustment_id": "1", "decision": "approve", "decision_note": "Confirmed",
+    }), "/asset/inventory/adjustments")
+    st, _, html_id2 = request(inv, "/asset/inventory/items/1")
+    assert st == 200 and "17" in html_id2
+    # Reusable item return linked to original issue.
+    st, _, html_in2 = request(inv, "/asset/inventory?panel=new")
+    assert_redirect(request(inv, "/asset/inventory", {
+        "_csrf": csrf(html_in2), "action": "create_item",
+        "name": "HDMI Cable", "item_type": "reusable", "base_unit": "pcs", "min_stock_qty": "1", "default_location_id": "1",
+    }), "/asset/inventory/items/2")
+    st, _, html_mr2 = request(inv, "/asset/inventory/movements?panel=receive")
+    assert_redirect(request(inv, "/asset/inventory/movements", {
+        "_csrf": csrf(html_mr2), "action": "receive", "item_id": "2", "location_id": "1", "quantity": "3", "date_ec": "08/04/2019",
+    }), "/asset/inventory/movements")
+    st, _, html_mi2 = request(inv, "/asset/inventory/movements?panel=issue")
+    assert_redirect(request(inv, "/asset/inventory/movements", {
+        "_csrf": csrf(html_mi2), "action": "issue", "item_id": "2", "location_id": "1", "quantity": "2", "date_ec": "08/04/2019", "recipient_name": "Hall A", "purpose": "Meeting",
+    }), "/asset/inventory/movements")
+    st, _, html_rtn = request(inv, "/asset/inventory/movements?panel=return")
+    assert st == 200 and "ISS-000002" in html_rtn
+    assert_redirect(request(inv, "/asset/inventory/movements", {
+        "_csrf": csrf(html_rtn), "action": "return", "issue_movement_id": "5", "quantity": "1", "return_outcome": "returned_damaged", "date_ec": "08/04/2019",
+    }), "/asset/inventory/movements")
+    # Stocktake open -> save counts -> submit -> approve & post.
+    st, _, html_stk = request(stk, "/asset/inventory/stocktakes?panel=create")
+    assert st == 200
+    assert_redirect(request(stk, "/asset/inventory/stocktakes", {
+        "_csrf": csrf(html_stk), "action": "create", "location_id": "1", "title": "E2E Store Count", "scope": "location", "count_date_ec": "08/04/2019",
+    }), "/asset/inventory/stocktakes?id=1")
+    st, _, html_stk1 = request(stk, "/asset/inventory/stocktakes?id=1")
+    assert st == 200 and "STK-000001" in html_stk1
+    assert_redirect(request(stk, "/asset/inventory/stocktakes", {
+        "_csrf": csrf(html_stk1), "action": "save_counts", "stocktake_id": "1",
+        "counted[1]": "16", "counted[2]": "2",
+    }), "/asset/inventory/stocktakes?id=1")
+    st, _, html_stk1 = request(stk, "/asset/inventory/stocktakes?id=1")
+    assert_redirect(request(stk, "/asset/inventory/stocktakes", {
+        "_csrf": csrf(html_stk1), "action": "submit", "stocktake_id": "1",
+    }), "/asset/inventory/stocktakes?id=1")
+    st, _, html_stk1 = request(inv, "/asset/inventory/stocktakes?id=1")
+    assert_redirect(request(inv, "/asset/inventory/stocktakes", {
+        "_csrf": csrf(html_stk1), "action": "approve_post", "stocktake_id": "1", "approval_note": "Posted",
+    }), "/asset/inventory/stocktakes?id=1")
+    st, _, html_stk_done = request(inv, "/asset/inventory/stocktakes?id=1")
+    assert st == 200 and "Posted" in html_stk_done and "ADJ-000002" in html_stk_done
+
     # Self-reset invalidates the Super Administrator's current session too.
     status, _, html = request(admin, "/admin/users")
     token = csrf(html)

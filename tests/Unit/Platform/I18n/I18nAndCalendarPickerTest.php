@@ -132,7 +132,7 @@ final class I18nAndCalendarPickerTest extends TestCase
     public function testEnglishAndAmharicCatalogsHaveFullKeyAndPlaceholderParity(): void
     {
         $langRoot = dirname(__DIR__, 4) . '/resources/lang';
-        $domains = ['common', 'auth', 'errors', 'calendar', 'admin', 'assets'];
+        $domains = ['common', 'auth', 'errors', 'calendar', 'admin', 'assets', 'inventory'];
 
         foreach ($domains as $domain) {
             $en = require $langRoot . '/en/' . $domain . '.php';

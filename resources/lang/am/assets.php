@@ -559,6 +559,18 @@ return [
     'series_DSP_desc' => 'ከቋሚ ንብረቶች ጋር የተያያዙ የማስወገድ ማጽደቂያ ጥያቄዎች።',
     'series_MNT_label' => 'የጥገና መዝገብ',
     'series_MNT_desc' => 'የመከላከያ አገልግሎትና የጥገና ሥራ መዝገቦች።',
+    'series_ITM_label' => 'የክምችት ዕቃ',
+    'series_ITM_desc' => 'ለአላቂና ተመላሽ የክምችት ዕቃዎች የሚሰጡ ቋሚ ኮዶች።',
+    'series_RCV_label' => 'የክምችት ገቢ',
+    'series_RCV_desc' => 'ወደ መጋዘን የሚገባ ክምችትን የሚመዘግቡ ሰነዶች።',
+    'series_ISS_label' => 'የክምችት ወጪ',
+    'series_ISS_desc' => 'አላቂ ወይም ተመላሽ ዕቃዎችን ለተጠቃሚዎች የማውጫ ሰነዶች።',
+    'series_RTN_label' => 'የክምችት መመለስ',
+    'series_RTN_desc' => 'ቀደም ብለው ከወጡ ተመላሽ ዕቃዎች ጋር የተገናኙ መመለሻ መዝገቦች።',
+    'series_ADJ_label' => 'የክምችት ማስተካከያ',
+    'series_ADJ_desc' => 'ለኪሳራ፣ ጉዳት፣ ጊዜ ማለፍ ወይም ቆጠራ ስህተት የሚቀርቡ ቁጥጥር የሚደረግባቸው ማስተካከያዎች።',
+    'series_STK_label' => 'አካላዊ ቆጠራ',
+    'series_STK_desc' => 'በየቦታው የሚካሄዱ አካላዊ የቆጠራ ቅጾችና የልዩነት ማስታረቂያዎች።',
 
     // Flash messages
     'flash_reg_csrf' => 'የምዝገባ ቅጹ ጊዜ አልፎበታል። እባክዎ የገቡትን መረጃዎች ገምግመው እንደገና ያስገቡ።',

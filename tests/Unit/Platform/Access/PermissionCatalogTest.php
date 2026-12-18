@@ -51,12 +51,25 @@ final class PermissionCatalogTest extends TestCase
 
     public function testReadOnlyRolesHoldZeroWriteActions(): void
     {
-        $writeActions = ['create', 'edit', 'update', 'deactivate', 'reset', 'assign', 'transition', 'dispose_request', 'acknowledge', 'approve', 'reject', 'cancel'];
+        $writeActions = ['create', 'edit', 'update', 'deactivate', 'reset', 'assign', 'transition', 'dispose_request', 'acknowledge', 'approve', 'reject', 'cancel', 'receive', 'issue', 'return', 'count', 'submit'];
         foreach (['auditor', 'management_viewer'] as $role) {
             foreach (PermissionCatalog::defaultPoliciesForRole($role) as [$resource, $action]) {
                 self::assertNotContains($action, $writeActions, "{$role} must not hold write action {$resource}:{$action}");
             }
         }
+    }
+
+    public function testInventoryManagerIsActiveAndStorekeeperCannotApprove(): void
+    {
+        self::assertSame('active', PermissionCatalog::roleStatus('inventory_manager'));
+        self::assertCount(16, PermissionCatalog::RESOURCES);
+        self::assertContains(['inventory:adjustments', 'approve'], PermissionCatalog::defaultPoliciesForRole('inventory_manager'));
+        self::assertContains(['inventory:stocktakes', 'approve'], PermissionCatalog::defaultPoliciesForRole('inventory_manager'));
+        self::assertNotContains(['inventory:adjustments', 'approve'], PermissionCatalog::defaultPoliciesForRole('storekeeper'));
+        self::assertNotContains(['inventory:stocktakes', 'approve'], PermissionCatalog::defaultPoliciesForRole('storekeeper'));
+        self::assertNotContains(['inventory:items', 'deactivate'], PermissionCatalog::defaultPoliciesForRole('storekeeper'));
+        self::assertContains(['inventory:items', 'view'], PermissionCatalog::defaultPoliciesForRole('department_staff'));
+        self::assertNotContains(['inventory:movements', 'issue'], PermissionCatalog::defaultPoliciesForRole('department_staff'));
     }
 
     public function testAssetManagerPoliciesMatchUpgraderConstant(): void
@@ -70,7 +83,7 @@ final class PermissionCatalogTest extends TestCase
 
     public function testNeedsUpgradeCoversAllPriorVersionsIncluding130(): void
     {
-        foreach (['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0'] as $old) {
+        foreach (['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0'] as $old) {
             self::assertTrue(PlatformPolicyUpgrader::needsUpgrade($old), "{$old} must need upgrade");
         }
         self::assertFalse(PlatformPolicyUpgrader::needsUpgrade(PlatformPolicyUpgrader::CURRENT_SCHEMA_VERSION));

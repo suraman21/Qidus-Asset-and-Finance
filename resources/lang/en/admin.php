@@ -339,6 +339,10 @@ return [
     'perm_res_assets_maintenance' => 'Maintenance & repairs',
     'perm_res_assets_approvals' => 'Approvals inbox',
     'perm_res_assets_numbering' => 'Numbering series',
+    'perm_res_inventory_items' => 'Inventory catalogue',
+    'perm_res_inventory_movements' => 'Stock movements',
+    'perm_res_inventory_adjustments' => 'Stock adjustments',
+    'perm_res_inventory_stocktakes' => 'Physical stocktakes',
 
     // Permission action labels
     'perm_act_view' => 'View',
@@ -355,4 +359,9 @@ return [
     'perm_act_approve' => 'Approve',
     'perm_act_reject' => 'Reject',
     'perm_act_cancel' => 'Cancel',
+    'perm_act_receive' => 'Receive stock',
+    'perm_act_issue' => 'Issue stock',
+    'perm_act_return' => 'Record return',
+    'perm_act_count' => 'Enter counts',
+    'perm_act_submit' => 'Submit for approval',
 ];
