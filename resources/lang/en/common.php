@@ -78,6 +78,7 @@ return [
     'yes' => 'Yes',
     'no' => 'No',
     'outcome_success' => 'Success',
+    'outcome_rejected' => 'Rejected',
     'outcome_denied' => 'Denied',
     'outcome_failure' => 'Failure',
     'severity_critical' => 'Critical',

@@ -410,6 +410,8 @@ return [
     'audit_title' => 'Append-only audit trail',
     'audit_sub' => 'Immutable business audit events recorded for :code.',
     'audit_empty' => 'No business audit entries recorded yet.',
+    'audit_open_viewer' => 'Open full audit trail',
+    'audit_inspect' => 'Inspect',
     'col_timestamp_ec' => 'Timestamp (E.C.)',
     'col_actor' => 'Actor',
     'col_operation' => 'Operation',

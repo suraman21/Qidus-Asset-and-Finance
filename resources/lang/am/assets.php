@@ -410,6 +410,8 @@ return [
     'audit_title' => 'የማይሰረዝ የኦዲት መዝገብ',
     'audit_sub' => 'ለ:code የተመዘገቡ የማይለወጡ የሥራ ኦዲት ክስተቶች።',
     'audit_empty' => 'እስካሁን የተመዘገበ የኦዲት መዝገብ የለም።',
+    'audit_open_viewer' => 'ሙሉ የኦዲት ታሪክ ክፈት',
+    'audit_inspect' => 'መርምር',
     'col_timestamp_ec' => 'ጊዜ (ዓ.ም.)',
     'col_actor' => 'ፈጻሚ',
     'col_operation' => 'ተግባር',
