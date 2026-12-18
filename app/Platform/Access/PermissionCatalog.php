@@ -164,7 +164,7 @@ final class PermissionCatalog
         'assets:numbering' => [
             'domain' => 'business',
             'label_key' => 'admin.perm_res_assets_numbering',
-            'actions' => ['view'],
+            'actions' => ['view', 'edit'],
         ],
         'assets:settings' => [
             'domain' => 'business',
@@ -272,6 +272,7 @@ final class PermissionCatalog
             ['assets:approvals', 'reject'],
             ['assets:approvals', 'cancel'],
             ['assets:numbering', 'view'],
+            ['assets:numbering', 'edit'],
             ['assets:settings', 'view'],
             ['assets:settings', 'edit'],
             ['inventory:items', 'view'],
@@ -644,6 +645,22 @@ final class PermissionCatalog
             ));
             if ($settings !== []) {
                 $out[$role] = $settings;
+            }
+        }
+        return $out;
+    }
+
+    /** @return array<string, list<array{0:string, 1:string}>> */
+    public static function v1110NumberingPoliciesByRole(): array
+    {
+        $out = [];
+        foreach (self::DEFAULT_POLICIES as $role => $policies) {
+            $numbering = array_values(array_filter(
+                $policies,
+                static fn (array $pair): bool => $pair[0] === 'assets:numbering' && $pair[1] === 'edit',
+            ));
+            if ($numbering !== []) {
+                $out[$role] = $numbering;
             }
         }
         return $out;

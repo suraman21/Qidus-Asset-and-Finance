@@ -325,6 +325,7 @@ return [
         'Documents attached to a disposed asset are retained for audit history and cannot be deleted.' => 'ከተወገደ ንብረት ጋር የተያያዙ ሰነዶች ለኦዲት ታሪክ ይጠበቃሉ እና ሊሰረዙ አይችልም።',
         'Evidence attached to an approved disposal request is retained for audit history and cannot be deleted.' => 'ከጸደቀ የማስወገድ ጥያቄ ጋር የተያያዘ ማስረጃ ለኦዲት ታሪክ ይጠበቃል እና ሊሰረዝ አይችልም።',
         'Documents attached to a posted goods receipt are retained for audit history and cannot be deleted.' => 'ከተመዘገበ የዕቃ መቀበያ ሰነድ ጋር የተያያዙ ሰነዶች ለኦዲት ታሪክ ይጠበቃሉ እና ሊሰረዙ አይችልም።',
+        'No numbering series were submitted.' => 'ምንም የቁጥር ተከታታይ አልቀረበም።',
     ],
 
     'patterns' => [
@@ -546,6 +547,46 @@ return [
         [
             'regex' => '/\AFile is not a valid ([A-Z0-9]+) (document|archive)\.\z/',
             'replace' => 'ፋይሉ ትክክለኛ የ:1 ሰነድ አይደለም።',
+        ],
+        [
+            'regex' => '/\AUnknown numbering series "([^"]+)"\.\z/',
+            'replace' => 'ያልታወቀ የቁጥር ተከታታይ ":1"።',
+        ],
+        [
+            'regex' => '/\AInvalid input submitted for series ([A-Z0-9]+)\.\z/',
+            'replace' => 'ለ:1 ተከታታይ ልክ ያልሆነ ግብዓት ቀርቧል።',
+        ],
+        [
+            'regex' => '/\APrefix for ([A-Z0-9]+) cannot be changed after numbers have been issued\.\z/',
+            'replace' => 'ቁጥሮች ከተሰጡ በኋላ የ:1 ቅድመ-ቅጥያ ሊቀየር አይችልም።',
+        ],
+        [
+            'regex' => '/\APrefix for ([A-Z0-9]+) must be 2 to 8 uppercase letters or digits starting with a letter\.\z/',
+            'replace' => 'የ:1 ቅድመ-ቅጥያ በፊደል የሚጀምር ከ2 እስከ 8 አቢይ ፊደላት ወይም አሃዞች መሆን አለበት።',
+        ],
+        [
+            'regex' => '/\ADigits for ([A-Z0-9]+) must be a whole number between (\d+) and (\d+)\.\z/',
+            'replace' => 'የ:1 የአሃዝ ብዛት በ:2 እና :3 መካከል ያለ ሙሉ ቁጥር መሆን አለበት።',
+        ],
+        [
+            'regex' => '/\ANext number for ([A-Z0-9]+) must be a positive whole number\.\z/',
+            'replace' => 'የ:1 ቀጣይ ቁጥር አዎንታዊ ሙሉ ቁጥር መሆን አለበት።',
+        ],
+        [
+            'regex' => '/\ANext number for ([A-Z0-9]+) cannot be less than the current value \((\d+)\)\.\z/',
+            'replace' => 'የ:1 ቀጣይ ቁጥር ከአሁኑ ዋጋ (:2) ያነሰ ሊሆን አይችልም።',
+        ],
+        [
+            'regex' => '/\ANext number for ([A-Z0-9]+) cannot exceed ([0-9,]+)\.\z/',
+            'replace' => 'የ:1 ቀጣይ ቁጥር ከ:2 ሊበልጥ አይችልም።',
+        ],
+        [
+            'regex' => '/\AFormatted code for ([A-Z0-9]+) exceeds the maximum length of (\d+) characters\.\z/',
+            'replace' => 'የ:1 የተቀረጸ ኮድ ከከፍተኛው የ:2 ቁምፊ ርዝመት ይበልጣል።',
+        ],
+        [
+            'regex' => '/\APrefix ([A-Z0-9]+) is already used by series (.+)\.\z/',
+            'replace' => 'ቅድመ-ቅጥያ :1 ቀድሞውኑ በ:2 ተከታታይ ጥቅም ላይ ውሏል።',
         ],
     ],
 ];

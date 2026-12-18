@@ -30,6 +30,19 @@ final class QrCodeRenderer
         return 'QIDUS:ASSET:' . $code;
     }
 
+    /**
+     * Builds the opaque, non-confidential custody certificate verification QR payload
+     * (A-08, PRD §9.3 & §14.2). Never encodes custodian names, values, or secrets.
+     */
+    public static function custodyPayload(string $referenceCode): string
+    {
+        $code = strtoupper(trim($referenceCode));
+        if (preg_match('/^[A-Z0-9][A-Z0-9\-]{1,38}$/', $code) !== 1) {
+            throw new InvalidArgumentException('Invalid custody reference code for QR payload.');
+        }
+        return 'QIDUS:CUSTODY:' . $code;
+    }
+
     /** Renders a standalone XML SVG string suitable for image/svg+xml responses. */
     public static function renderSvg(string $payload, bool $includeXmlHeader = true): string
     {

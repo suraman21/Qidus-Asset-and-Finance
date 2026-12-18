@@ -289,6 +289,7 @@ $formMode = in_array($panel, ['assign', 'transfer', 'return'], true) ? $panel : 
                         <th><?= $te('assets.cust_col_date') ?></th>
                         <th><?= $te('assets.field_condition') ?></th>
                         <th><?= $te('assets.cust_col_ack') ?></th>
+                        <th><?= $te('common.actions') ?></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -304,7 +305,7 @@ $formMode = in_array($panel, ['assign', 'transfer', 'return'], true) ? $panel : 
                         ?>
                         <tr>
                             <td>
-                                <span class="ap-code"><?= $e($row['reference_code']) ?></span>
+                                <a class="ap-code-link" href="/asset/custody/<?= (int) $row['id'] ?>/certificate"><span class="ap-code"><?= $e($row['reference_code']) ?></span></a>
                                 <?php if ($row['is_current']): ?>
                                     <div class="ap-item-sub"><?= $te('assets.cust_current_badge') ?></div>
                                 <?php endif; ?>
@@ -347,6 +348,9 @@ $formMode = in_array($panel, ['assign', 'transfer', 'return'], true) ? $panel : 
                                 <?php else: ?>
                                     <span class="ap-pill ap-pill-warn"><?= $te('assets.cust_ack_pending') ?></span>
                                 <?php endif; ?>
+                            </td>
+                            <td>
+                                <a class="ap-btn-sm" href="/asset/custody/<?= (int) $row['id'] ?>/certificate"><?= $te('assets.cust_btn_certificate') ?></a>
                             </td>
                         </tr>
                     <?php endforeach; ?>

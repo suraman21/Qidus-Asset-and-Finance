@@ -12,9 +12,11 @@ use App\Modules\Assets\Infrastructure\Repositories\AssetLocationRepository;
 use App\Platform\Calendar\EthiopianCalendar;
 use App\Platform\I18n\Locale;
 use App\Platform\I18n\Translator;
+use App\Platform\Identification\QrCodeRenderer;
 use App\Platform\Settings\Infrastructure\PlatformSettingsRepository;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Slim\Exception\HttpNotFoundException;
 
 /**
  * Handles /asset/custody — immutable custody assignments, transfers, returns,
@@ -172,6 +174,75 @@ final class AssetCustodyController
             true,
             $showForm,
         );
+    }
+
+    /**
+     * Renders the printable Custody Handover Certificate (A-08) in A4 portrait or
+     * 60×40 mm custody label format (`?format=label`). Only completed custody rows exist.
+     *
+     * @param array<string, string> $args
+     */
+    public function certificate(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $actor = $this->ctx->requireAccess('assets:custody', 'view');
+        $record = $this->custody->findForCertificate((int) ($args['id'] ?? 0));
+        if ($record === null) {
+            throw new HttpNotFoundException($request);
+        }
+
+        $q = $request->getQueryParams();
+        $format = (is_string($q['format'] ?? null) && $q['format'] === 'label') ? 'label' : 'a4';
+        $ref = (string) $record['reference_code'];
+        $orgIdentity = $this->settings !== null
+            ? $this->settings->load()->organizationIdentity()
+            : ['name' => '', 'department' => '', 'address' => '', 'phone' => '', 'email' => ''];
+
+        return $this->ctx->renderView(
+            $response,
+            'assets/custody-certificate.php',
+            $actor['display_name'],
+            'custody',
+            Translator::text('assets.cert_page_title', ['ref' => $ref]),
+            Translator::text('assets.cert_desc'),
+            [],
+            [
+                'record' => $record,
+                'format' => $format,
+                'orgIdentity' => $orgIdentity,
+                'qrPayload' => QrCodeRenderer::custodyPayload($ref),
+                'printedEc' => EthiopianCalendar::formatUtcTimestamp(gmdate('Y-m-d H:i:s'), true),
+                'canViewAsset' => $this->ctx->allows($actor['id'], 'assets:register', 'view'),
+                'canViewDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'view'),
+                'canViewApprovals' => $this->ctx->allows($actor['id'], 'assets:approvals', 'view'),
+            ],
+            200,
+            false,
+        );
+    }
+
+    /**
+     * Streams the opaque SVG verification QR code (`QIDUS:CUSTODY:{ref}`) for A-08.
+     *
+     * @param array<string, string> $args
+     */
+    public function qrSvg(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $this->ctx->requireAccess('assets:custody', 'view');
+        $id = (int) ($args['id'] ?? 0);
+        $record = $id > 0 ? $this->custody->findById($id) : null;
+        if ($record === null) {
+            throw new HttpNotFoundException($request);
+        }
+
+        $payload = QrCodeRenderer::custodyPayload((string) $record['reference_code']);
+        $svg = QrCodeRenderer::renderSvg($payload, true);
+
+        $response->getBody()->write($svg);
+        return $response
+            ->withHeader('Content-Type', 'image/svg+xml; charset=utf-8')
+            ->withHeader('Content-Security-Policy', "default-src 'none'; sandbox")
+            ->withHeader('X-Content-Type-Options', 'nosniff')
+            ->withHeader('Cache-Control', 'private, max-age=3600');
     }
 
     private static function safeAssetReturn(mixed $candidate, string $fallback): string

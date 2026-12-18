@@ -23,14 +23,12 @@ use App\Platform\Identity\Presentation\Web\LoginController;
 use App\Platform\Identity\Presentation\Web\UserManagementController;
 use App\Platform\Monitoring\Application\SystemOverviewReadModel;
 use App\Platform\Monitoring\Presentation\Web\SystemOverviewController;
-use PDO;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Exception\HttpMethodNotAllowedException;
 use Slim\Exception\HttpNotFoundException;
 use Slim\Factory\AppFactory;
 use Slim\Psr7\Response;
-use Throwable;
 
 $projectRoot = dirname(__DIR__);
 $newErrorCode = static function (string $category): string {
@@ -541,6 +539,8 @@ if ($installed) {
             '/app/Platform/Money/EtbMoney.php',
             '/app/Platform/Units/UnitCatalog.php',
             '/app/Platform/Numbering/SequenceNumberGenerator.php',
+            '/app/Platform/Numbering/NumberingValidationException.php',
+            '/app/Platform/Numbering/ManageNumberingSeriesUseCase.php',
             '/app/Platform/Identification/QrCodeRenderer.php',
             '/app/Platform/Export/CsvExporter.php',
             '/app/Platform/Audit/BusinessAuditWriter.php',
@@ -619,6 +619,7 @@ if ($installed) {
                 new \App\Modules\Assets\Application\UseCases\ManageLocationsAndCategoriesUseCase($locations, $categories, $businessAudit),
                 $sequences,
                 $locationDetail,
+                new \App\Platform\Numbering\ManageNumberingSeriesUseCase($pdo, $businessAudit),
             ),
             'location_detail' => new \App\Modules\Assets\Presentation\Web\AssetLocationDetailController(
                 $ctx,
@@ -667,9 +668,12 @@ if ($installed) {
     $app->get('/asset/categories', static fn($req, $res) => $loadAssetCore()['directory']->categoriesIndex($req, $res));
     $app->post('/asset/categories', static fn($req, $res) => $loadAssetCore()['directory']->categoriesSubmit($req, $res));
     $app->get('/asset/numbering', static fn($req, $res) => $loadAssetCore()['directory']->numberingIndex($req, $res));
+    $app->post('/asset/numbering', static fn($req, $res) => $loadAssetCore()['directory']->numberingSubmit($req, $res));
 
     $app->get('/asset/custody', static fn($req, $res) => $loadAssetCore()['custody']->index($req, $res));
     $app->post('/asset/custody', static fn($req, $res) => $loadAssetCore()['custody']->submit($req, $res));
+    $app->get('/asset/custody/{id:[0-9]+}/certificate', static fn($req, $res, $args) => $loadAssetCore()['custody']->certificate($req, $res, $args));
+    $app->get('/asset/custody/{id:[0-9]+}/qr.svg', static fn($req, $res, $args) => $loadAssetCore()['custody']->qrSvg($req, $res, $args));
     $app->get('/asset/maintenance', static fn($req, $res) => $loadAssetCore()['maintenance']->index($req, $res));
     $app->post('/asset/maintenance', static fn($req, $res) => $loadAssetCore()['maintenance']->submit($req, $res));
     $app->get('/asset/approvals', static fn($req, $res) => $loadAssetCore()['approvals']->index($req, $res));

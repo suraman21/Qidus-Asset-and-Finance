@@ -97,6 +97,7 @@ return [
     'etype_document' => 'Document',
     'etype_audit_log' => 'Audit export',
     'etype_setting' => 'Department setting',
+    'etype_numbering_series' => 'Numbering series',
     'etype_report' => 'Report export',
 
     'evt_register' => 'Registered',

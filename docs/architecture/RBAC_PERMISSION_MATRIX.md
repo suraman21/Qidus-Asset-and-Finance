@@ -1,4 +1,4 @@
-# RBAC Roles & Permission Matrix (Schema v1.10.0)
+# RBAC Roles & Permission Matrix (Schema v1.11.0)
 
 This document records the authoritative role catalog, permission boundaries, and default Casbin policies implemented in `App\Platform\Access\PermissionCatalog` and seeded by `PlatformPolicyUpgrader` / migrations `20261217000006_expand_rbac_roles_and_permissions.php`, `20261217000007_create_inventory_module.php`, `20261217000009_create_procurement_module.php`, `20261217000010_add_location_hierarchy.php`, and `20261217000011_create_documents_module.php`.
 
@@ -64,7 +64,7 @@ This document records the authoritative role catalog, permission boundaries, and
   - `super_admin`, `org_admin`, `finance_manager`, `accountant`, `finance_officer`, `cashier`, `finance_approver`: none (`0`, default-deny)
 - **Object-level parent-entity authorization (AC-19):** Holding `documents:files:view` alone does not expose attachments from modules the user cannot access. Every hub query, download, upload, and delete also checks the linked record type's parent permission (`DocumentCatalog::ENTITY_VIEW_PERMISSIONS` / `ENTITY_WRITE_PERMISSIONS`). General (`unlinked`) files are accessible to any user with `documents:files:*`.
 - **Audit retention lock:** Deleting an attachment linked to a `disposed` asset, an `approved` disposal request, or a `posted` goods receipt (GRN) is blocked server-side so historical evidence cannot be removed.
-- **Totals:** `22` registered resources; `asset_manager` has `76` default policies; `procurement_officer` has `25` default policies.
+- **Totals:** `22` registered resources; `asset_manager` has `77` default policies; `procurement_officer` has `25` default policies.
 
 ## 7. Department Settings (v1.9.0 → v1.10.0, PRD §5.6, §7.2, §14, AST-03)
 
@@ -75,4 +75,15 @@ This document records the authoritative role catalog, permission boundaries, and
   - `storekeeper`, `department_staff`, `procurement_officer`, `super_admin`, `org_admin`, `finance_*`: none (`0`)
 - Persists strictly whitelisted organization identity, AST-03 transfer approval policy, maintenance approval defaults/enforcement, registration defaults, and dashboard low-stock alert flag in the shared `platform_settings` table. Locked platform governance rules (`OD-08`, `OD-15`, Ethiopian-only calendar, `ETB`) remain read-only. Every change writes an append-only `settings.updated` (`entity_type = 'setting'`) diff to `business_audit_events`.
 - **Unified approvals inbox (`/asset/approvals`):** Accessible to callers holding `assets:approvals:view` or any module decision right (`inventory:adjustments:approve`, `inventory:stocktakes:approve`, `procurement:requests:approve`). Each queue and the sidebar badge only display items permitted for the signed-in caller; `storekeeper` and `procurement_officer` remain excluded (`403`).
+
+## 8. Editable Numbering Configuration & Custody Certificates (v1.10.0 → v1.11.0, S-04, A-08)
+
+- `assets:numbering` → `view`, `edit`
+- **1 default policy added (`asset_manager` only):**
+  - `asset_manager`: `assets:numbering:edit` (matches `assets:settings:edit`)
+  - `auditor`, `procurement_officer`: retain `assets:numbering:view` (read-only)
+  - All other roles (`storekeeper`, `department_head`, `department_staff`, `inventory_manager`, `management_viewer`, `super_admin`, `org_admin`, `finance_*`): none (`0`)
+- Numbering updates run atomically inside an InnoDB `SELECT ... FOR UPDATE` transaction, allow only forward-only `next_number` changes, lock `prefix` permanently once a series has issued its first code (`last_issued_code IS NOT NULL` or `next_number > 1`), enforce case-insensitive prefix uniqueness across all series, and write diff-only `business_audit_events` rows (`entity_type = 'numbering_series'`).
+- Printable Custody Handover Certificates (`/asset/custody/{id}/certificate`, `?format=label`, and `/asset/custody/{id}/qr.svg`) are gated by `assets:custody:view` and emit only completed `asset_custody_records` rows with opaque `QIDUS:CUSTODY:{reference_code}` QR payloads.
+
 

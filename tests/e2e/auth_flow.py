@@ -1436,6 +1436,104 @@ def main():
     assert_strict_csp_html(html_sam, "/asset/settings [am]", h_sam)
     assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_sam), "locale": "en", "next": "/asset/settings"}), "/asset/settings")
 
+    # --- PR #26: Editable Numbering Configuration (S-04, v1.11.0) & Custody Handover Certificate (A-08) ---
+    st_num_aud, h_num_aud, html_num_aud = request(aud, "/asset/numbering")
+    assert st_num_aud == 200 and "read-only access to numbering series" in html_num_aud and 'id="num-config-form"' not in html_num_aud
+    assert_strict_csp_html(html_num_aud, "/asset/numbering [aud]", h_num_aud)
+    assert request(aud, "/asset/numbering", {"_csrf": csrf(html_num_aud), "series[AST][digits]": "7"})[0] == 403
+
+    st_num, h_num, html_num = request(am_proc, "/asset/numbering")
+    assert st_num == 200 and 'id="num-config-form"' in html_num and 'name="series[AST][prefix]"' not in html_num
+    assert "Locked (issued)" in html_num and "Change history" in html_num
+    assert_strict_csp_html(html_num, "/asset/numbering [am]", h_num)
+
+    m_ast_next = re.search(r'name="series\[AST\]\[next_number\]"[^>]*value="(\d+)"', html_num)
+    assert m_ast_next, "Expected editable AST next_number input"
+    ast_next = int(m_ast_next.group(1))
+    assert ast_next >= 2
+
+    # Tampering with issued prefix & decreasing next_number must fail with 422 and preserve DB.
+    st_nbad, _, html_nbad = request(am_proc, "/asset/numbering", {
+        "_csrf": csrf(html_num),
+        "series[AST][prefix]": "HACK",
+        "series[AST][digits]": "6",
+        "series[AST][next_number]": str(ast_next - 1),
+    })
+    assert st_nbad == 422 and "cannot be changed after numbers have been issued" in html_nbad
+    assert "cannot be less than the current value" in html_nbad
+
+    # No-op save redirects cleanly with info flash.
+    assert_redirect(request(am_proc, "/asset/numbering", {
+        "_csrf": csrf(html_num),
+        "series[AST][digits]": "6",
+        "series[AST][next_number]": str(ast_next),
+    }), "/asset/numbering")
+    _, _, html_num_noop = request(am_proc, "/asset/numbering")
+    assert "No changes were made" in html_num_noop
+
+    # Advance an unissued series (prefix + digits + next_number) if available, otherwise advance AST forward.
+    m_unissued = re.search(r'name="series\[([A-Z0-9]+)\]\[prefix\]"', html_num_noop)
+    if m_unissued:
+        target_key = m_unissued.group(1)
+        new_pfx = "Q" + target_key[:6]
+        assert_redirect(request(am_proc, "/asset/numbering", {
+            "_csrf": csrf(html_num_noop),
+            f"series[{target_key}][prefix]": new_pfx.lower(),
+            f"series[{target_key}][digits]": "7",
+            f"series[{target_key}][next_number]": "15",
+        }), "/asset/numbering")
+        _, _, html_num_ok = request(am_proc, "/asset/numbering")
+        assert "Updated 1 numbering series." in html_num_ok and f"{new_pfx}-0000015" in html_num_ok
+    else:
+        target_key = "AST"
+        assert_redirect(request(am_proc, "/asset/numbering", {
+            "_csrf": csrf(html_num_noop),
+            "series[AST][digits]": "7",
+            "series[AST][next_number]": str(ast_next + 5),
+        }), "/asset/numbering")
+        _, _, html_num_ok = request(am_proc, "/asset/numbering")
+        assert "Updated 1 numbering series." in html_num_ok
+
+    # Audit log records the numbering_series update.
+    st_nau, h_nau, html_nau = request(am_proc, "/asset/audit?module=assets&entity_type=numbering_series")
+    assert st_nau == 200 and target_key in html_nau and "Numbering series" in html_nau
+    assert_strict_csp_html(html_nau, "/asset/audit [numbering]", h_nau)
+
+    # Custody Handover Certificate (A-08): A4, 60x40 label, opaque QR SVG, RBAC, 404, and Amharic roundtrip.
+    st_cl, _, html_cl = request(am_proc, "/asset/custody")
+    assert st_cl == 200
+    m_cert = re.search(r'/asset/custody/(\d+)/certificate', html_cl)
+    assert m_cert, "Expected certificate link in custody register"
+    cert_id = m_cert.group(1)
+
+    st_c4, h_c4, html_c4 = request(am_proc, f"/asset/custody/{cert_id}/certificate")
+    assert st_c4 == 200 and "Asset Handover Certificate" in html_c4 and "QIDUS:CUSTODY:" in html_c4
+    assert f"/asset/custody/{cert_id}/qr.svg" in html_c4
+    assert_strict_csp_html(html_c4, f"/asset/custody/{cert_id}/certificate [a4]", h_c4)
+
+    st_clbl, h_clbl, html_clbl = request(am_proc, f"/asset/custody/{cert_id}/certificate?format=label")
+    assert st_clbl == 200 and "QIDUS:CUSTODY:" in html_clbl and "ap-cert-sticker-solo" in html_clbl
+    assert_strict_csp_html(html_clbl, f"/asset/custody/{cert_id}/certificate [label]", h_clbl)
+
+    st_cqr, h_cqr, body_cqr = request(am_proc, f"/asset/custody/{cert_id}/qr.svg")
+    assert st_cqr == 200 and "image/svg+xml" in (h_cqr.get("Content-Type") or "") and "<svg" in body_cqr
+    assert "sandbox" in (h_cqr.get("Content-Security-Policy") or "")
+
+    assert request(inv, f"/asset/custody/{cert_id}/certificate")[0] == 403
+    assert request(inv, f"/asset/custody/{cert_id}/qr.svg")[0] == 403
+    assert request(am_proc, "/asset/custody/999999/certificate")[0] == 404
+    assert request(am_proc, "/asset/custody/999999/qr.svg")[0] == 404
+
+    # Amharic locale roundtrip on numbering & handover certificate.
+    assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_num_ok), "locale": "am", "next": "/asset/numbering"}), "/asset/numbering")
+    st_nam, h_nam, html_nam = request(am_proc, "/asset/numbering")
+    assert st_nam == 200 and '<html lang="am">' in html_nam and "የለውጥ ታሪክ" in html_nam
+    assert_strict_csp_html(html_nam, "/asset/numbering [am]", h_nam)
+    st_cam, h_cam, html_cam = request(am_proc, f"/asset/custody/{cert_id}/certificate")
+    assert st_cam == 200 and '<html lang="am">' in html_cam and "የንብረት ርክክብ ሰርተፊኬት" in html_cam
+    assert_strict_csp_html(html_cam, "/asset/custody/cert [am]", h_cam)
+    assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_cam), "locale": "en", "next": "/asset/numbering"}), "/asset/numbering")
+
     # Self-reset invalidates the Super Administrator's current session too.
     status, _, html = request(admin, "/admin/users")
     token = csrf(html)
