@@ -26,7 +26,11 @@ final class DocumentValidationException extends RuntimeException
 
     public function firstError(): string
     {
-        $first = reset($this->errors);
-        return is_string($first) && $first !== '' ? $first : 'Document validation failed.';
+        foreach ($this->errors as $message) {
+            if ($message !== '') {
+                return $message;
+            }
+        }
+        return 'Document validation failed.';
     }
 }
