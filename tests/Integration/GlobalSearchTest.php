@@ -140,9 +140,13 @@ final class GlobalSearchTest extends TestCase
         // Second query with zero DB changes performs zero type rebuilds.
         self::assertSame([], $indexer->syncIfStale(SearchCatalog::allTypes()));
 
-        // Short 2-char Ethiopic homophone `እቃ` finds `ዕቃ` (beats InnoDB FULLTEXT 3-char limit).
+        // Short 2-char Ethiopic homophone `እቃ` finds `ዕቃ` (both item and its stock movement, beating InnoDB FULLTEXT 3-char limit).
         $resItem = $uc->execute('እቃ', null, null, 1, $allowAll);
-        self::assertSame(['ITM-000001'], array_map(static fn ($h): string => $h->code, $resItem->hits));
+        $itemCodes = array_map(static fn ($h): string => $h->code, $resItem->hits);
+        sort($itemCodes);
+        self::assertSame(['ITM-000001', 'MOV-000001'], $itemCodes);
+        $resItemOnly = $uc->execute('እቃ', null, SearchCatalog::TYPE_INVENTORY_ITEM, 1, $allowAll);
+        self::assertSame(['ITM-000001'], array_map(static fn ($h): string => $h->code, $resItemOnly->hits));
 
         // ዓዲስ ህንጻ -> አዲስ ሕንፃ; ጸሀይ -> ፀሐይ; አመታዊ -> ዓመታዊ.
         self::assertContains('BLD-A', array_map(static fn ($h): string => $h->code, $uc->execute('ዓዲስ ህንጻ', null, null, 1, $allowAll)->hits));

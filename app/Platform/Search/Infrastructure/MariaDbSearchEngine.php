@@ -251,6 +251,31 @@ final class MariaDbSearchEngine implements SearchEngineInterface
      */
     private function buildMatchClause(SearchQuery $query, callable $bind, array &$params): string
     {
+        $alternatives = [];
+
+        // Keep hyphenated/slashed/dotted single-token identifiers (e.g. PO-000001, SKU-A4-01, BLD-A)
+        // intact so `PO-000001` never false-matches unrelated rows containing "temporarily" + "AST-000001".
+        $isIdentifier = $query->effectiveQuery !== ''
+            && preg_match('/\A[\p{L}\p{N}]+(?:[-_\/.][\p{L}\p{N}]+)+\z/u', $query->effectiveQuery) === 1;
+
+        if ($isIdentifier) {
+            if ($query->normalizedCode !== '') {
+                $likeCode = '%' . self::escapeLike($query->normalizedCode) . '%';
+                $alternatives[] = 'normalized_code LIKE ' . $bind($likeCode, $params) . " ESCAPE '|'";
+                $alternatives[] = 'normalized_body LIKE ' . $bind($likeCode, $params) . " ESCAPE '|'";
+            }
+            if ($query->compactCode !== '' && $query->compactCode !== $query->normalizedCode) {
+                $likeCompact = '%' . self::escapeLike($query->compactCode) . '%';
+                $alternatives[] = 'normalized_body LIKE ' . $bind($likeCompact, $params) . " ESCAPE '|'";
+            }
+            if ($query->normalizedQuery !== '' && $query->normalizedQuery !== $query->normalizedCode) {
+                $likePhrase = '%' . self::escapeLike($query->normalizedQuery) . '%';
+                $alternatives[] = 'normalized_title LIKE ' . $bind($likePhrase, $params) . " ESCAPE '|'";
+                $alternatives[] = 'normalized_body LIKE ' . $bind($likePhrase, $params) . " ESCAPE '|'";
+            }
+            return $alternatives !== [] ? implode(' OR ', $alternatives) : '1 = 0';
+        }
+
         $tokenAnd = [];
         foreach ($query->tokens as $tok) {
             $like = '%' . self::escapeLike($tok) . '%';
@@ -260,7 +285,6 @@ final class MariaDbSearchEngine implements SearchEngineInterface
                 . ' OR normalized_body LIKE ' . $bind($like, $params) . " ESCAPE '|'"
                 . ')';
         }
-        $alternatives = [];
         if ($tokenAnd !== []) {
             $alternatives[] = '(' . implode(' AND ', $tokenAnd) . ')';
         }
