@@ -53,6 +53,31 @@ final class AssetWorkspaceContext
         ];
     }
 
+    /**
+     * Revalidates the signed-in user and blocks technical/Super Admin accounts without
+     * requiring a single named Casbin permission (used by multi-permission hubs such as
+     * `/asset/reports`, which then enforces per-report module permissions).
+     *
+     * @return array{id:int, display_name:string}
+     */
+    public function requireBusinessUser(): array
+    {
+        $userId = (int) ($_SESSION['user_id'] ?? 0);
+        $user = $userId > 0 ? $this->sessions->currentUser($this->pdo) : null;
+        if ($user === null || (int) $user['id'] !== $userId) {
+            throw new AccessDeniedException('Authentication required.');
+        }
+
+        if ($this->isTechnicalAccount($userId)) {
+            throw new AccessDeniedException('Technical administrator accounts cannot access department records.');
+        }
+
+        return [
+            'id' => $userId,
+            'display_name' => (string) ($user['display_name'] ?? 'Asset Manager'),
+        ];
+    }
+
     public function allows(int $actorId, string $resource, string $action): bool
     {
         if ($this->isTechnicalAccount($actorId)) {
@@ -78,9 +103,14 @@ final class AssetWorkspaceContext
         $procOrders = $this->allows($actorId, 'procurement:orders', 'view');
         $procReceipts = $this->allows($actorId, 'procurement:receipts', 'view');
         $procSuppliers = $this->allows($actorId, 'procurement:suppliers', 'view');
+        $regView = $this->allows($actorId, 'assets:register', 'view');
+        $locView = $this->allows($actorId, 'assets:locations', 'view');
+        $appView = $this->allows($actorId, 'assets:approvals', 'view');
+        $assetReports = $regView || $locView || $appView;
+        $anyReports = $assetReports || $invItems || $procRequests || $procOrders || $procReceipts;
         return [
             'dashboard' => $this->allows($actorId, 'assets:dashboard', 'view'),
-            'register' => $this->allows($actorId, 'assets:register', 'view'),
+            'register' => $regView,
             'register_create' => $this->allows($actorId, 'assets:register', 'create'),
             'categories' => $this->allows($actorId, 'assets:categories', 'view'),
             'custody' => $this->allows($actorId, 'assets:custody', 'view'),
@@ -95,8 +125,10 @@ final class AssetWorkspaceContext
             'procurement_orders' => $procOrders,
             'procurement_receipts' => $procReceipts,
             'procurement_suppliers' => $procSuppliers,
-            'locations' => $this->allows($actorId, 'assets:locations', 'view'),
-            'approvals' => $this->allows($actorId, 'assets:approvals', 'view'),
+            'locations' => $locView,
+            'asset_reports' => $assetReports,
+            'approvals' => $appView,
+            'reports' => $anyReports,
             'audit' => $this->allows($actorId, 'assets:audit', 'view'),
             'documents' => $this->allows($actorId, 'documents:files', 'view'),
             'numbering' => $this->allows($actorId, 'assets:numbering', 'view'),

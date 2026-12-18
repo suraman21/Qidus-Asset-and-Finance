@@ -96,6 +96,7 @@ return [
     'etype_procurement_supplier' => 'Supplier',
     'etype_document' => 'Document',
     'etype_audit_log' => 'Audit export',
+    'etype_report' => 'Report export',
 
     'evt_register' => 'Registered',
     'evt_custody' => 'Custody',

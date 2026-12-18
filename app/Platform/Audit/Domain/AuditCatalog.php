@@ -78,6 +78,7 @@ final class AuditCatalog
         'procurement_supplier',
         'document',
         'audit_log',
+        'report',
     ];
 
     /** @var list<string> */
