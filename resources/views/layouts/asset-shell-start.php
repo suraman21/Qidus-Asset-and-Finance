@@ -189,11 +189,12 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
                 <small><?= $te('common.soon') ?></small>
             </span>
 
-            <span class="ad-nav-link is-planned" aria-disabled="true">
+            <?php if ($canNav('documents')): ?>
+            <a class="ad-nav-link<?= $activeNav === 'documents' ? ' is-active' : '' ?>" href="/asset/documents"<?= $activeNav === 'documents' ? ' aria-current="page"' : '' ?>>
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#folder"></use></svg>
                 <span><?= $te('assets.nav_document_centre') ?></span>
-                <small><?= $te('common.soon') ?></small>
-            </span>
+            </a>
+            <?php endif; ?>
 
             <?php if ($canNav('numbering')): ?>
             <a class="ad-nav-link<?= $activeNav === 'numbering' ? ' is-active' : '' ?>" href="/asset/numbering"<?= $activeNav === 'numbering' ? ' aria-current="page"' : '' ?>>

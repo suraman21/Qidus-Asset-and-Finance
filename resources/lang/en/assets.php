@@ -655,6 +655,8 @@ return [
       'series_PO_desc' => 'Formal purchase orders issued to suppliers from approved requests.',
       'series_GRN_label' => 'Goods Received Note',
       'series_GRN_desc' => 'Delivery receipts recorded against purchase orders before posting.',
+    'series_DOC_label' => 'Document Attachment',
+    'series_DOC_desc' => 'Private supporting files uploaded through the Document Centre or linked records.',
 
     // Flash messages
     'flash_reg_csrf' => 'The registration form expired. Please review your entries and submit again.',
@@ -679,6 +681,7 @@ return [
     'nav_maintenance' => 'Maintenance & repairs',
     'tab_custody' => 'Custody',
     'tab_maintenance' => 'Maintenance',
+    'tab_documents' => 'Documents',
     'col_ref' => 'Reference',
     'field_asset' => 'Asset',
     'select_asset' => 'Select an asset…',

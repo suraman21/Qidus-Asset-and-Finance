@@ -14,6 +14,8 @@ use App\Modules\Assets\Infrastructure\Repositories\AssetMaintenanceRepository;
 use App\Modules\Assets\Infrastructure\Repositories\AssetRepository;
 use App\Platform\Calendar\EthiopianCalendar;
 use App\Platform\Calendar\EthiopianDate;
+use App\Platform\Documents\Domain\DocumentCatalog;
+use App\Platform\Documents\Infrastructure\DocumentRepository;
 use App\Platform\I18n\Locale;
 use App\Platform\I18n\Translator;
 use App\Platform\Identification\QrCodeRenderer;
@@ -37,6 +39,7 @@ final class AssetDetailController
         private readonly ManageAssetUseCase $manageUseCase,
         private readonly AssetCustodyRepository $custody,
         private readonly AssetMaintenanceRepository $maintenance,
+        private readonly ?DocumentRepository $documents = null,
     ) {
     }
 
@@ -47,12 +50,13 @@ final class AssetDetailController
         $asset = $this->loadAssetOr404($request, (int) ($args['id'] ?? 0));
         $q = $request->getQueryParams();
         $tab = is_string($q['tab'] ?? null) ? $q['tab'] : 'overview';
-        if (!in_array($tab, ['overview', 'custody', 'maintenance', 'history', 'audit', 'label'], true)) {
+        if (!in_array($tab, ['overview', 'custody', 'maintenance', 'documents', 'history', 'audit', 'label'], true)) {
             $tab = 'overview';
         }
         $tabPerm = match ($tab) {
             'custody' => ['assets:custody', 'view'],
             'maintenance' => ['assets:maintenance', 'view'],
+            'documents' => ['documents:files', 'view'],
             'audit' => ['assets:audit', 'view'],
             default => null,
         };
@@ -206,12 +210,19 @@ final class AssetDetailController
         $canViewMaintenance = $this->ctx->allows($actor['id'], 'assets:maintenance', 'view');
         $canViewAudit = $this->ctx->allows($actor['id'], 'assets:audit', 'view');
         $canViewApprovals = $this->ctx->allows($actor['id'], 'assets:approvals', 'view');
+        $canViewDocuments = $this->ctx->allows($actor['id'], 'documents:files', 'view');
 
         $events = $this->assets->findEvents($assetId);
         $requests = $this->assets->findRequests($assetId);
         $auditRows = $canViewAudit ? $this->assets->findAuditTrail($assetId) : [];
         $custodyRecords = $canViewCustody ? $this->custody->findByAsset($assetId) : [];
         $maintenanceRecords = $canViewMaintenance ? $this->maintenance->findByAsset($assetId) : [];
+        $assetDocuments = ($canViewDocuments && $this->documents !== null && $tab === 'documents')
+            ? $this->documents->listForEntity(DocumentCatalog::TYPE_ASSET, $assetId)
+            : [];
+        $documentCount = ($canViewDocuments && $this->documents !== null)
+            ? ($tab === 'documents' ? count($assetDocuments) : $this->documents->countForEntity(DocumentCatalog::TYPE_ASSET, $assetId))
+            : 0;
         $hasPendingDisposal = false;
         foreach ($requests as $req) {
             if ($req['request_type'] === 'disposal' && $req['status'] === 'pending') {
@@ -265,6 +276,12 @@ final class AssetDetailController
                 'canViewMaintenance' => $canViewMaintenance,
                 'canViewAudit' => $canViewAudit,
                 'canViewApprovals' => $canViewApprovals,
+                'canViewDocuments' => $canViewDocuments,
+                'canUploadDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'upload') && ($this->ctx->allows($actor['id'], 'assets:register', 'edit') || $this->ctx->allows($actor['id'], 'assets:register', 'create')),
+                'canDeleteDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'delete') && !$isDisposed && ($this->ctx->allows($actor['id'], 'assets:register', 'edit') || $this->ctx->allows($actor['id'], 'assets:register', 'create')),
+                'documentsLocked' => $isDisposed,
+                'assetDocuments' => $assetDocuments,
+                'documentCount' => $documentCount,
                 'canViewLocations' => $this->ctx->allows($actor['id'], 'assets:locations', 'view'),
                 'categories' => $panel === 'edit' ? $this->categories->listAll(false) : [],
                 'locations' => $panel === 'edit' ? $this->locations->listAll(false, '', '', 'name_asc') : [],

@@ -528,6 +528,10 @@ if ($installed) {
             '/app/Platform/Identification/QrCodeRenderer.php',
             '/app/Platform/Export/CsvExporter.php',
             '/app/Platform/Audit/BusinessAuditWriter.php',
+            '/app/Platform/Documents/Domain/DocumentValidationException.php',
+            '/app/Platform/Documents/Domain/DocumentCatalog.php',
+            '/app/Platform/Documents/Domain/DocumentFileValidator.php',
+            '/app/Platform/Documents/Infrastructure/DocumentRepository.php',
             '/app/Modules/Assets/Application/DTOs/AssetDashboardSnapshot.php',
             '/app/Modules/Assets/Domain/AssetStatusWorkflow.php',
             '/app/Modules/Assets/Domain/AssetValidationException.php',
@@ -568,6 +572,7 @@ if ($installed) {
         $approvalRepo = new \App\Modules\Assets\Infrastructure\Repositories\AssetApprovalRepository($pdo);
         $sequences = new \App\Platform\Numbering\SequenceNumberGenerator($pdo);
         $businessAudit = new \App\Platform\Audit\BusinessAuditWriter($pdo);
+        $documentsRepo = new \App\Platform\Documents\Infrastructure\DocumentRepository($pdo);
 
         $bag = [
             'register' => new \App\Modules\Assets\Presentation\Web\AssetRegisterController(
@@ -587,6 +592,7 @@ if ($installed) {
                 new \App\Modules\Assets\Application\UseCases\ManageAssetUseCase($pdo, $assets, $categories, $locations, $sequences, $businessAudit),
                 $custodyRepo,
                 $maintenanceRepo,
+                $documentsRepo,
             ),
             'directory' => new \App\Modules\Assets\Presentation\Web\AssetDirectoryController(
                 $ctx,
@@ -600,6 +606,7 @@ if ($installed) {
                 $ctx,
                 $locations,
                 $locationDetail,
+                $documentsRepo,
             ),
             'custody' => new \App\Modules\Assets\Presentation\Web\AssetCustodyController(
                 $ctx,
@@ -612,11 +619,13 @@ if ($installed) {
                 $maintenanceRepo,
                 $custodyRepo,
                 new \App\Modules\Assets\Application\UseCases\ManageMaintenanceUseCase($pdo, $maintenanceRepo, $sequences, $businessAudit),
+                $documentsRepo,
             ),
             'approvals' => new \App\Modules\Assets\Presentation\Web\AssetApprovalController(
                 $ctx,
                 $approvalRepo,
                 new \App\Modules\Assets\Application\UseCases\DecideApprovalUseCase($pdo, $businessAudit),
+                $documentsRepo,
             ),
         ];
         return $bag;
@@ -660,6 +669,10 @@ if ($installed) {
             '/app/Platform/Numbering/SequenceNumberGenerator.php',
             '/app/Platform/Export/CsvExporter.php',
             '/app/Platform/Audit/BusinessAuditWriter.php',
+            '/app/Platform/Documents/Domain/DocumentValidationException.php',
+            '/app/Platform/Documents/Domain/DocumentCatalog.php',
+            '/app/Platform/Documents/Domain/DocumentFileValidator.php',
+            '/app/Platform/Documents/Infrastructure/DocumentRepository.php',
             '/app/Modules/Assets/Presentation/Web/AssetWorkspaceContext.php',
             '/app/Modules/Inventory/Domain/InventoryValidationException.php',
             '/app/Modules/Inventory/Domain/InventoryRules.php',
@@ -686,6 +699,7 @@ if ($installed) {
         $stocktakes = new \App\Modules\Inventory\Infrastructure\Repositories\InventoryStocktakeRepository($pdo);
         $sequences = new \App\Platform\Numbering\SequenceNumberGenerator($pdo);
         $businessAudit = new \App\Platform\Audit\BusinessAuditWriter($pdo);
+        $documentsRepo = new \App\Platform\Documents\Infrastructure\DocumentRepository($pdo);
 
         $bag = [
             'catalog' => new \App\Modules\Inventory\Presentation\Web\InventoryCatalogController(
@@ -693,6 +707,7 @@ if ($installed) {
                 $catalog,
                 $movements,
                 new \App\Modules\Inventory\Application\UseCases\ManageInventoryCatalogUseCase($pdo, $catalog, $sequences, $businessAudit),
+                $documentsRepo,
             ),
             'movements' => new \App\Modules\Inventory\Presentation\Web\InventoryMovementController(
                 $ctx,
@@ -744,6 +759,10 @@ if ($installed) {
             '/app/Platform/Numbering/SequenceNumberGenerator.php',
             '/app/Platform/Export/CsvExporter.php',
             '/app/Platform/Audit/BusinessAuditWriter.php',
+            '/app/Platform/Documents/Domain/DocumentValidationException.php',
+            '/app/Platform/Documents/Domain/DocumentCatalog.php',
+            '/app/Platform/Documents/Domain/DocumentFileValidator.php',
+            '/app/Platform/Documents/Infrastructure/DocumentRepository.php',
             '/app/Modules/Assets/Domain/AssetStatusWorkflow.php',
             '/app/Modules/Assets/Domain/AssetValidationException.php',
             '/app/Modules/Assets/Domain/LocationHierarchy.php',
@@ -785,6 +804,7 @@ if ($installed) {
         $requests = new \App\Modules\Procurement\Infrastructure\Repositories\PurchaseRequestRepository($pdo);
         $orders = new \App\Modules\Procurement\Infrastructure\Repositories\PurchaseOrderRepository($pdo);
         $receipts = new \App\Modules\Procurement\Infrastructure\Repositories\GoodsReceiptRepository($pdo);
+        $documentsRepo = new \App\Platform\Documents\Infrastructure\DocumentRepository($pdo);
 
         $stockMovementsUc = new \App\Modules\Inventory\Application\UseCases\RecordStockMovementUseCase(
             $pdo,
@@ -822,6 +842,7 @@ if ($installed) {
                     $sequences,
                     $businessAudit,
                 ),
+                $documentsRepo,
             ),
             'orders' => new \App\Modules\Procurement\Presentation\Web\PurchaseOrderController(
                 $ctx,
@@ -838,6 +859,7 @@ if ($installed) {
                     $sequences,
                     $businessAudit,
                 ),
+                $documentsRepo,
             ),
             'receipts' => new \App\Modules\Procurement\Presentation\Web\GoodsReceiptController(
                 $ctx,
@@ -857,6 +879,7 @@ if ($installed) {
                     $sequences,
                     $businessAudit,
                 ),
+                $documentsRepo,
             ),
         ];
         return $bag;
@@ -877,6 +900,47 @@ if ($installed) {
     $app->post('/asset/procurement/receipts/{id:[0-9]+}', static fn($req, $res, $args) => $loadProcurementCore()['receipts']->detailSubmit($req, $res, $args));
     $app->get('/asset/procurement/suppliers', static fn($req, $res) => $loadProcurementCore()['suppliers']->index($req, $res));
     $app->post('/asset/procurement/suppliers', static fn($req, $res) => $loadProcurementCore()['suppliers']->submit($req, $res));
+
+    // Lazy-loader for Shared Documents & Document Centre (PRD §5.6, §9.2, §12.4, AC-19, v1.9.0).
+    $loadDocumentsCore = static function () use ($projectRoot, $pdo, $sessions, $guard, $authorizer): \App\Platform\Documents\Presentation\Web\DocumentController {
+        static $controller = null;
+        if ($controller instanceof \App\Platform\Documents\Presentation\Web\DocumentController) {
+            return $controller;
+        }
+        $files = [
+            '/app/Core/Security/AccessDeniedException.php',
+            '/app/Platform/Calendar/EthiopianDate.php',
+            '/app/Platform/Calendar/EthiopianCalendar.php',
+            '/app/Platform/Numbering/SequenceNumberGenerator.php',
+            '/app/Platform/Audit/BusinessAuditWriter.php',
+            '/app/Platform/Storage/FileStorageInterface.php',
+            '/app/Platform/Storage/LocalPrivateFileStorage.php',
+            '/app/Platform/Documents/Domain/DocumentValidationException.php',
+            '/app/Platform/Documents/Domain/DocumentCatalog.php',
+            '/app/Platform/Documents/Domain/DocumentFileValidator.php',
+            '/app/Platform/Documents/Infrastructure/DocumentRepository.php',
+            '/app/Platform/Documents/Application/ManageDocumentsUseCase.php',
+            '/app/Modules/Assets/Presentation/Web/AssetWorkspaceContext.php',
+            '/app/Platform/Documents/Presentation/Web/DocumentController.php',
+        ];
+        foreach ($files as $rel) {
+            require_once $projectRoot . $rel;
+        }
+        $ctx = new \App\Modules\Assets\Presentation\Web\AssetWorkspaceContext($pdo, $sessions, $guard, $authorizer);
+        $repo = new \App\Platform\Documents\Infrastructure\DocumentRepository($pdo);
+        $storage = new \App\Platform\Storage\LocalPrivateFileStorage($projectRoot . '/storage/app/private/documents');
+        $validator = new \App\Platform\Documents\Domain\DocumentFileValidator();
+        $sequences = new \App\Platform\Numbering\SequenceNumberGenerator($pdo);
+        $businessAudit = new \App\Platform\Audit\BusinessAuditWriter($pdo);
+        $useCase = new \App\Platform\Documents\Application\ManageDocumentsUseCase($pdo, $repo, $storage, $validator, $sequences, $businessAudit);
+        $controller = new \App\Platform\Documents\Presentation\Web\DocumentController($ctx, $repo, $storage, $useCase, $validator);
+        return $controller;
+    };
+
+    $app->get('/asset/documents', static fn($req, $res) => $loadDocumentsCore()->index($req, $res));
+    $app->post('/asset/documents', static fn($req, $res) => $loadDocumentsCore()->upload($req, $res));
+    $app->get('/asset/documents/{id:[0-9]+}/download', static fn($req, $res, $args) => $loadDocumentsCore()->download($req, $res, $args));
+    $app->post('/asset/documents/{id:[0-9]+}/delete', static fn($req, $res, $args) => $loadDocumentsCore()->delete($req, $res, $args));
 }
 
 $app->run();

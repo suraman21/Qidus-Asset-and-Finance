@@ -340,6 +340,11 @@ $showApprovalsLink = (bool) ($canViewApprovals ?? true);
         <?= $te('assets.tab_maintenance') ?> <span class="ap-tab-count"><?= count($maintenanceRecords ?? []) ?></span>
     </a>
     <?php endif; ?>
+    <?php if (!empty($canViewDocuments)): ?>
+    <a class="ap-tab<?= $tab === 'documents' ? ' is-active' : '' ?>" href="/asset/items/<?= $assetId ?>?tab=documents">
+        <?= $te('assets.tab_documents') ?> <span class="ap-tab-count"><?= (int) ($documentCount ?? 0) ?></span>
+    </a>
+    <?php endif; ?>
     <a class="ap-tab<?= $tab === 'history' ? ' is-active' : '' ?>" href="/asset/items/<?= $assetId ?>?tab=history">
         <?= $te('assets.tab_history') ?> <span class="ap-tab-count"><?= count($events) ?></span>
     </a>
@@ -457,6 +462,18 @@ $showApprovalsLink = (bool) ($canViewApprovals ?? true);
             </div>
         <?php endif; ?>
     </section>
+<?php elseif ($tab === 'documents' && !empty($canViewDocuments)): ?>
+    <?php
+    $docEntityType = 'asset';
+    $docEntityId = $assetId;
+    $docReturnTo = '/asset/items/' . $assetId . '?tab=documents';
+    $docItems = $assetDocuments ?? [];
+    $docCanUpload = !empty($canUploadDocuments);
+    $docCanDelete = !empty($canDeleteDocuments);
+    $docLocked = !empty($documentsLocked);
+    $docTopMargin = false;
+    require dirname(__DIR__) . '/components/documents-panel.php';
+    ?>
 <?php elseif ($tab === 'history'): ?>
     <section class="ap-card">
         <header class="ap-card-head">

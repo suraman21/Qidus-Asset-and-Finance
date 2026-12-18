@@ -588,6 +588,18 @@ $qval = static fn (string $k, mixed $fb = ''): string => (string) (array_key_exi
     </section>
 <?php endif; ?>
 
+<?php if (!empty($canViewDocuments)): ?>
+    <?php
+    $docEntityType = 'purchase_request';
+    $docEntityId = (int) $pr['id'];
+    $docReturnTo = '/asset/procurement/requests/' . (int) $pr['id'];
+    $docItems = $prDocuments ?? [];
+    $docCanUpload = !empty($canUploadDocuments);
+    $docCanDelete = !empty($canDeleteDocuments);
+    require dirname(__DIR__) . '/components/documents-panel.php';
+    ?>
+<?php endif; ?>
+
 <?php if ($canViewAudit && $auditEvents !== []): ?>
     <section class="ap-card ap-mt-16" aria-label="<?= $te('procurement.sec_audit') ?>">
         <header class="ap-card-head"><h2><?= $te('procurement.sec_audit') ?></h2></header>

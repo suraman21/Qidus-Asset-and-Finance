@@ -210,6 +210,13 @@ final class PermissionCatalog
             'label_key' => 'admin.perm_res_procurement_receipts',
             'actions' => ['view', 'create', 'post'],
         ],
+
+        // Shared Documents & Document Centre (Business — PRD §5.6, §9.2, AC-19)
+        'documents:files' => [
+            'domain' => 'business',
+            'label_key' => 'admin.perm_res_documents_files',
+            'actions' => ['view', 'upload', 'delete'],
+        ],
     ];
 
     /**
@@ -302,6 +309,9 @@ final class PermissionCatalog
             ['procurement:receipts', 'view'],
             ['procurement:receipts', 'create'],
             ['procurement:receipts', 'post'],
+            ['documents:files', 'view'],
+            ['documents:files', 'upload'],
+            ['documents:files', 'delete'],
         ],
         'inventory_manager' => [
             ['assets:locations', 'view'],
@@ -335,6 +345,9 @@ final class PermissionCatalog
             ['procurement:receipts', 'view'],
             ['procurement:receipts', 'create'],
             ['procurement:receipts', 'post'],
+            ['documents:files', 'view'],
+            ['documents:files', 'upload'],
+            ['documents:files', 'delete'],
         ],
         'storekeeper' => [
             ['assets:register', 'view'],
@@ -366,6 +379,8 @@ final class PermissionCatalog
             ['procurement:receipts', 'view'],
             ['procurement:receipts', 'create'],
             ['procurement:receipts', 'post'],
+            ['documents:files', 'view'],
+            ['documents:files', 'upload'],
         ],
         'department_head' => [
             ['assets:dashboard', 'view'],
@@ -398,6 +413,8 @@ final class PermissionCatalog
             ['procurement:requests', 'cancel'],
             ['procurement:orders', 'view'],
             ['procurement:receipts', 'view'],
+            ['documents:files', 'view'],
+            ['documents:files', 'upload'],
         ],
         'department_staff' => [
             ['assets:register', 'view'],
@@ -409,6 +426,8 @@ final class PermissionCatalog
             ['procurement:requests', 'create'],
             ['procurement:requests', 'edit'],
             ['procurement:requests', 'submit'],
+            ['documents:files', 'view'],
+            ['documents:files', 'upload'],
         ],
         'auditor' => [
             ['assets:dashboard', 'view'],
@@ -431,6 +450,7 @@ final class PermissionCatalog
             ['procurement:requests', 'export'],
             ['procurement:orders', 'view'],
             ['procurement:receipts', 'view'],
+            ['documents:files', 'view'],
         ],
         'management_viewer' => [
             ['assets:dashboard', 'view'],
@@ -448,6 +468,7 @@ final class PermissionCatalog
             ['procurement:requests', 'view'],
             ['procurement:orders', 'view'],
             ['procurement:receipts', 'view'],
+            ['documents:files', 'view'],
         ],
         'finance_manager' => [],
         'finance_officer' => [],
@@ -476,6 +497,9 @@ final class PermissionCatalog
             ['procurement:receipts', 'view'],
             ['procurement:receipts', 'create'],
             ['procurement:receipts', 'post'],
+            ['documents:files', 'view'],
+            ['documents:files', 'upload'],
+            ['documents:files', 'delete'],
         ],
     ];
 
@@ -565,7 +589,10 @@ final class PermissionCatalog
         $out = [];
         foreach (self::DEFAULT_POLICIES as $role => $policies) {
             if ($role === 'procurement_officer') {
-                $out[$role] = $policies;
+                $out[$role] = array_values(array_filter(
+                    $policies,
+                    static fn (array $pair): bool => !str_starts_with($pair[0], 'documents:'),
+                ));
                 continue;
             }
             $proc = array_values(array_filter(
@@ -574,6 +601,22 @@ final class PermissionCatalog
             ));
             if ($proc !== []) {
                 $out[$role] = $proc;
+            }
+        }
+        return $out;
+    }
+
+    /** @return array<string, list<array{0:string, 1:string}>> */
+    public static function v190DocumentPoliciesByRole(): array
+    {
+        $out = [];
+        foreach (self::DEFAULT_POLICIES as $role => $policies) {
+            $docs = array_values(array_filter(
+                $policies,
+                static fn (array $pair): bool => str_starts_with($pair[0], 'documents:'),
+            ));
+            if ($docs !== []) {
+                $out[$role] = $docs;
             }
         }
         return $out;

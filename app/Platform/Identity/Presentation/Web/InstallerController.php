@@ -171,6 +171,7 @@ final class InstallerController
         PlatformPolicyUpgrader::ensureAssetSchema($this->pdo);
         PlatformPolicyUpgrader::ensureInventorySchema($this->pdo);
         PlatformPolicyUpgrader::ensureProcurementSchema($this->pdo);
+        PlatformPolicyUpgrader::ensureDocumentsSchema($this->pdo);
     }
 
     private function isInstalled(): bool

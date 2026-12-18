@@ -97,6 +97,7 @@ final class AssetWorkspaceContext
             'procurement_suppliers' => $procSuppliers,
             'locations' => $this->allows($actorId, 'assets:locations', 'view'),
             'approvals' => $this->allows($actorId, 'assets:approvals', 'view'),
+            'documents' => $this->allows($actorId, 'documents:files', 'view'),
             'numbering' => $this->allows($actorId, 'assets:numbering', 'view'),
         ];
     }

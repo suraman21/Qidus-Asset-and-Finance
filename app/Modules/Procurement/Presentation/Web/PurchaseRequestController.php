@@ -15,6 +15,8 @@ use App\Modules\Procurement\Domain\ProcurementValidationException;
 use App\Modules\Procurement\Infrastructure\Repositories\PurchaseRequestRepository;
 use App\Modules\Procurement\Infrastructure\Repositories\SupplierRepository;
 use App\Platform\Calendar\EthiopianCalendar;
+use App\Platform\Documents\Domain\DocumentCatalog;
+use App\Platform\Documents\Infrastructure\DocumentRepository;
 use App\Platform\Export\CsvExporter;
 use App\Platform\I18n\Translator;
 use App\Platform\Money\EtbMoney;
@@ -34,6 +36,7 @@ final class PurchaseRequestController
         private readonly InventoryCatalogRepository $inventory,
         private readonly AssetCategoryRepository $assetCategories,
         private readonly ManagePurchaseRequestUseCase $useCase,
+        private readonly ?DocumentRepository $documents = null,
     ) {
     }
 
@@ -407,6 +410,12 @@ final class PurchaseRequestController
                 'canCreateOrder' => $canCreateOrder && $hasUnordered,
                 'canViewOrders' => $this->ctx->allows($actor['id'], 'procurement:orders', 'view'),
                 'canViewAudit' => $canViewAudit,
+                'canViewDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'view'),
+                'canUploadDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'upload') && ($this->ctx->allows($actor['id'], 'procurement:requests', 'edit') || $this->ctx->allows($actor['id'], 'procurement:requests', 'create')),
+                'canDeleteDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'delete') && ($this->ctx->allows($actor['id'], 'procurement:requests', 'edit') || $this->ctx->allows($actor['id'], 'procurement:requests', 'create')),
+                'prDocuments' => ($this->documents !== null && $this->ctx->allows($actor['id'], 'documents:files', 'view'))
+                    ? $this->documents->listForEntity(DocumentCatalog::TYPE_PURCHASE_REQUEST, $id)
+                    : [],
             ],
             status: $status,
             includeDatepickerJs: $activePanel === 'edit' || $activePanel === 'quotation',

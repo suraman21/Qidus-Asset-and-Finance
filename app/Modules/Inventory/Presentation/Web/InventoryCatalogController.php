@@ -10,6 +10,8 @@ use App\Modules\Inventory\Application\UseCases\ManageInventoryCatalogUseCase;
 use App\Modules\Inventory\Domain\InventoryValidationException;
 use App\Modules\Inventory\Infrastructure\Repositories\InventoryCatalogRepository;
 use App\Modules\Inventory\Infrastructure\Repositories\InventoryMovementRepository;
+use App\Platform\Documents\Domain\DocumentCatalog;
+use App\Platform\Documents\Infrastructure\DocumentRepository;
 use App\Platform\Export\CsvExporter;
 use App\Platform\I18n\Translator;
 use App\Platform\Units\UnitCatalog;
@@ -27,6 +29,7 @@ final class InventoryCatalogController
         private readonly InventoryCatalogRepository $catalog,
         private readonly InventoryMovementRepository $movements,
         private readonly ManageInventoryCatalogUseCase $useCase,
+        private readonly ?DocumentRepository $documents = null,
     ) {
     }
 
@@ -352,6 +355,12 @@ final class InventoryCatalogController
                 'canViewMovements' => $canViewMovements,
                 'canViewAudit' => $canViewAudit,
                 'canViewLocations' => $this->ctx->allows($actor['id'], 'assets:locations', 'view'),
+                'canViewDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'view'),
+                'canUploadDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'upload') && ($this->ctx->allows($actor['id'], 'inventory:items', 'edit') || $this->ctx->allows($actor['id'], 'inventory:items', 'create')),
+                'canDeleteDocuments' => $this->ctx->allows($actor['id'], 'documents:files', 'delete') && ($this->ctx->allows($actor['id'], 'inventory:items', 'edit') || $this->ctx->allows($actor['id'], 'inventory:items', 'create')),
+                'itemDocuments' => ($this->documents !== null && $this->ctx->allows($actor['id'], 'documents:files', 'view'))
+                    ? $this->documents->listForEntity(DocumentCatalog::TYPE_INVENTORY_ITEM, $itemId)
+                    : [],
             ],
             status: $status,
         );

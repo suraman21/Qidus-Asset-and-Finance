@@ -269,6 +269,18 @@ $hasFilters = $search !== '' || $statusFilter !== '' || $priorityFilter !== '';
                     </div>
                 </form>
             <?php endif; ?>
+            <?php if (!empty($canViewDocuments)): ?>
+                <?php
+                $docEntityType = 'maintenance';
+                $docEntityId = (int) $manageRecord['id'];
+                $docReturnTo = '/asset/maintenance?panel=manage&id=' . (int) $manageRecord['id'];
+                $docItems = $manageDocuments ?? [];
+                $docCanUpload = !empty($canUploadDocuments);
+                $docCanDelete = !empty($canDeleteDocuments);
+                $docEmbedded = true;
+                require dirname(__DIR__) . '/components/documents-panel.php';
+                ?>
+            <?php endif; ?>
         </div>
     </section>
 <?php endif; ?>

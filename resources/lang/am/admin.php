@@ -347,6 +347,7 @@ return [
   'perm_res_procurement_requests' => 'የግዥ ጥያቄዎች',
   'perm_res_procurement_orders' => 'የግዥ ትዕዛዞች',
   'perm_res_procurement_receipts' => 'የዕቃ መቀበያ ሰነዶች (GRN)',
+    'perm_res_documents_files' => 'የሰነዶች ማዕከል እና አባሪዎች',
 
     // Permission action labels
     'perm_act_view' => 'መመልከት',
@@ -369,5 +370,7 @@ return [
     'perm_act_count' => 'ቆጠራ ማስገባት',
   'perm_act_close' => 'መዝጋት',
   'perm_act_post' => 'የደረሱ ዕቃዎችን መመዝገብ',
+    'perm_act_upload' => 'ፋይሎችን መጫን',
+    'perm_act_delete' => 'ፋይሎችን መሰረዝ',
     'perm_act_submit' => 'ለማጽደቅ ማቅረብ',
 ];

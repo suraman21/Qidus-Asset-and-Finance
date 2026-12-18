@@ -347,6 +347,7 @@ return [
   'perm_res_procurement_requests' => 'Purchase requests',
   'perm_res_procurement_orders' => 'Purchase orders',
   'perm_res_procurement_receipts' => 'Goods receipts (GRN)',
+    'perm_res_documents_files' => 'Document Centre & attachments',
 
     // Permission action labels
     'perm_act_view' => 'View',
@@ -369,5 +370,7 @@ return [
     'perm_act_count' => 'Enter counts',
   'perm_act_close' => 'Close',
   'perm_act_post' => 'Post received goods',
+    'perm_act_upload' => 'Upload files',
+    'perm_act_delete' => 'Delete files',
     'perm_act_submit' => 'Submit for approval',
 ];

@@ -1,6 +1,6 @@
-# RBAC Roles & Permission Matrix (Schema v1.7.0)
+# RBAC Roles & Permission Matrix (Schema v1.9.0)
 
-This document records the authoritative role catalog, permission boundaries, and default Casbin policies implemented in `App\Platform\Access\PermissionCatalog` and seeded by `PlatformPolicyUpgrader` / migrations `20261217000006_expand_rbac_roles_and_permissions.php`, `20261217000007_create_inventory_module.php`, and `20261217000009_create_procurement_module.php`.
+This document records the authoritative role catalog, permission boundaries, and default Casbin policies implemented in `App\Platform\Access\PermissionCatalog` and seeded by `PlatformPolicyUpgrader` / migrations `20261217000006_expand_rbac_roles_and_permissions.php`, `20261217000007_create_inventory_module.php`, `20261217000009_create_procurement_module.php`, `20261217000010_add_location_hierarchy.php`, and `20261217000011_create_documents_module.php`.
 
 ## 1. Core Authorization Invariants
 
@@ -53,4 +53,16 @@ This document records the authoritative role catalog, permission boundaries, and
 - `procurement:requests` → `view`, `create`, `edit`, `submit`, `approve`, `reject`, `return`, `cancel`, `export` (draft/returned edits are scoped to the requester, buyer, or approver; submissions mirror into `asset_requests` and keep `/asset/approvals` synchronized; self-approval is audited with `self_approved: true`)
 - `procurement:orders` → `view`, `create`, `edit`, `cancel`, `close` (PO issuance requires an approved PR; `edit` updates the nullable Finance reference & payment status; cancelling is blocked once any GRN exists)
 - `procurement:receipts` → `view`, `create`, `post` (`post` posts accepted GRN lines directly into Fixed Assets or Inventory with row-level `FOR UPDATE` idempotency)
+
+## 6. Shared Documents & Document Centre (v1.8.0 → v1.9.0, PRD §5.6, §9.2, §12.4, AC-19)
+
+- `documents:files` → `view`, `upload`, `delete`
+- **17 default policies across 8 active roles:**
+  - `asset_manager`, `inventory_manager`, `procurement_officer`: `view`, `upload`, `delete` (3 each)
+  - `storekeeper`, `department_head`, `department_staff`: `view`, `upload` (2 each)
+  - `auditor`, `management_viewer`: `view` (1 each)
+  - `super_admin`, `org_admin`, `finance_manager`, `accountant`, `finance_officer`, `cashier`, `finance_approver`: none (`0`, default-deny)
+- **Object-level parent-entity authorization (AC-19):** Holding `documents:files:view` alone does not expose attachments from modules the user cannot access. Every hub query, download, upload, and delete also checks the linked record type's parent permission (`DocumentCatalog::ENTITY_VIEW_PERMISSIONS` / `ENTITY_WRITE_PERMISSIONS`). General (`unlinked`) files are accessible to any user with `documents:files:*`.
+- **Audit retention lock:** Deleting an attachment linked to a `disposed` asset, an `approved` disposal request, or a `posted` goods receipt (GRN) is blocked server-side so historical evidence cannot be removed.
+- **Totals:** `21` registered resources; `asset_manager` has `74` default policies; `procurement_officer` has `25` default policies.
 

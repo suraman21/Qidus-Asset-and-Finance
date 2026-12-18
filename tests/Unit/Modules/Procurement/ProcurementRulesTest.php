@@ -53,7 +53,7 @@ final class ProcurementRulesTest extends TestCase
 
     public function testSequenceMetadataRegistersAllFourProcurementSeries(): void
     {
-        self::assertCount(14, SequenceNumberGenerator::SERIES_METADATA);
+        self::assertCount(15, SequenceNumberGenerator::SERIES_METADATA);
         foreach (['SUP', 'PR', 'PO', 'GRN'] as $key) {
             self::assertArrayHasKey($key, SequenceNumberGenerator::SERIES_METADATA);
             self::assertSame('Procurement', SequenceNumberGenerator::SERIES_METADATA[$key]['module']);
