@@ -595,10 +595,10 @@ def main():
 
     # Inventory & Consumables v1.6.0 (PRD §5.3, INV-01..03):
     # Create inventory_manager account and verify workspace landing on /asset/inventory.
-    st, _, html_u = request(admin, "/admin/users")
+    st, _, html_u = request(admin, "/admin/users?panel=create")
     assert st == 200
     assert_redirect(request(admin, "/admin/users", {
-        "_csrf": csrf(html_u), "action": "create_user",
+        "_csrf": csrf(html_u), "action": "create",
         "username": "invmgr_e2e", "display_name": "Inventory Lead",
         "password": "Inventory Lead Passphrase 2026!", "password_confirmation": "Inventory Lead Passphrase 2026!",
         "roles[]": "inventory_manager",
