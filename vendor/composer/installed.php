@@ -128,9 +128,9 @@
             'dev_requirement' => false,
         ),
         'laminas/laminas-authentication' => array(
-            'pretty_version' => '2.21.0',
-            'version' => '2.21.0.0',
-            'reference' => 'a706f59835016f0a870c5979b41b4bfc60435b1b',
+            'pretty_version' => '2.21.1',
+            'version' => '2.21.1.0',
+            'reference' => '7bbf784d537a4fb609a0eaed48fd8338aba779ea',
             'type' => 'library',
             'install_path' => __DIR__ . '/../laminas/laminas-authentication',
             'aliases' => array(),

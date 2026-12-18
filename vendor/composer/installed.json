@@ -896,17 +896,17 @@
         },
         {
             "name": "laminas/laminas-authentication",
-            "version": "2.21.0",
-            "version_normalized": "2.21.0.0",
+            "version": "2.21.1",
+            "version_normalized": "2.21.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/laminas/laminas-authentication.git",
-                "reference": "a706f59835016f0a870c5979b41b4bfc60435b1b"
+                "reference": "7bbf784d537a4fb609a0eaed48fd8338aba779ea"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/laminas/laminas-authentication/zipball/a706f59835016f0a870c5979b41b4bfc60435b1b",
-                "reference": "a706f59835016f0a870c5979b41b4bfc60435b1b",
+                "url": "https://api.github.com/repos/laminas/laminas-authentication/zipball/7bbf784d537a4fb609a0eaed48fd8338aba779ea",
+                "reference": "7bbf784d537a4fb609a0eaed48fd8338aba779ea",
                 "shasum": ""
             },
             "require": {
@@ -938,8 +938,8 @@
                 "laminas/laminas-uri": "Laminas\\Uri component",
                 "laminas/laminas-validator": "Laminas\\Validator component"
             },
-            "time": "2026-12-04T18:29:05+00:00",
-            "published-time": "2026-12-04T18:30:05+00:00",
+            "time": "2026-12-18T15:30:38+00:00",
+            "published-time": "2026-12-18T15:43:09+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
