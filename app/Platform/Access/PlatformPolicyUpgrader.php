@@ -19,7 +19,7 @@ use Throwable;
  */
 final class PlatformPolicyUpgrader
 {
-    public const string CURRENT_SCHEMA_VERSION = '1.11.0';
+    public const string CURRENT_SCHEMA_VERSION = '1.12.0';
     public const string ASSET_MANAGER_ROLE = 'asset_manager';
     public const string ASSET_MANAGER_DESCRIPTION = 'Asset & Inventory department manager — dedicated Asset workspace only (no Finance or System Administration access)';
     public const string ASSETS_DASHBOARD_RESOURCE = 'assets:dashboard';
@@ -136,7 +136,7 @@ final class PlatformPolicyUpgrader
         ['assets:settings', 'edit'],
     ];
 
-    private const array UPGRADEABLE_VERSIONS = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0'];
+    private const array UPGRADEABLE_VERSIONS = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0', '1.11.0'];
     private const string LOCK_NAME = 'qidus_identity_upgrade';
 
     public static function needsUpgrade(?string $schemaVersion): bool
@@ -173,6 +173,7 @@ final class PlatformPolicyUpgrader
             self::ensureProcurementSchema($pdo);
             self::ensureDocumentsSchema($pdo);
             self::ensureSettingsSchema($pdo);
+            self::ensureSearchSchema($pdo);
 
             $pdo->beginTransaction();
             $version = $pdo->query('SELECT schema_version FROM installation_state WHERE id = 1 FOR UPDATE')->fetchColumn();
@@ -323,6 +324,11 @@ final class PlatformPolicyUpgrader
     public static function ensureSettingsSchema(PDO $pdo): void
     {
         self::executeSchemaFile($pdo, dirname(__DIR__, 3) . '/database/schema/settings.sql', 'Settings');
+    }
+
+    public static function ensureSearchSchema(PDO $pdo): void
+    {
+        self::executeSchemaFile($pdo, dirname(__DIR__, 3) . '/database/schema/search.sql', 'Search');
     }
 
     private static function executeSchemaFile(PDO $pdo, string $path, string $label): void

@@ -258,10 +258,17 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
             </div>
 
             <div class="ad-topbar-right">
-                <?php if ($canNav('register')): ?>
-                <form method="get" action="/asset/register" class="ad-search-box" role="search" aria-label="<?= $te('assets.search_register_aria') ?>">
+                <?php
+                $canGlobalSearch = $canNav('register') || $canNav('locations') || $canNav('categories')
+                    || $canNav('custody') || $canNav('maintenance') || $canNav('inventory_items')
+                    || $canNav('inventory_movements') || $canNav('procurement_suppliers')
+                    || $canNav('procurement_requests') || $canNav('procurement_orders')
+                    || $canNav('procurement_receipts') || $canNav('documents');
+                ?>
+                <?php if ($canGlobalSearch): ?>
+                <form method="get" action="/asset/search" class="ad-search-box" role="search" aria-label="<?= $te('assets.search_register_aria') ?>">
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#search"></use></svg>
-                    <input type="search" name="q" placeholder="<?= $te('assets.search_topbar_ph') ?>" aria-label="<?= $te('assets.search_assets_aria') ?>" maxlength="100">
+                    <input type="search" name="q" value="<?= isset($searchBarQuery) && is_string($searchBarQuery) ? $e($searchBarQuery) : '' ?>" placeholder="<?= $te('assets.search_topbar_ph') ?>" aria-label="<?= $te('assets.search_assets_aria') ?>" maxlength="120">
                 </form>
                 <?php endif; ?>
 

@@ -1534,6 +1534,63 @@ def main():
     assert_strict_csp_html(html_cam, "/asset/custody/cert [am]", h_cam)
     assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_cam), "locale": "en", "next": "/asset/numbering"}), "/asset/numbering")
 
+    # --- PR #27: Global Search (Amharic-normalized, v1.12.0, AC-16, AC-19) ---
+    # Super Admin is strictly blocked from /asset/search.
+    assert request(admin, "/asset/search")[0] == 403
+    assert request(admin, "/asset/search?q=AST")[0] == 403
+
+    # Topbar search bar routes to /asset/search.
+    assert 'action="/asset/search"' in html_num_ok
+
+    # Empty search page lists authorized record types under strict CSP.
+    st_se, h_se, html_se = request(am_proc, "/asset/search")
+    assert st_se == 200 and "Global search" in html_se and "What you can search" in html_se
+    assert_strict_csp_html(html_se, "/asset/search [empty]", h_se)
+
+    # Register an Amharic-named asset and verify homophone-folded search + <mark> highlight.
+    st_newa, _, html_newa = request(am_proc, "/asset/register/new")
+    assert st_newa == 200
+    assert_redirect(request(am_proc, "/asset/register/new", {
+        "_csrf": csrf(html_newa), "intent": "submit", "source_type": "manual",
+        "acquisition_date_ec": "08/04/2019", "condition_label": "New",
+        "category_id": "1", "default_location_id": "1",
+        "depreciation_method": "none",
+        "lines[0][name]": "የጽሕፈት ጠረጴዛ E2E", "lines[0][qty]": "1",
+        "lines[0][unit_cost]": "12500.00", "lines[0][custodian_name]": "አበበ ሠራተኛ",
+    }), "/asset/register")
+
+    # Search using Amharic homophone variants (`ፅህፈት ሰራተኛ` matches `ጽሕፈት` + `ሠራተኛ`).
+    q_homophone = urllib.parse.urlencode({"q": "ፅህፈት ሰራተኛ"})
+    st_sh, h_sh, html_sh = request(am_proc, f"/asset/search?{q_homophone}")
+    assert st_sh == 200 and "<mark>ጽሕፈት</mark>" in html_sh and "Amharic normalization active" in html_sh
+    assert "ጠረጴዛ E2E" in html_sh
+    assert_strict_csp_html(html_sh, "/asset/search [homophone]", h_sh)
+    m_acode = re.search(r'class="ap-code ap-srch-code">([A-Z]{2,8}-\d{4,12})</span>', html_sh)
+    assert m_acode, "Expected generated asset code in search result card"
+    am_asset_code = m_acode.group(1)
+
+    # QR payload envelope detection & exact-code lookup.
+    q_qr = urllib.parse.urlencode({"q": f"QIDUS:ASSET:{am_asset_code}"})
+    st_sq, h_sq, html_sq = request(am_proc, f"/asset/search?{q_qr}")
+    assert st_sq == 200 and "QR matched as" in html_sq and "ጠረጴዛ E2E" in html_sq
+    assert_strict_csp_html(html_sq, "/asset/search [qr]", h_sq)
+
+    # Asset manager finds PO-000001; inventory manager sees zero hits and no procurement leak (even with forged type filter).
+    st_ampo, _, html_ampo = request(am_proc, "/asset/search?q=PO-000001")
+    assert st_ampo == 200 and "/asset/procurement/orders/1" in html_ampo
+    st_ipo, h_ipo, html_ipo = request(inv, "/asset/search?q=PO-000001")
+    assert st_ipo == 200 and "No matching records" in html_ipo and "/asset/procurement/orders/" not in html_ipo and 'class="ap-srch-card"' not in html_ipo
+    assert_strict_csp_html(html_ipo, "/asset/search [inv po]", h_ipo)
+    st_ipof, _, html_ipof = request(inv, "/asset/search?q=PO-000001&type=purchase_order")
+    assert st_ipof == 200 and "No matching records" in html_ipof and "/asset/procurement/orders/" not in html_ipof
+
+    # Amharic locale roundtrip on /asset/search, then restore EN.
+    assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_se), "locale": "am", "next": "/asset/search"}), "/asset/search")
+    st_sam2, h_sam2, html_sam2 = request(am_proc, f"/asset/search?{q_homophone}")
+    assert st_sam2 == 200 and '<html lang="am">' in html_sam2 and "አጠቃላይ ፍለጋ" in html_sam2 and am_asset_code in html_sam2
+    assert_strict_csp_html(html_sam2, "/asset/search [am]", h_sam2)
+    assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_sam2), "locale": "en", "next": "/asset/search"}), "/asset/search")
+
     # Self-reset invalidates the Super Administrator's current session too.
     status, _, html = request(admin, "/admin/users")
     token = csrf(html)
