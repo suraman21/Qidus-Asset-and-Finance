@@ -343,6 +343,10 @@ return [
     'perm_res_inventory_movements' => 'Stock movements',
     'perm_res_inventory_adjustments' => 'Stock adjustments',
     'perm_res_inventory_stocktakes' => 'Physical stocktakes',
+  'perm_res_procurement_suppliers' => 'Procurement suppliers',
+  'perm_res_procurement_requests' => 'Purchase requests',
+  'perm_res_procurement_orders' => 'Purchase orders',
+  'perm_res_procurement_receipts' => 'Goods receipts (GRN)',
 
     // Permission action labels
     'perm_act_view' => 'View',
@@ -363,5 +367,7 @@ return [
     'perm_act_issue' => 'Issue stock',
     'perm_act_return' => 'Record return',
     'perm_act_count' => 'Enter counts',
+  'perm_act_close' => 'Close',
+  'perm_act_post' => 'Post received goods',
     'perm_act_submit' => 'Submit for approval',
 ];

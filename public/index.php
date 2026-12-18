@@ -715,6 +715,155 @@ if ($installed) {
     $app->post('/asset/inventory/adjustments', static fn($req, $res) => $loadInventoryCore()['adjustments']->submit($req, $res));
     $app->get('/asset/inventory/stocktakes', static fn($req, $res) => $loadInventoryCore()['stocktakes']->index($req, $res));
     $app->post('/asset/inventory/stocktakes', static fn($req, $res) => $loadInventoryCore()['stocktakes']->submit($req, $res));
+
+    // Lazy-loader for Procurement routes (PRD §5.4 & §6.3, OD-15 PO required, v1.7.0).
+    $loadProcurementCore = static function () use ($projectRoot, $pdo, $sessions, $guard, $authorizer): array {
+        static $bag = null;
+        if (is_array($bag)) {
+            return $bag;
+        }
+        $files = [
+            '/app/Core/Errors/ErrorPage.php',
+            '/app/Core/Security/AccessDeniedException.php',
+            '/app/Platform/Calendar/EthiopianDate.php',
+            '/app/Platform/Calendar/EthiopianCalendar.php',
+            '/app/Platform/Money/EtbMoney.php',
+            '/app/Platform/Units/UnitCatalog.php',
+            '/app/Platform/Numbering/SequenceNumberGenerator.php',
+            '/app/Platform/Export/CsvExporter.php',
+            '/app/Platform/Audit/BusinessAuditWriter.php',
+            '/app/Modules/Assets/Domain/AssetStatusWorkflow.php',
+            '/app/Modules/Assets/Domain/AssetValidationException.php',
+            '/app/Modules/Assets/Infrastructure/Repositories/AssetCategoryRepository.php',
+            '/app/Modules/Assets/Infrastructure/Repositories/AssetLocationRepository.php',
+            '/app/Modules/Assets/Application/UseCases/RegisterAssetsUseCase.php',
+            '/app/Modules/Assets/Presentation/Web/AssetWorkspaceContext.php',
+            '/app/Modules/Inventory/Domain/InventoryValidationException.php',
+            '/app/Modules/Inventory/Domain/InventoryRules.php',
+            '/app/Modules/Inventory/Infrastructure/Repositories/InventoryCatalogRepository.php',
+            '/app/Modules/Inventory/Infrastructure/Repositories/InventoryMovementRepository.php',
+            '/app/Modules/Inventory/Application/UseCases/RecordStockMovementUseCase.php',
+            '/app/Modules/Procurement/Domain/ProcurementValidationException.php',
+            '/app/Modules/Procurement/Domain/ProcurementRules.php',
+            '/app/Modules/Procurement/Infrastructure/Repositories/SupplierRepository.php',
+            '/app/Modules/Procurement/Infrastructure/Repositories/PurchaseRequestRepository.php',
+            '/app/Modules/Procurement/Infrastructure/Repositories/PurchaseOrderRepository.php',
+            '/app/Modules/Procurement/Infrastructure/Repositories/GoodsReceiptRepository.php',
+            '/app/Modules/Procurement/Application/UseCases/ManageSuppliersUseCase.php',
+            '/app/Modules/Procurement/Application/UseCases/ManagePurchaseRequestUseCase.php',
+            '/app/Modules/Procurement/Application/UseCases/ManagePurchaseOrderUseCase.php',
+            '/app/Modules/Procurement/Application/UseCases/RecordGoodsReceiptUseCase.php',
+            '/app/Modules/Procurement/Presentation/Web/SupplierController.php',
+            '/app/Modules/Procurement/Presentation/Web/PurchaseRequestController.php',
+            '/app/Modules/Procurement/Presentation/Web/PurchaseOrderController.php',
+            '/app/Modules/Procurement/Presentation/Web/GoodsReceiptController.php',
+        ];
+        foreach ($files as $rel) {
+            require_once $projectRoot . $rel;
+        }
+        $ctx = new \App\Modules\Assets\Presentation\Web\AssetWorkspaceContext($pdo, $sessions, $guard, $authorizer);
+        $sequences = new \App\Platform\Numbering\SequenceNumberGenerator($pdo);
+        $businessAudit = new \App\Platform\Audit\BusinessAuditWriter($pdo);
+        $assetCategories = new \App\Modules\Assets\Infrastructure\Repositories\AssetCategoryRepository($pdo);
+        $assetLocations = new \App\Modules\Assets\Infrastructure\Repositories\AssetLocationRepository($pdo);
+        $inventoryCatalog = new \App\Modules\Inventory\Infrastructure\Repositories\InventoryCatalogRepository($pdo);
+        $inventoryMovements = new \App\Modules\Inventory\Infrastructure\Repositories\InventoryMovementRepository($pdo);
+        $suppliers = new \App\Modules\Procurement\Infrastructure\Repositories\SupplierRepository($pdo);
+        $requests = new \App\Modules\Procurement\Infrastructure\Repositories\PurchaseRequestRepository($pdo);
+        $orders = new \App\Modules\Procurement\Infrastructure\Repositories\PurchaseOrderRepository($pdo);
+        $receipts = new \App\Modules\Procurement\Infrastructure\Repositories\GoodsReceiptRepository($pdo);
+
+        $stockMovementsUc = new \App\Modules\Inventory\Application\UseCases\RecordStockMovementUseCase(
+            $pdo,
+            $inventoryCatalog,
+            $inventoryMovements,
+            $sequences,
+            $businessAudit,
+        );
+        $registerAssetsUc = new \App\Modules\Assets\Application\UseCases\RegisterAssetsUseCase(
+            $pdo,
+            $assetCategories,
+            $assetLocations,
+            $sequences,
+            $businessAudit,
+        );
+
+        $bag = [
+            'suppliers' => new \App\Modules\Procurement\Presentation\Web\SupplierController(
+                $ctx,
+                $suppliers,
+                new \App\Modules\Procurement\Application\UseCases\ManageSuppliersUseCase($pdo, $suppliers, $sequences, $businessAudit),
+            ),
+            'requests' => new \App\Modules\Procurement\Presentation\Web\PurchaseRequestController(
+                $ctx,
+                $requests,
+                $suppliers,
+                $inventoryCatalog,
+                $assetCategories,
+                new \App\Modules\Procurement\Application\UseCases\ManagePurchaseRequestUseCase(
+                    $pdo,
+                    $requests,
+                    $suppliers,
+                    $inventoryCatalog,
+                    $assetCategories,
+                    $sequences,
+                    $businessAudit,
+                ),
+            ),
+            'orders' => new \App\Modules\Procurement\Presentation\Web\PurchaseOrderController(
+                $ctx,
+                $orders,
+                $requests,
+                $suppliers,
+                $inventoryCatalog,
+                new \App\Modules\Procurement\Application\UseCases\ManagePurchaseOrderUseCase(
+                    $pdo,
+                    $orders,
+                    $requests,
+                    $suppliers,
+                    $inventoryCatalog,
+                    $sequences,
+                    $businessAudit,
+                ),
+            ),
+            'receipts' => new \App\Modules\Procurement\Presentation\Web\GoodsReceiptController(
+                $ctx,
+                $receipts,
+                $orders,
+                $inventoryCatalog,
+                $assetCategories,
+                new \App\Modules\Procurement\Application\UseCases\RecordGoodsReceiptUseCase(
+                    $pdo,
+                    $receipts,
+                    $orders,
+                    $requests,
+                    $inventoryCatalog,
+                    $assetCategories,
+                    $stockMovementsUc,
+                    $registerAssetsUc,
+                    $sequences,
+                    $businessAudit,
+                ),
+            ),
+        ];
+        return $bag;
+    };
+
+    $app->get('/asset/procurement', static fn($req, $res) => $loadProcurementCore()['requests']->index($req, $res));
+    $app->post('/asset/procurement', static fn($req, $res) => $loadProcurementCore()['requests']->submit($req, $res));
+    $app->get('/asset/procurement/export.csv', static fn($req, $res) => $loadProcurementCore()['requests']->exportCsv($req, $res));
+    $app->get('/asset/procurement/requests/{id:[0-9]+}', static fn($req, $res, $args) => $loadProcurementCore()['requests']->detail($req, $res, $args));
+    $app->post('/asset/procurement/requests/{id:[0-9]+}', static fn($req, $res, $args) => $loadProcurementCore()['requests']->detailSubmit($req, $res, $args));
+    $app->get('/asset/procurement/orders', static fn($req, $res) => $loadProcurementCore()['orders']->index($req, $res));
+    $app->post('/asset/procurement/orders', static fn($req, $res) => $loadProcurementCore()['orders']->submit($req, $res));
+    $app->get('/asset/procurement/orders/{id:[0-9]+}', static fn($req, $res, $args) => $loadProcurementCore()['orders']->detail($req, $res, $args));
+    $app->post('/asset/procurement/orders/{id:[0-9]+}', static fn($req, $res, $args) => $loadProcurementCore()['orders']->detailSubmit($req, $res, $args));
+    $app->get('/asset/procurement/receipts', static fn($req, $res) => $loadProcurementCore()['receipts']->index($req, $res));
+    $app->post('/asset/procurement/receipts', static fn($req, $res) => $loadProcurementCore()['receipts']->submit($req, $res));
+    $app->get('/asset/procurement/receipts/{id:[0-9]+}', static fn($req, $res, $args) => $loadProcurementCore()['receipts']->detail($req, $res, $args));
+    $app->post('/asset/procurement/receipts/{id:[0-9]+}', static fn($req, $res, $args) => $loadProcurementCore()['receipts']->detailSubmit($req, $res, $args));
+    $app->get('/asset/procurement/suppliers', static fn($req, $res) => $loadProcurementCore()['suppliers']->index($req, $res));
+    $app->post('/asset/procurement/suppliers', static fn($req, $res) => $loadProcurementCore()['suppliers']->submit($req, $res));
 }
 
 $app->run();

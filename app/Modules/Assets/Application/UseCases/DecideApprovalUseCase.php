@@ -169,6 +169,36 @@ final class DecideApprovalUseCase
                         $sideEffects = ['maintenance_status_from' => $mCur, 'maintenance_status_to' => $mNext];
                     }
                 }
+            } elseif ($reqType === 'purchase' && is_string($req['payload_json'] ?? null) && str_contains((string) $req['payload_json'], 'purchase_request_id')) {
+                $prStmt = $this->pdo->prepare(
+                    'SELECT id, status FROM procurement_requests WHERE request_number = :ref FOR UPDATE'
+                );
+                $prStmt->execute([':ref' => $refCode]);
+                $pr = $prStmt->fetch(PDO::FETCH_ASSOC);
+                if (is_array($pr) && (string) $pr['status'] === 'submitted') {
+                    $this->pdo->prepare(
+                        'UPDATE procurement_requests
+                            SET status = :status,
+                                decided_by_user_id = :actor_id,
+                                decided_by_name = :actor_name,
+                                decided_at = UTC_TIMESTAMP(6),
+                                decision_note = :note,
+                                self_approved = :self_approved
+                          WHERE id = :id'
+                    )->execute([
+                        ':status' => $newStatus,
+                        ':actor_id' => $actorUserId,
+                        ':actor_name' => mb_substr($actorName, 0, 160, 'UTF-8'),
+                        ':note' => $storedNote,
+                        ':self_approved' => $selfApproved ? 1 : 0,
+                        ':id' => (int) $pr['id'],
+                    ]);
+                    $sideEffects = [
+                        'purchase_request_id' => (int) $pr['id'],
+                        'purchase_status_from' => 'submitted',
+                        'purchase_status_to' => $newStatus,
+                    ];
+                }
             }
 
             if ($assetId !== null && $assetNumber === null) {

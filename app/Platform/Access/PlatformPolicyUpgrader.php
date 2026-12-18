@@ -19,7 +19,7 @@ use Throwable;
  */
 final class PlatformPolicyUpgrader
 {
-    public const string CURRENT_SCHEMA_VERSION = '1.6.0';
+    public const string CURRENT_SCHEMA_VERSION = '1.7.0';
     public const string ASSET_MANAGER_ROLE = 'asset_manager';
     public const string ASSET_MANAGER_DESCRIPTION = 'Asset & Inventory department manager — dedicated Asset workspace only (no Finance or System Administration access)';
     public const string ASSETS_DASHBOARD_RESOURCE = 'assets:dashboard';
@@ -107,9 +107,30 @@ final class PlatformPolicyUpgrader
         ['inventory:stocktakes', 'submit'],
         ['inventory:stocktakes', 'approve'],
         ['inventory:stocktakes', 'cancel'],
+        ['procurement:suppliers', 'view'],
+        ['procurement:suppliers', 'create'],
+        ['procurement:suppliers', 'edit'],
+        ['procurement:suppliers', 'deactivate'],
+        ['procurement:requests', 'view'],
+        ['procurement:requests', 'create'],
+        ['procurement:requests', 'edit'],
+        ['procurement:requests', 'submit'],
+        ['procurement:requests', 'approve'],
+        ['procurement:requests', 'reject'],
+        ['procurement:requests', 'return'],
+        ['procurement:requests', 'cancel'],
+        ['procurement:requests', 'export'],
+        ['procurement:orders', 'view'],
+        ['procurement:orders', 'create'],
+        ['procurement:orders', 'edit'],
+        ['procurement:orders', 'cancel'],
+        ['procurement:orders', 'close'],
+        ['procurement:receipts', 'view'],
+        ['procurement:receipts', 'create'],
+        ['procurement:receipts', 'post'],
     ];
 
-    private const array UPGRADEABLE_VERSIONS = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0'];
+    private const array UPGRADEABLE_VERSIONS = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0'];
     private const string LOCK_NAME = 'qidus_identity_upgrade';
 
     public static function needsUpgrade(?string $schemaVersion): bool
@@ -142,6 +163,7 @@ final class PlatformPolicyUpgrader
             self::ensureAssetV130Columns($pdo);
             self::ensureAssetV140Columns($pdo);
             self::ensureInventorySchema($pdo);
+            self::ensureProcurementSchema($pdo);
 
             $pdo->beginTransaction();
             $version = $pdo->query('SELECT schema_version FROM installation_state WHERE id = 1 FOR UPDATE')->fetchColumn();
@@ -198,6 +220,11 @@ final class PlatformPolicyUpgrader
             if (in_array($version, ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0'], true)) {
                 self::seedDefaultAssetSequences($pdo);
                 $policiesAdded += self::applyV160InventoryExpansion($pdo);
+            }
+
+            if (in_array($version, ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0'], true)) {
+                self::seedDefaultAssetSequences($pdo);
+                $policiesAdded += self::applyV170ProcurementExpansion($pdo);
             }
 
             $update = $pdo->prepare('UPDATE installation_state SET schema_version = :version WHERE id = 1');
@@ -259,6 +286,11 @@ final class PlatformPolicyUpgrader
     public static function ensureInventorySchema(PDO $pdo): void
     {
         self::executeSchemaFile($pdo, dirname(__DIR__, 3) . '/database/schema/inventory.sql', 'Inventory');
+    }
+
+    public static function ensureProcurementSchema(PDO $pdo): void
+    {
+        self::executeSchemaFile($pdo, dirname(__DIR__, 3) . '/database/schema/procurement.sql', 'Procurement');
     }
 
     private static function executeSchemaFile(PDO $pdo, string $path, string $label): void
@@ -357,7 +389,11 @@ final class PlatformPolicyUpgrader
                ('ISS', 'ISS', 6, 1),
                ('RTN', 'RTN', 6, 1),
                ('ADJ', 'ADJ', 6, 1),
-               ('STK', 'STK', 6, 1)"
+               ('STK', 'STK', 6, 1),
+               ('SUP', 'SUP', 6, 1),
+               ('PR', 'PR', 6, 1),
+               ('PO', 'PO', 6, 1),
+               ('GRN', 'GRN', 6, 1)"
         );
     }
 
@@ -435,8 +471,11 @@ final class PlatformPolicyUpgrader
             $roleInsert->execute(['name' => $roleName, 'description' => $meta['description']]);
             if ($roleInsert->rowCount() === 1) {
                 $rolesAdded++;
+                if ($roleName === 'procurement_officer') {
+                    continue;
+                }
                 foreach (PermissionCatalog::defaultPoliciesForRole($roleName) as [$resource, $action]) {
-                    if (str_starts_with($resource, 'inventory:')) {
+                    if (str_starts_with($resource, 'inventory:') || str_starts_with($resource, 'procurement:')) {
                         continue;
                     }
                     $policiesAdded += self::insertPolicyIfRoleExists($pdo, $roleName, $resource, $action);
@@ -490,6 +529,30 @@ final class PlatformPolicyUpgrader
         $upd->execute([
             'name' => 'storekeeper',
             'desc' => PermissionCatalog::BUILT_IN_ROLES['storekeeper']['description'],
+        ]);
+
+        return $policiesAdded;
+    }
+
+    /**
+     * Activates procurement_officer and seeds least-privilege procurement:* Casbin
+     * policies (v1.7.0) without touching existing assets:*, inventory:*, or platform:*
+     * policies on other roles. Never grants business permissions to super_admin,
+     * org_admin, or planned Finance roles.
+     */
+    public static function applyV170ProcurementExpansion(PDO $pdo): int
+    {
+        $policiesAdded = 0;
+        foreach (PermissionCatalog::v170ProcurementPoliciesByRole() as $roleName => $policies) {
+            foreach ($policies as [$resource, $action]) {
+                $policiesAdded += self::insertPolicyIfRoleExists($pdo, $roleName, $resource, $action);
+            }
+        }
+
+        $upd = $pdo->prepare('UPDATE roles SET description = :desc WHERE name = :name AND is_system = 1');
+        $upd->execute([
+            'name' => 'procurement_officer',
+            'desc' => PermissionCatalog::BUILT_IN_ROLES['procurement_officer']['description'],
         ]);
 
         return $policiesAdded;

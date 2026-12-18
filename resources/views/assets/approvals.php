@@ -95,6 +95,11 @@ $hasFilters = $search !== '' || $typeFilter !== '' || $statusFilter !== 'pending
                     · <span class="ap-pill ap-pill-<?= $stTone ?>"><?= $e($lookup('assets.req_status_', (string) $decideRequest['status'])) ?></span>
                     <?php if (!empty($decideRequest['asset_id'])): ?>
                         · <a href="/asset/items/<?= (int) $decideRequest['asset_id'] ?>"><?= $e($decideRequest['asset_number'] . ' · ' . $decideRequest['asset_name']) ?></a>
+                    <?php elseif ((string) $decideRequest['request_type'] === 'purchase' && is_string($decideRequest['payload_json'] ?? null)): ?>
+                        <?php $decPayload = json_decode((string) $decideRequest['payload_json'], true); ?>
+                        <?php if (is_array($decPayload) && !empty($decPayload['purchase_request_id'])): ?>
+                            · <a href="/asset/procurement/requests/<?= (int) $decPayload['purchase_request_id'] ?>"><?= $te('assets.apr_view_purchase_request') ?></a>
+                        <?php endif; ?>
                     <?php endif; ?>
                 </p>
             </div>

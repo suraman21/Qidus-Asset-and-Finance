@@ -1302,6 +1302,7 @@ a.ad-btn {
 }
 .ap-inline-form {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     margin: 0;

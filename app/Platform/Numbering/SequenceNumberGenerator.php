@@ -26,6 +26,10 @@ final class SequenceNumberGenerator
         'RTN' => ['label' => 'Stock Return', 'module' => 'Inventory', 'description' => 'Return records linked to previously issued reusable items.'],
         'ADJ' => ['label' => 'Stock Adjustment', 'module' => 'Inventory', 'description' => 'Controlled adjustment requests for loss, damage, expiry, or corrections.'],
         'STK' => ['label' => 'Physical Stocktake', 'module' => 'Inventory', 'description' => 'Location-based physical count sheets and discrepancy reconciliations.'],
+        'SUP' => ['label' => 'Supplier', 'module' => 'Procurement', 'description' => 'Permanent codes for approved vendors and suppliers.'],
+        'PR' => ['label' => 'Purchase Request', 'module' => 'Procurement', 'description' => 'Requisitions for fixed assets, inventory stock, or services awaiting approval.'],
+        'PO' => ['label' => 'Purchase Order', 'module' => 'Procurement', 'description' => 'Formal purchase orders issued to suppliers from approved purchase requests.'],
+        'GRN' => ['label' => 'Goods Received Note', 'module' => 'Procurement', 'description' => 'Receiving notes recording accepted, damaged, and missing deliveries against purchase orders.'],
     ];
 
     public function __construct(private readonly PDO $pdo)
