@@ -265,6 +265,7 @@ final class AssetDetailController
                 'canViewMaintenance' => $canViewMaintenance,
                 'canViewAudit' => $canViewAudit,
                 'canViewApprovals' => $canViewApprovals,
+                'canViewLocations' => $this->ctx->allows($actor['id'], 'assets:locations', 'view'),
                 'categories' => $panel === 'edit' ? $this->categories->listAll(false) : [],
                 'locations' => $panel === 'edit' ? $this->locations->listAll(false, '', '', 'name_asc') : [],
                 'tab' => $tab,

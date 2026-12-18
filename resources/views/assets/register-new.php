@@ -168,7 +168,7 @@ $condLabel = static function (string $cond) use ($t): string {
                                 <option value=""><?= $te('assets.opt_unassigned_or_line') ?></option>
                                 <?php foreach ($locations as $loc): ?>
                                     <option value="<?= (int) $loc['id'] ?>"<?= (string) $draft['default_location_id'] === (string) $loc['id'] ? ' selected' : '' ?>>
-                                        <?= $e($loc['name']) ?> (<?= $e($loc['code']) ?>)
+                                        <?= $e($loc['path'] ?? $loc['name']) ?> (<?= $e($loc['code']) ?>)
                                     </option>
                                 <?php endforeach; ?>
                             </select>
@@ -206,7 +206,7 @@ $condLabel = static function (string $cond) use ($t): string {
                                         <option value=""><?= $te('assets.opt_use_default_loc') ?></option>
                                         <?php foreach ($locations as $loc): ?>
                                             <option value="<?= (int) $loc['id'] ?>"<?= (string) $line['location_id'] === (string) $loc['id'] ? ' selected' : '' ?>>
-                                                <?= $e($loc['name']) ?>
+                                                <?= $e($loc['path'] ?? $loc['name']) ?>
                                             </option>
                                         <?php endforeach; ?>
                                     </select>

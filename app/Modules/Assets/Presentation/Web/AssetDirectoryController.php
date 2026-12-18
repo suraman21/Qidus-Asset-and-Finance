@@ -6,6 +6,8 @@ namespace App\Modules\Assets\Presentation\Web;
 
 use App\Modules\Assets\Application\UseCases\ManageLocationsAndCategoriesUseCase;
 use App\Modules\Assets\Domain\AssetValidationException;
+use App\Modules\Assets\Domain\LocationHierarchy;
+use App\Modules\Assets\Infrastructure\Persistence\LocationDetailReadModel;
 use App\Modules\Assets\Infrastructure\Repositories\AssetCategoryRepository;
 use App\Modules\Assets\Infrastructure\Repositories\AssetLocationRepository;
 use App\Platform\I18n\Translator;
@@ -14,7 +16,8 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
- * Handles A-21 Locations, Asset Categories, and Numbering Series (S-04 read-only Asset subset).
+ * Handles A-21 Locations (including PRD §5.5 hierarchy), Asset Categories,
+ * and Numbering Series (S-04 read-only Asset subset).
  */
 final class AssetDirectoryController
 {
@@ -33,6 +36,7 @@ final class AssetDirectoryController
         private readonly AssetCategoryRepository $categories,
         private readonly ManageLocationsAndCategoriesUseCase $useCase,
         private readonly SequenceNumberGenerator $sequences,
+        private readonly ?LocationDetailReadModel $locationDetail = null,
     ) {
     }
 
@@ -40,17 +44,29 @@ final class AssetDirectoryController
     {
         $actor = $this->ctx->requireAccess('assets:locations', 'view');
         $q = $request->getQueryParams();
+        $rawView = is_string($q['view'] ?? null) ? $q['view'] : 'tree';
+        $viewMode = in_array($rawView, ['tree', 'table', 'cards'], true) ? $rawView : 'tree';
+        $rawSort = is_string($q['sort'] ?? null) ? trim($q['sort']) : '';
+        $sort = in_array($rawSort, ['name_asc', 'name_desc', 'code_asc', 'nbv_desc', 'assets_desc'], true)
+            ? $rawSort
+            : ($viewMode === 'tree' ? 'name_asc' : 'nbv_desc');
+        $panel = is_string($q['panel'] ?? null) ? $q['panel'] : '';
+        $prefillParent = max(0, (int) ($q['parent'] ?? 0));
+        $formInput = ($panel === 'create' && $prefillParent > 0) ? ['parent_id' => (string) $prefillParent] : [];
+        $returnTo = self::safeReturnTo($q['return'] ?? null);
+
         return $this->renderLocations(
             $response,
             $actor,
             is_string($q['q'] ?? null) ? trim($q['q']) : '',
             is_string($q['status'] ?? null) ? trim($q['status']) : '',
-            is_string($q['sort'] ?? null) ? trim($q['sort']) : 'nbv_desc',
-            ($q['view'] ?? 'table') === 'cards' ? 'cards' : 'table',
-            is_string($q['panel'] ?? null) ? $q['panel'] : '',
+            $sort,
+            $viewMode,
+            $panel,
             max(0, (int) ($q['edit'] ?? 0)),
+            $returnTo,
             [],
-            [],
+            $formInput,
         );
     }
 
@@ -59,6 +75,7 @@ final class AssetDirectoryController
         $body = $request->getParsedBody();
         $body = is_array($body) ? $body : [];
         $action = (string) ($body['action'] ?? '');
+        $returnTo = self::safeReturnTo($body['return'] ?? null);
 
         $perm = match ($action) {
             'create' => 'create',
@@ -70,31 +87,31 @@ final class AssetDirectoryController
 
         if (!$this->ctx->validCsrf($body['_csrf'] ?? null)) {
             $this->ctx->flash('danger', Translator::text('assets.flash_dir_csrf'));
-            return $this->ctx->redirect($response, '/asset/locations');
+            return $this->ctx->redirect($response, $returnTo);
         }
 
         try {
             if ($action === 'create') {
                 $this->useCase->saveLocation(null, $body, $actor['id'], $actor['display_name']);
                 $this->ctx->flash('ok', Translator::text('assets.flash_loc_added', ['name' => trim((string) ($body['name'] ?? ''))]));
-                return $this->ctx->redirect($response, '/asset/locations');
+                return $this->ctx->redirect($response, $returnTo);
             }
             if ($action === 'update') {
                 $id = max(0, (int) ($body['id'] ?? 0));
                 $this->useCase->saveLocation($id, $body, $actor['id'], $actor['display_name']);
                 $this->ctx->flash('ok', Translator::text('assets.flash_loc_updated', ['name' => trim((string) ($body['name'] ?? ''))]));
-                return $this->ctx->redirect($response, '/asset/locations');
+                return $this->ctx->redirect($response, $returnTo);
             }
             if ($action === 'deactivate' || $action === 'reactivate') {
                 $id = max(0, (int) ($body['id'] ?? 0));
                 $this->useCase->toggleLocation($id, $action === 'reactivate', $actor['id'], $actor['display_name']);
                 $this->ctx->flash('ok', Translator::text($action === 'reactivate' ? 'assets.flash_loc_reactivated' : 'assets.flash_loc_deactivated'));
-                return $this->ctx->redirect($response, '/asset/locations');
+                return $this->ctx->redirect($response, $returnTo);
             }
         } catch (AssetValidationException $e) {
             if ($action === 'deactivate' || $action === 'reactivate') {
                 $this->ctx->flash('danger', Translator::message($e->firstError()));
-                return $this->ctx->redirect($response, '/asset/locations');
+                return $this->ctx->redirect($response, $returnTo);
             }
             $editId = $action === 'update' ? max(0, (int) ($body['id'] ?? 0)) : 0;
             return $this->renderLocations(
@@ -102,17 +119,18 @@ final class AssetDirectoryController
                 $actor,
                 '',
                 '',
-                'nbv_desc',
-                'table',
+                'name_asc',
+                'tree',
                 $action === 'create' ? 'create' : '',
                 $editId,
+                $returnTo,
                 $e->errors(),
                 $body,
                 422,
             );
         }
 
-        return $this->ctx->redirect($response, '/asset/locations');
+        return $this->ctx->redirect($response, $returnTo);
     }
 
     public function categoriesIndex(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
@@ -217,34 +235,83 @@ final class AssetDirectoryController
         string $viewMode,
         string $panel,
         int $editId,
+        string $returnTo,
         array $errors,
         array $formInput,
         int $status = 200,
     ): ResponseInterface {
+        $canViewAssets = $this->ctx->allows($actor['id'], 'assets:register', 'view');
+        $canViewInventory = $this->ctx->allows($actor['id'], 'inventory:items', 'view');
+        $canCreate = $this->ctx->allows($actor['id'], 'assets:locations', 'create');
+        $canEdit = $this->ctx->allows($actor['id'], 'assets:locations', 'edit');
+        $canDeactivate = $this->ctx->allows($actor['id'], 'assets:locations', 'deactivate');
+
         $all = $this->locations->listAll(false, '', '', 'nbv_desc');
-        $items = ($search === '' && $statusFilter === '' && $sort === 'nbv_desc')
-            ? $all
-            : $this->locations->listAll(false, $search, $statusFilter, $sort);
+        $stockItemIds = ($canViewInventory && $this->locationDetail !== null)
+            ? $this->locationDetail->inventoryItemIdsByLocation()
+            : [];
+        $topInventoryLocations = ($canViewInventory && $this->locationDetail !== null)
+            ? $this->locationDetail->topInventoryLocations(5)
+            : [];
+
+        $treeAll = LocationHierarchy::buildTreeRows($all, $viewMode === 'tree' ? $sort : 'name_asc', $stockItemIds);
+        $treeById = LocationHierarchy::indexById($treeAll);
+
+        $isFiltered = ($search !== '' || $statusFilter !== '');
+        if ($viewMode === 'tree') {
+            if ($isFiltered) {
+                $matched = $this->locations->listAll(false, $search, $statusFilter, 'name_asc');
+                $matchIds = array_map(static fn (array $r): int => (int) $r['id'], $matched);
+                $items = LocationHierarchy::filterTree($treeAll, $matchIds);
+            } else {
+                $items = $treeAll;
+            }
+        } else {
+            $flat = ($isFiltered || $sort !== 'nbv_desc')
+                ? $this->locations->listAll(false, $search, $statusFilter, $sort)
+                : $all;
+            $items = [];
+            foreach ($flat as $row) {
+                $rid = (int) $row['id'];
+                $enriched = $treeById[$rid] ?? $row;
+                $enriched['is_filter_match'] = true;
+                $items[] = $enriched;
+            }
+        }
 
         $totalLocations = count($all);
         $activeLocations = 0;
+        $rootLocations = 0;
         $totalAssets = 0;
         $totalNbvCents = 0;
         $totalCostCents = 0;
         $attention = [];
+        $uniqueStockItems = [];
         foreach ($all as $loc) {
             if ($loc['is_active']) {
                 $activeLocations++;
+            }
+            if ($loc['parent_id'] === null) {
+                $rootLocations++;
             }
             $totalAssets += $loc['asset_count'];
             $totalNbvCents += $loc['total_nbv_cents'];
             $totalCostCents += $loc['total_cost_cents'];
             if ($loc['under_repair_count'] > 0 || $loc['missing_count'] > 0) {
-                $attention[] = $loc;
+                $attention[] = $treeById[(int) $loc['id']] ?? $loc;
+            }
+            foreach ($stockItemIds[(int) $loc['id']] ?? [] as $itemId) {
+                $uniqueStockItems[$itemId] = true;
             }
         }
 
         $editLocation = $editId > 0 ? $this->locations->find($editId) : null;
+        $showForm = ($panel === 'create' && $canCreate) || ($editLocation !== null && $canEdit);
+        $parentOptions = $showForm
+            ? LocationHierarchy::eligibleParents($treeById, $editLocation !== null ? (int) $editLocation['id'] : null)
+            : [];
+
+        $topNbv = array_slice($all, 0, 5);
 
         return $this->ctx->renderView(
             $response,
@@ -254,18 +321,22 @@ final class AssetDirectoryController
             Translator::text('assets.loc_title'),
             Translator::text('assets.loc_desc'),
             [
-                ['label' => Translator::text('common.brand_name'), 'href' => '/asset/dashboard'],
-                ['label' => Translator::text('assets.nav_assets_inventory'), 'href' => '/asset/dashboard'],
+                ['label' => Translator::text('common.brand_name'), 'href' => '/asset/locations'],
                 ['label' => Translator::text('assets.nav_locations'), 'href' => null],
             ],
             [
                 'items' => $items,
                 'all' => $all,
+                'topNbv' => $topNbv,
                 'totalLocations' => $totalLocations,
                 'activeLocations' => $activeLocations,
+                'rootLocations' => $rootLocations,
                 'totalAssets' => $totalAssets,
                 'totalNbvCents' => $totalNbvCents,
                 'totalCostCents' => $totalCostCents,
+                'totalStockSkus' => count($uniqueStockItems),
+                'stockedLocationCount' => count($stockItemIds),
+                'topInventoryLocations' => $topInventoryLocations,
                 'attention' => $attention,
                 'search' => $search,
                 'statusFilter' => $statusFilter,
@@ -273,12 +344,17 @@ final class AssetDirectoryController
                 'viewMode' => $viewMode,
                 'panel' => $panel,
                 'editLocation' => $editLocation,
+                'parentOptions' => $parentOptions,
+                'returnTo' => $returnTo,
                 'locationTypes' => AssetLocationRepository::LOCATION_TYPES,
+                'maxDepth' => LocationHierarchy::MAX_DEPTH,
                 'errors' => $errors,
                 'formInput' => $formInput,
-                'canCreate' => $this->ctx->allows($actor['id'], 'assets:locations', 'create'),
-                'canEdit' => $this->ctx->allows($actor['id'], 'assets:locations', 'edit'),
-                'canDeactivate' => $this->ctx->allows($actor['id'], 'assets:locations', 'deactivate'),
+                'canCreate' => $canCreate,
+                'canEdit' => $canEdit,
+                'canDeactivate' => $canDeactivate,
+                'canViewAssets' => $canViewAssets,
+                'canViewInventory' => $canViewInventory,
             ],
             $status,
         );
@@ -326,5 +402,13 @@ final class AssetDirectoryController
             ],
             $status,
         );
+    }
+
+    private static function safeReturnTo(mixed $raw): string
+    {
+        if (is_string($raw) && preg_match('/\A\/asset\/locations(?:\/[1-9]\d*)?\z/', $raw) === 1) {
+            return $raw;
+        }
+        return '/asset/locations';
     }
 }

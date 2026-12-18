@@ -19,7 +19,7 @@ use Throwable;
  */
 final class PlatformPolicyUpgrader
 {
-    public const string CURRENT_SCHEMA_VERSION = '1.7.0';
+    public const string CURRENT_SCHEMA_VERSION = '1.8.0';
     public const string ASSET_MANAGER_ROLE = 'asset_manager';
     public const string ASSET_MANAGER_DESCRIPTION = 'Asset & Inventory department manager — dedicated Asset workspace only (no Finance or System Administration access)';
     public const string ASSETS_DASHBOARD_RESOURCE = 'assets:dashboard';
@@ -130,7 +130,7 @@ final class PlatformPolicyUpgrader
         ['procurement:receipts', 'post'],
     ];
 
-    private const array UPGRADEABLE_VERSIONS = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0'];
+    private const array UPGRADEABLE_VERSIONS = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0'];
     private const string LOCK_NAME = 'qidus_identity_upgrade';
 
     public static function needsUpgrade(?string $schemaVersion): bool
@@ -162,6 +162,7 @@ final class PlatformPolicyUpgrader
             self::ensureAssetSchema($pdo);
             self::ensureAssetV130Columns($pdo);
             self::ensureAssetV140Columns($pdo);
+            self::ensureAssetV180Columns($pdo);
             self::ensureInventorySchema($pdo);
             self::ensureProcurementSchema($pdo);
 
@@ -373,6 +374,43 @@ final class PlatformPolicyUpgrader
         if (!self::constraintExists($pdo, 'asset_requests', 'fk_asset_requests_decided_by')) {
             $pdo->exec('ALTER TABLE asset_requests ADD CONSTRAINT fk_asset_requests_decided_by FOREIGN KEY (decided_by_user_id) REFERENCES users(id) ON DELETE SET NULL');
         }
+    }
+
+    /** Idempotently adds v1.8.0 parent-child hierarchy columns and constraints to asset_locations (PRD §5.5). */
+    public static function ensureAssetV180Columns(PDO $pdo): void
+    {
+        if (!self::tableExists($pdo, 'asset_locations')) {
+            return;
+        }
+        self::addColumnIfMissing($pdo, 'asset_locations', 'parent_id', 'BIGINT UNSIGNED NULL AFTER id');
+        self::addColumnIfMissing(
+            $pdo,
+            'asset_locations',
+            'parent_scope_id',
+            'BIGINT UNSIGNED GENERATED ALWAYS AS (COALESCE(parent_id, 0)) STORED AFTER parent_id',
+        );
+        if (self::indexExists($pdo, 'asset_locations', 'uq_asset_locations_name')) {
+            $pdo->exec('ALTER TABLE asset_locations DROP INDEX uq_asset_locations_name');
+        }
+        if (!self::indexExists($pdo, 'asset_locations', 'uq_asset_locations_parent_name')) {
+            $pdo->exec('ALTER TABLE asset_locations ADD UNIQUE KEY uq_asset_locations_parent_name (parent_scope_id, name)');
+        }
+        if (!self::indexExists($pdo, 'asset_locations', 'ix_asset_locations_parent')) {
+            $pdo->exec('ALTER TABLE asset_locations ADD KEY ix_asset_locations_parent (parent_id)');
+        }
+        if (!self::constraintExists($pdo, 'asset_locations', 'fk_asset_locations_parent')) {
+            $pdo->exec('ALTER TABLE asset_locations ADD CONSTRAINT fk_asset_locations_parent FOREIGN KEY (parent_id) REFERENCES asset_locations(id) ON DELETE RESTRICT');
+        }
+    }
+
+    private static function tableExists(PDO $pdo, string $table): bool
+    {
+        $stmt = $pdo->prepare(
+            'SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES
+              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :tbl'
+        );
+        $stmt->execute(['tbl' => $table]);
+        return (int) $stmt->fetchColumn() > 0;
     }
 
     public static function seedDefaultAssetSequences(PDO $pdo): void

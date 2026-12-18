@@ -205,6 +205,14 @@ final class AssetRegisterController
         $actor = $this->ctx->requireAccess('assets:register', 'create');
         $today = EthiopianCalendar::today()->formatStorage();
         $draft = $this->defaultDraft($today);
+        $q = $request->getQueryParams();
+        $preLoc = max(0, (int) ($q['location'] ?? 0));
+        if ($preLoc > 0) {
+            $loc = $this->locations->find($preLoc);
+            if ($loc !== null && (bool) $loc['is_active']) {
+                $draft['default_location_id'] = (string) $preLoc;
+            }
+        }
         return $this->renderCreateForm($response, $actor['display_name'], $draft, []);
     }
 

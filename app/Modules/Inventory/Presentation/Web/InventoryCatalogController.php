@@ -351,6 +351,7 @@ final class InventoryCatalogController
                 'canAdjust' => $this->ctx->allows($actor['id'], 'inventory:adjustments', 'create'),
                 'canViewMovements' => $canViewMovements,
                 'canViewAudit' => $canViewAudit,
+                'canViewLocations' => $this->ctx->allows($actor['id'], 'assets:locations', 'view'),
             ],
             status: $status,
         );

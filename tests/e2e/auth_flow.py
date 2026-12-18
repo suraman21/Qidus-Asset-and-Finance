@@ -876,6 +876,131 @@ def main():
     assert_strict_csp_html(html_pam, "/asset/procurement [am]", hdr_pam)
     assert_redirect(request(proc, "/locale", {"_csrf": csrf(html_pam), "locale": "en", "next": "/asset/procurement"}), "/asset/procurement")
 
+    # Locations hierarchy & detail page (PRD §5.5, v1.8.0):
+    def find_loc_id(page: str, code: str) -> str:
+        m = re.search(rf'href="/asset/locations/(\d+)"[^>]*>{re.escape(code)}<', page)
+        assert m, f"Could not find location link for {code}"
+        return m.group(1)
+
+    st, hdr_lt, html_lt = request(am_proc, "/asset/locations?panel=create")
+    assert st == 200 and 'name="parent_id"' in html_lt and "Organization / Site" in html_lt and "Floor / Area" in html_lt
+    assert_strict_csp_html(html_lt, "/asset/locations [tree create]", hdr_lt)
+    assert_redirect(request(am_proc, "/asset/locations", {
+        "_csrf": csrf(html_lt), "action": "create", "code": "CMP-1",
+        "name": "Main Campus", "location_type": "Organization / Site", "lead_name": "Campus Director",
+    }), "/asset/locations")
+    st, _, html_lt = request(am_proc, "/asset/locations")
+    assert st == 200 and "CMP-1" in html_lt
+    cmp_id = find_loc_id(html_lt, "CMP-1")
+
+    # Create Block A and Block B under Main Campus, and Ground Floor under Block A.
+    for code, name, ltype, pid in [
+        ("BLD-A", "Block A", "Building", cmp_id),
+        ("BLD-B", "Block B", "Building", cmp_id),
+    ]:
+        _, _, h = request(am_proc, f"/asset/locations?panel=create&parent={pid}")
+        assert_redirect(request(am_proc, "/asset/locations", {
+            "_csrf": csrf(h), "action": "create", "code": code, "name": name, "location_type": ltype, "parent_id": pid,
+        }), "/asset/locations")
+    _, _, html_lt = request(am_proc, "/asset/locations")
+    blda_id = find_loc_id(html_lt, "BLD-A")
+    bldb_id = find_loc_id(html_lt, "BLD-B")
+    lab_id = find_loc_id(html_lt, "LAB-01")
+
+    # Same room name ("Room 101") allowed under different parents; duplicate sibling rejected with 422.
+    _, _, h = request(am_proc, "/asset/locations?panel=create")
+    assert_redirect(request(am_proc, "/asset/locations", {
+        "_csrf": csrf(h), "action": "create", "code": "RM-A101", "name": "Room 101", "location_type": "Room", "parent_id": blda_id,
+    }), "/asset/locations")
+    _, _, h = request(am_proc, "/asset/locations?panel=create")
+    assert_redirect(request(am_proc, "/asset/locations", {
+        "_csrf": csrf(h), "action": "create", "code": "RM-B101", "name": "Room 101", "location_type": "Room", "parent_id": bldb_id,
+    }), "/asset/locations")
+    _, _, h = request(am_proc, "/asset/locations?panel=create")
+    st_dup, _, html_dup = request(am_proc, "/asset/locations", {
+        "_csrf": csrf(h), "action": "create", "code": "RM-B102", "name": "Room 101", "location_type": "Room", "parent_id": bldb_id,
+    })
+    assert st_dup == 422 and "same parent" in html_dup
+
+    # Cycle attempt rejected with 422.
+    _, _, h = request(am_proc, f"/asset/locations?edit={cmp_id}")
+    st_cyc, _, html_cyc = request(am_proc, "/asset/locations", {
+        "_csrf": csrf(h), "action": "update", "id": cmp_id, "code": "CMP-1", "name": "Main Campus", "parent_id": blda_id,
+    })
+    assert st_cyc == 422 and "cycle" in html_cyc
+
+    # Move LAB-01 under Block A and return directly to Block A detail page.
+    _, _, h = request(am_proc, f"/asset/locations?edit={lab_id}&return=/asset/locations/{blda_id}")
+    assert_redirect(request(am_proc, "/asset/locations", {
+        "_csrf": csrf(h), "action": "update", "id": lab_id, "code": "LAB-01",
+        "name": "Computer Lab 1", "location_type": "Laboratory", "lead_name": "Tigist A.",
+        "parent_id": blda_id, "return": f"/asset/locations/{blda_id}",
+    }), f"/asset/locations/{blda_id}")
+
+    # Deactivating Block A is blocked while active sub-locations exist.
+    st, hdr_ld, html_blda = request(am_proc, f"/asset/locations/{blda_id}")
+    assert st == 200 and "Block A" in html_blda and "Computer Lab 1" in html_blda and "Main Campus" in html_blda
+    assert_strict_csp_html(html_blda, f"/asset/locations/{blda_id}", hdr_ld)
+    assert_redirect(request(am_proc, "/asset/locations", {
+        "_csrf": csrf(html_blda), "action": "deactivate", "id": blda_id, "return": f"/asset/locations/{blda_id}",
+    }), f"/asset/locations/{blda_id}")
+    _, _, html_blda_flash = request(am_proc, f"/asset/locations/{blda_id}")
+    assert "active sub-location" in html_blda_flash
+
+    # Tree, flat table, and cards views + real inventory stock card on /asset/locations.
+    for vpath in ("/asset/locations", "/asset/locations?view=table", "/asset/locations?view=cards"):
+        st_v, hdr_v, html_v = request(am_proc, vpath)
+        assert st_v == 200 and "Main Campus" in html_v and "Room 101" in html_v
+        assert_strict_csp_html(html_v, vpath, hdr_v)
+
+    # Subtree vs direct scope & assets/inventory/movements tabs on Block A.
+    st, hdr_a, html_la = request(am_proc, f"/asset/locations/{blda_id}?tab=assets")
+    assert st == 200 and "AST-" in html_la
+    assert_strict_csp_html(html_la, f"/asset/locations/{blda_id}?tab=assets", hdr_a)
+    st, _, html_la_dir = request(am_proc, f"/asset/locations/{blda_id}?tab=assets&scope=direct")
+    assert st == 200 and "No fixed assets found" in html_la_dir
+    st, hdr_i, html_li = request(am_proc, f"/asset/locations/{blda_id}?tab=inventory")
+    assert st == 200 and "A4 Paper" in html_li
+    assert_strict_csp_html(html_li, f"/asset/locations/{blda_id}?tab=inventory", hdr_i)
+    st, hdr_m, html_lm = request(am_proc, f"/asset/locations/{blda_id}?tab=movements")
+    assert st == 200 and ("CST-" in html_lm or "RCV-" in html_lm)
+    assert_strict_csp_html(html_lm, f"/asset/locations/{blda_id}?tab=movements", hdr_m)
+
+    # 404 for unknown location & RBAC enforcement across roles.
+    st_404, _, _ = request(am_proc, "/asset/locations/999999")
+    assert st_404 == 404
+    for blocked_client, label in ((admin, "admin"), (staff, "staff")):
+        st_b, h_b, _ = request(blocked_client, f"/asset/locations/{blda_id}")
+        assert st_b == 403 and (h_b.get("X-Error-Code") or "").startswith("QIDUS-403-"), (label, st_b)
+
+    # inventory_manager: allowed overview/inventory/movements, blocked from assets tab & asset NBV on index.
+    st_im, _, html_im_idx = request(inv, "/asset/locations")
+    assert st_im == 200 and "Located net book value" not in html_im_idx and "Stocked inventory items" in html_im_idx
+    st_im, _, _ = request(inv, f"/asset/locations/{blda_id}?tab=inventory")
+    assert st_im == 200
+    st_im, _, _ = request(inv, f"/asset/locations/{blda_id}?tab=movements")
+    assert st_im == 200
+    st_im, h_im, _ = request(inv, f"/asset/locations/{blda_id}?tab=assets")
+    assert st_im == 403 and (h_im.get("X-Error-Code") or "").startswith("QIDUS-403-")
+
+    # procurement_officer: allowed overview/inventory, blocked from assets & movements tabs.
+    st_po, _, _ = request(proc, f"/asset/locations/{blda_id}?tab=inventory")
+    assert st_po == 200
+    for forbidden_tab in ("assets", "movements"):
+        st_po, h_po, _ = request(proc, f"/asset/locations/{blda_id}?tab={forbidden_tab}")
+        assert st_po == 403 and (h_po.get("X-Error-Code") or "").startswith("QIDUS-403-"), (forbidden_tab, st_po)
+
+    # Amharic rendering + strict CSP on /asset/locations and /asset/locations/{id}.
+    _, _, html_en_loc = request(am_proc, f"/asset/locations/{blda_id}")
+    assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_en_loc), "locale": "am", "next": f"/asset/locations/{blda_id}"}), f"/asset/locations/{blda_id}")
+    st_am, h_am, html_am_ld = request(am_proc, f"/asset/locations/{blda_id}")
+    assert st_am == 200 and '<html lang="am">' in html_am_ld and "ንዑስ ቦታዎች" in html_am_ld
+    assert_strict_csp_html(html_am_ld, f"/asset/locations/{blda_id} [am]", h_am)
+    st_am, h_am, html_am_li = request(am_proc, "/asset/locations")
+    assert st_am == 200 and '<html lang="am">' in html_am_li and "መገኛ ቦታዎች" in html_am_li
+    assert_strict_csp_html(html_am_li, "/asset/locations [am]", h_am)
+    assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_am_li), "locale": "en", "next": "/asset/locations"}), "/asset/locations")
+
     # Self-reset invalidates the Super Administrator's current session too.
     status, _, html = request(admin, "/admin/users")
     token = csrf(html)

@@ -59,14 +59,44 @@ final class InventoryCatalogRepository
         return (int) $this->pdo->lastInsertId();
     }
 
-    /** Reads shared active locations from asset_locations (PRD §5.5). @return list<array<string, mixed>> */
+    /** Reads shared active locations from asset_locations (PRD §5.5), enriched with hierarchy path. @return list<array<string, mixed>> */
     public function listActiveLocations(): array
     {
         $stmt = $this->pdo->query(
-            'SELECT id, code, name, location_type FROM asset_locations WHERE is_active = 1 ORDER BY name ASC'
+            'SELECT id, parent_id, code, name, location_type, is_active FROM asset_locations ORDER BY name ASC'
         );
-        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        return is_array($rows) ? $rows : [];
+        $all = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if (!is_array($all) || $all === []) {
+            return [];
+        }
+        $byId = [];
+        foreach ($all as $row) {
+            $byId[(int) $row['id']] = $row;
+        }
+        $out = [];
+        foreach ($all as $row) {
+            if ((int) $row['is_active'] !== 1) {
+                continue;
+            }
+            $parts = [(string) $row['name']];
+            $visited = [(int) $row['id'] => true];
+            $pid = $row['parent_id'] !== null ? (int) $row['parent_id'] : null;
+            while ($pid !== null && isset($byId[$pid]) && !isset($visited[$pid])) {
+                $visited[$pid] = true;
+                array_unshift($parts, (string) $byId[$pid]['name']);
+                $pid = $byId[$pid]['parent_id'] !== null ? (int) $byId[$pid]['parent_id'] : null;
+            }
+            $out[] = [
+                'id' => (int) $row['id'],
+                'parent_id' => $row['parent_id'] !== null ? (int) $row['parent_id'] : null,
+                'code' => (string) $row['code'],
+                'name' => (string) $row['name'],
+                'path' => implode(' / ', $parts),
+                'location_type' => $row['location_type'] !== null ? (string) $row['location_type'] : null,
+            ];
+        }
+        usort($out, static fn (array $a, array $b): int => strcasecmp((string) $a['path'], (string) $b['path']));
+        return $out;
     }
 
     public function locationExistsActive(int $id): bool

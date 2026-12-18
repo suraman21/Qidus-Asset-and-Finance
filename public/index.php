@@ -523,6 +523,7 @@ if ($installed) {
             '/app/Platform/Calendar/EthiopianDate.php',
             '/app/Platform/Calendar/EthiopianCalendar.php',
             '/app/Platform/Money/EtbMoney.php',
+            '/app/Platform/Units/UnitCatalog.php',
             '/app/Platform/Numbering/SequenceNumberGenerator.php',
             '/app/Platform/Identification/QrCodeRenderer.php',
             '/app/Platform/Export/CsvExporter.php',
@@ -530,8 +531,10 @@ if ($installed) {
             '/app/Modules/Assets/Application/DTOs/AssetDashboardSnapshot.php',
             '/app/Modules/Assets/Domain/AssetStatusWorkflow.php',
             '/app/Modules/Assets/Domain/AssetValidationException.php',
+            '/app/Modules/Assets/Domain/LocationHierarchy.php',
             '/app/Modules/Assets/Infrastructure/Repositories/AssetCategoryRepository.php',
             '/app/Modules/Assets/Infrastructure/Repositories/AssetLocationRepository.php',
+            '/app/Modules/Assets/Infrastructure/Persistence/LocationDetailReadModel.php',
             '/app/Modules/Assets/Domain/MaintenanceWorkflow.php',
             '/app/Modules/Assets/Infrastructure/Repositories/AssetRepository.php',
             '/app/Modules/Assets/Infrastructure/Repositories/AssetCustodyRepository.php',
@@ -547,6 +550,7 @@ if ($installed) {
             '/app/Modules/Assets/Presentation/Web/AssetRegisterController.php',
             '/app/Modules/Assets/Presentation/Web/AssetDetailController.php',
             '/app/Modules/Assets/Presentation/Web/AssetDirectoryController.php',
+            '/app/Modules/Assets/Presentation/Web/AssetLocationDetailController.php',
             '/app/Modules/Assets/Presentation/Web/AssetCustodyController.php',
             '/app/Modules/Assets/Presentation/Web/AssetMaintenanceController.php',
             '/app/Modules/Assets/Presentation/Web/AssetApprovalController.php',
@@ -557,6 +561,7 @@ if ($installed) {
         $ctx = new \App\Modules\Assets\Presentation\Web\AssetWorkspaceContext($pdo, $sessions, $guard, $authorizer);
         $categories = new \App\Modules\Assets\Infrastructure\Repositories\AssetCategoryRepository($pdo);
         $locations = new \App\Modules\Assets\Infrastructure\Repositories\AssetLocationRepository($pdo);
+        $locationDetail = new \App\Modules\Assets\Infrastructure\Persistence\LocationDetailReadModel($pdo);
         $assets = new \App\Modules\Assets\Infrastructure\Repositories\AssetRepository($pdo);
         $custodyRepo = new \App\Modules\Assets\Infrastructure\Repositories\AssetCustodyRepository($pdo);
         $maintenanceRepo = new \App\Modules\Assets\Infrastructure\Repositories\AssetMaintenanceRepository($pdo);
@@ -589,6 +594,12 @@ if ($installed) {
                 $categories,
                 new \App\Modules\Assets\Application\UseCases\ManageLocationsAndCategoriesUseCase($locations, $categories, $businessAudit),
                 $sequences,
+                $locationDetail,
+            ),
+            'location_detail' => new \App\Modules\Assets\Presentation\Web\AssetLocationDetailController(
+                $ctx,
+                $locations,
+                $locationDetail,
             ),
             'custody' => new \App\Modules\Assets\Presentation\Web\AssetCustodyController(
                 $ctx,
@@ -623,6 +634,7 @@ if ($installed) {
 
     $app->get('/asset/locations', static fn($req, $res) => $loadAssetCore()['directory']->locationsIndex($req, $res));
     $app->post('/asset/locations', static fn($req, $res) => $loadAssetCore()['directory']->locationsSubmit($req, $res));
+    $app->get('/asset/locations/{id:[0-9]+}', static fn($req, $res, $args) => $loadAssetCore()['location_detail']->show($req, $res, $args));
     $app->get('/asset/categories', static fn($req, $res) => $loadAssetCore()['directory']->categoriesIndex($req, $res));
     $app->post('/asset/categories', static fn($req, $res) => $loadAssetCore()['directory']->categoriesSubmit($req, $res));
     $app->get('/asset/numbering', static fn($req, $res) => $loadAssetCore()['directory']->numberingIndex($req, $res));
@@ -734,6 +746,7 @@ if ($installed) {
             '/app/Platform/Audit/BusinessAuditWriter.php',
             '/app/Modules/Assets/Domain/AssetStatusWorkflow.php',
             '/app/Modules/Assets/Domain/AssetValidationException.php',
+            '/app/Modules/Assets/Domain/LocationHierarchy.php',
             '/app/Modules/Assets/Infrastructure/Repositories/AssetCategoryRepository.php',
             '/app/Modules/Assets/Infrastructure/Repositories/AssetLocationRepository.php',
             '/app/Modules/Assets/Application/UseCases/RegisterAssetsUseCase.php',
