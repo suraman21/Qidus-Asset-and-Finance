@@ -385,6 +385,7 @@ $showApprovalsLink = (bool) ($canViewApprovals ?? true);
                             <th><?= $te('assets.cust_col_date') ?></th>
                             <th><?= $te('assets.field_condition') ?></th>
                             <th><?= $te('assets.cust_col_ack') ?></th>
+                            <?php if (!empty($canViewCustody)): ?><th><?= $te('common.actions') ?></th><?php endif; ?>
                         </tr>
                     </thead>
                     <tbody>
@@ -395,7 +396,13 @@ $showApprovalsLink = (bool) ($canViewApprovals ?? true);
                             $toP = $cr['to_custodian_name'] ?? $cr['to_location_name'] ?? $t('common.unassigned');
                             ?>
                             <tr>
-                                <td><span class="ap-code"><?= $e($cr['reference_code']) ?></span></td>
+                                <td>
+                                    <?php if (!empty($canViewCustody)): ?>
+                                        <a class="ap-code-link" href="/asset/custody/<?= (int) $cr['id'] ?>/certificate"><span class="ap-code"><?= $e($cr['reference_code']) ?></span></a>
+                                    <?php else: ?>
+                                        <span class="ap-code"><?= $e($cr['reference_code']) ?></span>
+                                    <?php endif; ?>
+                                </td>
                                 <td><span class="ap-pill ap-pill-<?= $cTone ?>"><?= $e($lookup('assets.cust_type_', (string) $cr['action_type'])) ?></span></td>
                                 <td>
                                     <?= $e($fromP) ?> → <strong><?= $e($toP) ?></strong>
@@ -404,6 +411,9 @@ $showApprovalsLink = (bool) ($canViewApprovals ?? true);
                                 <td><?= $e(EthiopianCalendar::formatStoredDate((string) $cr['handover_date_ec'])) ?></td>
                                 <td><?= $e($lookup('assets.cond_', (string) $cr['condition_label'])) ?></td>
                                 <td><?= !empty($cr['acknowledged_by']) ? $e($cr['acknowledged_by']) : $te('assets.cust_ack_pending') ?></td>
+                                <?php if (!empty($canViewCustody)): ?>
+                                    <td><a class="ap-btn-sm" href="/asset/custody/<?= (int) $cr['id'] ?>/certificate"><?= $te('assets.cust_btn_certificate') ?></a></td>
+                                <?php endif; ?>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

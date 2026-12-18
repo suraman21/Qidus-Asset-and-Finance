@@ -144,6 +144,7 @@ final class SequenceNumberGenerator
      *     next_code: string,
      *     last_issued_code: ?string,
      *     last_issued_at: ?string,
+     *     updated_at: ?string,
      *     label: string,
      *     module: string,
      *     description: string
@@ -152,7 +153,7 @@ final class SequenceNumberGenerator
     public function listAll(): array
     {
         $rows = $this->pdo->query(
-            'SELECT series_key, prefix, digits, next_number, last_issued_code, last_issued_at
+            'SELECT series_key, prefix, digits, next_number, last_issued_code, last_issued_at, updated_at
                FROM asset_sequences
               ORDER BY series_key ASC'
         )->fetchAll(PDO::FETCH_ASSOC);
@@ -176,6 +177,7 @@ final class SequenceNumberGenerator
                 'next_code' => self::formatCode($prefix, $digits, $next),
                 'last_issued_code' => $row['last_issued_code'] !== null ? (string) $row['last_issued_code'] : null,
                 'last_issued_at' => $row['last_issued_at'] !== null ? (string) $row['last_issued_at'] : null,
+                'updated_at' => $row['updated_at'] !== null ? (string) $row['updated_at'] : null,
                 'label' => $meta['label'],
                 'module' => $meta['module'],
                 'description' => $meta['description'],

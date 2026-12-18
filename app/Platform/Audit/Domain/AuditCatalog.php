@@ -40,6 +40,7 @@ final class AuditCatalog
             ['assets:maintenance', 'view'],
             ['assets:approvals', 'view'],
             ['assets:settings', 'view'],
+            ['assets:numbering', 'view'],
         ],
         'inventory' => [
             ['inventory:items', 'view'],
@@ -81,6 +82,7 @@ final class AuditCatalog
         'audit_log',
         'report',
         'setting',
+        'numbering_series',
     ];
 
     /** @var list<string> */

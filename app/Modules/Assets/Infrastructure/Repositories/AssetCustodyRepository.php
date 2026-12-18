@@ -151,6 +151,76 @@ final class AssetCustodyRepository
         return is_array($row) ? self::normalize($row) : null;
     }
 
+    /**
+     * Loads a completed custody record enriched with asset metadata, category, net book
+     * value, and any matching approved AST-03 custody approval request (A-08 certificate).
+     *
+     * @return ?array<string, mixed>
+     */
+    public function findForCertificate(int $id): ?array
+    {
+        if ($id < 1) {
+            return null;
+        }
+        $stmt = $this->pdo->prepare(
+            'SELECT
+                r.*,
+                a.asset_number, a.name AS asset_name, a.status AS asset_status,
+                a.serial_number AS asset_serial_number, a.brand AS asset_brand, a.model AS asset_model,
+                a.acquisition_cost_cents, a.accumulated_depreciation_cents, a.residual_value_cents,
+                c.code AS category_code, c.name AS category_name,
+                fl.code AS from_location_code, fl.name AS from_location_name,
+                tl.code AS to_location_code, tl.name AS to_location_name
+               FROM asset_custody_records r
+               JOIN assets a ON a.id = r.asset_id
+          LEFT JOIN asset_categories c ON c.id = a.category_id
+          LEFT JOIN asset_locations fl ON fl.id = r.from_location_id
+          LEFT JOIN asset_locations tl ON tl.id = r.to_location_id
+              WHERE r.id = :id
+              LIMIT 1'
+        );
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row)) {
+            return null;
+        }
+
+        $record = self::normalize($row);
+        $record['asset_serial_number'] = $row['asset_serial_number'] !== null ? (string) $row['asset_serial_number'] : null;
+        $record['asset_brand'] = $row['asset_brand'] !== null ? (string) $row['asset_brand'] : null;
+        $record['asset_model'] = $row['asset_model'] !== null ? (string) $row['asset_model'] : null;
+        $record['category_code'] = $row['category_code'] !== null ? (string) $row['category_code'] : null;
+        $record['category_name'] = $row['category_name'] !== null ? (string) $row['category_name'] : null;
+
+        $acq = $row['acquisition_cost_cents'] !== null ? (int) $row['acquisition_cost_cents'] : null;
+        $acc = $row['accumulated_depreciation_cents'] !== null ? (int) $row['accumulated_depreciation_cents'] : 0;
+        $record['acquisition_cost_cents'] = $acq;
+        $record['net_book_value_cents'] = $acq !== null ? max(0, $acq - $acc) : null;
+
+        $reqStmt = $this->pdo->prepare(
+            "SELECT id, reference_code, requested_by_name, submitted_at, decided_by_name, decided_at, decision_note
+               FROM asset_requests
+              WHERE request_type = 'custody'
+                AND reference_code = :ref
+                AND status = 'approved'
+              ORDER BY id DESC
+              LIMIT 1"
+        );
+        $reqStmt->execute([':ref' => (string) $record['reference_code']]);
+        $approval = $reqStmt->fetch(PDO::FETCH_ASSOC);
+        $record['approval'] = is_array($approval) ? [
+            'id' => (int) $approval['id'],
+            'reference_code' => (string) $approval['reference_code'],
+            'requested_by_name' => $approval['requested_by_name'] !== null ? (string) $approval['requested_by_name'] : null,
+            'submitted_at' => $approval['submitted_at'] !== null ? (string) $approval['submitted_at'] : null,
+            'decided_by_name' => $approval['decided_by_name'] !== null ? (string) $approval['decided_by_name'] : null,
+            'decided_at' => $approval['decided_at'] !== null ? (string) $approval['decided_at'] : null,
+            'decision_note' => $approval['decision_note'] !== null ? (string) $approval['decision_note'] : null,
+        ] : null;
+
+        return $record;
+    }
+
     /** @return list<array<string, mixed>> */
     public function findByAsset(int $assetId): array
     {

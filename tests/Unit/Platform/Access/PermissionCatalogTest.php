@@ -83,7 +83,7 @@ final class PermissionCatalogTest extends TestCase
         self::assertContains(['procurement:requests', 'approve'], PermissionCatalog::defaultPoliciesForRole('department_head'));
         self::assertContains(['procurement:requests', 'edit'], PermissionCatalog::defaultPoliciesForRole('storekeeper'));
         self::assertNotContains(['procurement:orders', 'create'], PermissionCatalog::defaultPoliciesForRole('storekeeper'));
-        self::assertCount(76, PermissionCatalog::defaultPoliciesForRole('asset_manager'));
+        self::assertCount(77, PermissionCatalog::defaultPoliciesForRole('asset_manager'));
 
         $v190 = PermissionCatalog::v190DocumentPoliciesByRole();
         self::assertSame(17, array_sum(array_map('count', $v190)));
@@ -112,6 +112,15 @@ final class PermissionCatalogTest extends TestCase
         self::assertArrayNotHasKey('finance_manager', $v1100);
         self::assertArrayNotHasKey('storekeeper', $v1100);
         self::assertArrayNotHasKey('procurement_officer', $v1100);
+
+        $v1110 = PermissionCatalog::v1110NumberingPoliciesByRole();
+        self::assertSame(1, array_sum(array_map('count', $v1110)));
+        self::assertSame([['assets:numbering', 'edit']], $v1110['asset_manager']);
+        self::assertArrayNotHasKey('auditor', $v1110);
+        self::assertArrayNotHasKey('procurement_officer', $v1110);
+        self::assertArrayNotHasKey('super_admin', $v1110);
+        self::assertArrayNotHasKey('org_admin', $v1110);
+        self::assertArrayNotHasKey('finance_manager', $v1110);
     }
 
     public function testAssetManagerPoliciesMatchUpgraderConstant(): void
@@ -125,7 +134,7 @@ final class PermissionCatalogTest extends TestCase
 
     public function testNeedsUpgradeCoversAllPriorVersionsIncluding160(): void
     {
-        foreach (['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0'] as $old) {
+        foreach (['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0'] as $old) {
             self::assertTrue(PlatformPolicyUpgrader::needsUpgrade($old), "{$old} must need upgrade");
         }
         self::assertFalse(PlatformPolicyUpgrader::needsUpgrade(PlatformPolicyUpgrader::CURRENT_SCHEMA_VERSION));

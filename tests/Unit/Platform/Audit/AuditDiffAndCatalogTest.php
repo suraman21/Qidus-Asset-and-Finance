@@ -138,6 +138,8 @@ final class AuditDiffAndCatalogTest extends TestCase
         self::assertSame('/asset/documents', AuditCatalog::entityUrl('document', 12, $all));
         self::assertNull(AuditCatalog::entityUrl('audit_log', 1, $all));
         self::assertNull(AuditCatalog::entityUrl('unknown_entity', 1, $all));
+        self::assertTrue(AuditCatalog::isValidEntityType('numbering_series'));
+        self::assertSame(['assets'], AuditCatalog::allowedModules(static fn (string $r, string $a): bool => $r === 'assets:numbering' && $a === 'view'));
     }
 
     public function testParsesEthiopianDateRangesInAddisAbabaTimezoneAndValidates(): void

@@ -11,6 +11,8 @@ use App\Modules\Assets\Infrastructure\Persistence\LocationDetailReadModel;
 use App\Modules\Assets\Infrastructure\Repositories\AssetCategoryRepository;
 use App\Modules\Assets\Infrastructure\Repositories\AssetLocationRepository;
 use App\Platform\I18n\Translator;
+use App\Platform\Numbering\ManageNumberingSeriesUseCase;
+use App\Platform\Numbering\NumberingValidationException;
 use App\Platform\Numbering\SequenceNumberGenerator;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -37,6 +39,7 @@ final class AssetDirectoryController
         private readonly ManageLocationsAndCategoriesUseCase $useCase,
         private readonly SequenceNumberGenerator $sequences,
         private readonly ?LocationDetailReadModel $locationDetail = null,
+        private readonly ?ManageNumberingSeriesUseCase $numberingUseCase = null,
     ) {
     }
 
@@ -203,7 +206,110 @@ final class AssetDirectoryController
     public function numberingIndex(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
         $actor = $this->ctx->requireAccess('assets:numbering', 'view');
-        $series = $this->sequences->listAll();
+        $q = $request->getQueryParams();
+        $search = trim((string) ($q['q'] ?? ''));
+        $moduleFilter = trim((string) ($q['module'] ?? ''));
+
+        return $this->renderNumbering($response, $actor, $search, $moduleFilter, [], [], 200);
+    }
+
+    public function numberingSubmit(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
+    {
+        $actor = $this->ctx->requireAccess('assets:numbering', 'edit');
+        $body = $request->getParsedBody();
+        $body = is_array($body) ? $body : [];
+        $search = trim((string) ($body['filter_q'] ?? ''));
+        $moduleFilter = trim((string) ($body['filter_module'] ?? ''));
+        $returnUrl = '/asset/numbering' . AssetWorkspaceContext::queryString([
+            'q' => $search !== '' ? $search : null,
+            'module' => $moduleFilter !== '' ? $moduleFilter : null,
+        ]);
+
+        if (!$this->ctx->validCsrf($body['_csrf'] ?? null)) {
+            $this->ctx->flash('danger', Translator::text('assets.flash_dir_csrf'));
+            return $this->ctx->redirect($response, $returnUrl);
+        }
+
+        if ($this->numberingUseCase === null) {
+            $this->ctx->flash('danger', Translator::text('assets.num_flash_unavailable'));
+            return $this->ctx->redirect($response, $returnUrl);
+        }
+
+        try {
+            $res = $this->numberingUseCase->saveBatch($body, $actor['id'], $actor['display_name']);
+            if ($res['updated'] === 0) {
+                $this->ctx->flash('info', Translator::text('assets.num_flash_unchanged'));
+            } else {
+                $this->ctx->flash('ok', Translator::text('assets.num_flash_saved', ['count' => $res['updated']]));
+            }
+            return $this->ctx->redirect($response, $returnUrl);
+        } catch (NumberingValidationException $e) {
+            $submitted = is_array($body['series'] ?? null) ? $body['series'] : [];
+            return $this->renderNumbering($response, $actor, $search, $moduleFilter, $e->errors(), $submitted, 422);
+        }
+    }
+
+    /**
+     * @param array{id:int, display_name:string} $actor
+     * @param array<string, string> $errors
+     * @param array<string, mixed> $submittedSeries
+     */
+    private function renderNumbering(
+        ResponseInterface $response,
+        array $actor,
+        string $search,
+        string $moduleFilter,
+        array $errors,
+        array $submittedSeries,
+        int $status,
+    ): ResponseInterface {
+        $allSeries = $this->sequences->listAll();
+        $modules = ['Fixed Assets', 'Inventory', 'Procurement', 'Shared Platform'];
+        if (!in_array($moduleFilter, $modules, true)) {
+            $moduleFilter = '';
+        }
+
+        $issuedSeriesCount = 0;
+        $totalIssuedCount = 0;
+        $lastUpdatedAt = null;
+        $filtered = [];
+        $needle = mb_strtolower($search, 'UTF-8');
+
+        foreach ($allSeries as $row) {
+            $locked = ManageNumberingSeriesUseCase::isPrefixLocked($row);
+            $row['prefix_locked'] = $locked;
+            if ($row['last_issued_code'] !== null) {
+                $issuedSeriesCount++;
+            }
+            if ((int) $row['next_number'] > 1) {
+                $totalIssuedCount += ((int) $row['next_number'] - 1);
+            }
+            $upd = $row['updated_at'] ?? null;
+            if (is_string($upd) && $upd !== '' && ($lastUpdatedAt === null || $upd > $lastUpdatedAt)) {
+                $lastUpdatedAt = $upd;
+            }
+
+            if ($moduleFilter !== '' && (string) $row['module'] !== $moduleFilter) {
+                continue;
+            }
+            if ($needle !== '') {
+                $key = (string) $row['series_key'];
+                $lblKey = 'assets.series_' . $key . '_label';
+                $trLabel = Translator::text($lblKey);
+                $hay = mb_strtolower(
+                    $key . ' ' . $row['prefix'] . ' ' . $row['label'] . ' ' . ($trLabel !== $lblKey ? $trLabel : ''),
+                    'UTF-8',
+                );
+                if (!str_contains($hay, $needle)) {
+                    continue;
+                }
+            }
+            $filtered[] = $row;
+        }
+
+        $canEdit = $this->numberingUseCase !== null && $this->ctx->allows($actor['id'], 'assets:numbering', 'edit');
+        $canAudit = $this->ctx->allows($actor['id'], 'assets:audit', 'view');
+        $canSettings = $this->ctx->allows($actor['id'], 'assets:settings', 'view');
 
         return $this->ctx->renderView(
             $response,
@@ -213,11 +319,26 @@ final class AssetDirectoryController
             Translator::text('assets.num_title'),
             Translator::text('assets.num_desc'),
             [
-                ['label' => Translator::text('common.brand_name'), 'href' => '/asset/dashboard'],
-                ['label' => Translator::text('assets.group_workspace'), 'href' => null],
+                ['label' => Translator::text('common.brand_name'), 'href' => $this->ctx->allows($actor['id'], 'assets:dashboard', 'view') ? '/asset/dashboard' : null],
+                ['label' => Translator::text('assets.nav_settings'), 'href' => $canSettings ? '/asset/settings' : null],
                 ['label' => Translator::text('assets.nav_numbering'), 'href' => null],
             ],
-            ['series' => $series],
+            [
+                'series' => $filtered,
+                'totalSeries' => count($allSeries),
+                'issuedSeriesCount' => $issuedSeriesCount,
+                'totalIssuedCount' => $totalIssuedCount,
+                'lastUpdatedAt' => $lastUpdatedAt,
+                'modules' => $modules,
+                'search' => $search,
+                'moduleFilter' => $moduleFilter,
+                'canEdit' => $canEdit,
+                'canAudit' => $canAudit,
+                'canSettings' => $canSettings,
+                'errors' => $errors,
+                'submittedSeries' => $submittedSeries,
+            ],
+            $status,
         );
     }
 

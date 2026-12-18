@@ -19,7 +19,7 @@ use Throwable;
  */
 final class PlatformPolicyUpgrader
 {
-    public const string CURRENT_SCHEMA_VERSION = '1.10.0';
+    public const string CURRENT_SCHEMA_VERSION = '1.11.0';
     public const string ASSET_MANAGER_ROLE = 'asset_manager';
     public const string ASSET_MANAGER_DESCRIPTION = 'Asset & Inventory department manager — dedicated Asset workspace only (no Finance or System Administration access)';
     public const string ASSETS_DASHBOARD_RESOURCE = 'assets:dashboard';
@@ -86,6 +86,7 @@ final class PlatformPolicyUpgrader
         ['assets:approvals', 'reject'],
         ['assets:approvals', 'cancel'],
         ['assets:numbering', 'view'],
+        ['assets:numbering', 'edit'],
         ['inventory:items', 'view'],
         ['inventory:items', 'create'],
         ['inventory:items', 'edit'],
@@ -135,7 +136,7 @@ final class PlatformPolicyUpgrader
         ['assets:settings', 'edit'],
     ];
 
-    private const array UPGRADEABLE_VERSIONS = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0'];
+    private const array UPGRADEABLE_VERSIONS = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0'];
     private const string LOCK_NAME = 'qidus_identity_upgrade';
 
     public static function needsUpgrade(?string $schemaVersion): bool
@@ -242,6 +243,10 @@ final class PlatformPolicyUpgrader
 
             if (in_array($version, ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0'], true)) {
                 $policiesAdded += self::applyV1100SettingsExpansion($pdo);
+            }
+
+            if (in_array($version, ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0', '1.10.0'], true)) {
+                $policiesAdded += self::applyV1110NumberingExpansion($pdo);
             }
 
             $update = $pdo->prepare('UPDATE installation_state SET schema_version = :version WHERE id = 1');
@@ -540,7 +545,7 @@ final class PlatformPolicyUpgrader
                     continue;
                 }
                 foreach (PermissionCatalog::defaultPoliciesForRole($roleName) as [$resource, $action]) {
-                    if (str_starts_with($resource, 'inventory:') || str_starts_with($resource, 'procurement:') || str_starts_with($resource, 'documents:') || $resource === 'assets:settings') {
+                    if (str_starts_with($resource, 'inventory:') || str_starts_with($resource, 'procurement:') || str_starts_with($resource, 'documents:') || $resource === 'assets:settings' || ($resource === 'assets:numbering' && $action === 'edit')) {
                         continue;
                     }
                     $policiesAdded += self::insertPolicyIfRoleExists($pdo, $roleName, $resource, $action);
@@ -649,6 +654,22 @@ final class PlatformPolicyUpgrader
     {
         $policiesAdded = 0;
         foreach (PermissionCatalog::v1100SettingsPoliciesByRole() as $roleName => $policies) {
+            foreach ($policies as [$resource, $action]) {
+                $policiesAdded += self::insertPolicyIfRoleExists($pdo, $roleName, $resource, $action);
+            }
+        }
+        return $policiesAdded;
+    }
+
+    /**
+     * Seeds least-privilege assets:numbering:edit Casbin policy (v1.11.0, asset_manager only)
+     * without touching existing policies. Never grants business permissions to super_admin,
+     * org_admin, or planned Finance roles.
+     */
+    public static function applyV1110NumberingExpansion(PDO $pdo): int
+    {
+        $policiesAdded = 0;
+        foreach (PermissionCatalog::v1110NumberingPoliciesByRole() as $roleName => $policies) {
             foreach ($policies as [$resource, $action]) {
                 $policiesAdded += self::insertPolicyIfRoleExists($pdo, $roleName, $resource, $action);
             }

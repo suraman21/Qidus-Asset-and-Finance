@@ -97,6 +97,7 @@ return [
     'etype_document' => 'ሰነድ',
     'etype_audit_log' => 'የኦዲት መላክ',
     'etype_setting' => 'የክፍል ቅንብር',
+    'etype_numbering_series' => 'የቁጥር ተከታታይ',
     'etype_report' => 'የሪፖርት መላክ',
 
     'evt_register' => 'የተመዘገበ',
