@@ -1,6 +1,6 @@
 # RBAC Roles & Permission Matrix (Schema v1.7.0)
 
-This document records the authoritative role catalog, permission boundaries, and default Casbin policies implemented in `App\Platform\Access\PermissionCatalog` and seeded by `PlatformPolicyUpgrader` / migrations `20261217000006_expand_rbac_roles_and_permissions.php`, `20261217000007_create_inventory_module.php`, and `20261217000008_create_procurement_module.php`.
+This document records the authoritative role catalog, permission boundaries, and default Casbin policies implemented in `App\Platform\Access\PermissionCatalog` and seeded by `PlatformPolicyUpgrader` / migrations `20261217000006_expand_rbac_roles_and_permissions.php`, `20261217000007_create_inventory_module.php`, and `20261217000009_create_procurement_module.php`.
 
 ## 1. Core Authorization Invariants
 
