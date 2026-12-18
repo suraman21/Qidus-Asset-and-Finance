@@ -74,6 +74,10 @@ final class AssetWorkspaceContext
         $invMovements = $this->allows($actorId, 'inventory:movements', 'view');
         $invAdjustments = $this->allows($actorId, 'inventory:adjustments', 'view');
         $invStocktakes = $this->allows($actorId, 'inventory:stocktakes', 'view');
+        $procRequests = $this->allows($actorId, 'procurement:requests', 'view');
+        $procOrders = $this->allows($actorId, 'procurement:orders', 'view');
+        $procReceipts = $this->allows($actorId, 'procurement:receipts', 'view');
+        $procSuppliers = $this->allows($actorId, 'procurement:suppliers', 'view');
         return [
             'dashboard' => $this->allows($actorId, 'assets:dashboard', 'view'),
             'register' => $this->allows($actorId, 'assets:register', 'view'),
@@ -86,6 +90,11 @@ final class AssetWorkspaceContext
             'inventory_movements' => $invMovements,
             'inventory_adjustments' => $invAdjustments,
             'inventory_stocktakes' => $invStocktakes,
+            'procurement' => $procRequests || $procOrders || $procReceipts || $procSuppliers,
+            'procurement_requests' => $procRequests,
+            'procurement_orders' => $procOrders,
+            'procurement_receipts' => $procReceipts,
+            'procurement_suppliers' => $procSuppliers,
             'locations' => $this->allows($actorId, 'assets:locations', 'view'),
             'approvals' => $this->allows($actorId, 'assets:approvals', 'view'),
             'numbering' => $this->allows($actorId, 'assets:numbering', 'view'),

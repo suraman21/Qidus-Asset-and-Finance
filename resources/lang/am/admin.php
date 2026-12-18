@@ -343,6 +343,10 @@ return [
     'perm_res_inventory_movements' => 'የክምችት እንቅስቃሴዎች',
     'perm_res_inventory_adjustments' => 'የክምችት ማስተካከያዎች',
     'perm_res_inventory_stocktakes' => 'አካላዊ ቆጠራዎች',
+  'perm_res_procurement_suppliers' => 'የግዥ አቅራቢዎች',
+  'perm_res_procurement_requests' => 'የግዥ ጥያቄዎች',
+  'perm_res_procurement_orders' => 'የግዥ ትዕዛዞች',
+  'perm_res_procurement_receipts' => 'የዕቃ መቀበያ ሰነዶች (GRN)',
 
     // Permission action labels
     'perm_act_view' => 'መመልከት',
@@ -363,5 +367,7 @@ return [
     'perm_act_issue' => 'ወጪ ማድረግ',
     'perm_act_return' => 'መመለስ መመዝገብ',
     'perm_act_count' => 'ቆጠራ ማስገባት',
+  'perm_act_close' => 'መዝጋት',
+  'perm_act_post' => 'የደረሱ ዕቃዎችን መመዝገብ',
     'perm_act_submit' => 'ለማጽደቅ ማቅረብ',
 ];

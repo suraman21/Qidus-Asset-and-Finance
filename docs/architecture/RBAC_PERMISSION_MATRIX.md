@@ -1,6 +1,6 @@
-# RBAC Roles & Permission Matrix (Schema v1.6.0)
+# RBAC Roles & Permission Matrix (Schema v1.7.0)
 
-This document records the authoritative role catalog, permission boundaries, and default Casbin policies implemented in `App\Platform\Access\PermissionCatalog` and seeded by `PlatformPolicyUpgrader` / migrations `20261217000006_expand_rbac_roles_and_permissions.php` and `20261217000007_create_inventory_module.php`.
+This document records the authoritative role catalog, permission boundaries, and default Casbin policies implemented in `App\Platform\Access\PermissionCatalog` and seeded by `PlatformPolicyUpgrader` / migrations `20261217000006_expand_rbac_roles_and_permissions.php`, `20261217000007_create_inventory_module.php`, and `20261217000008_create_procurement_module.php`.
 
 ## 1. Core Authorization Invariants
 
@@ -21,18 +21,18 @@ This document records the authoritative role catalog, permission boundaries, and
 | --- | --- | --- | --- |
 | `super_admin` | Technical (locked) | Active | `platform:system:overview:view`, `platform:identity:accounts:{view,create,update,deactivate,reset}`, `platform:identity:roles:{view,create,assign}` |
 | `org_admin` | Organization | Active | None (`0`, default-deny until explicitly granted) |
-| `asset_manager` | Business | Active | Full Fixed Assets (29) + Inventory & Consumables (21) operational set (50 policies; zero `platform:*`) |
-| `inventory_manager` | Business | Active | `assets:locations:view` + all 21 `inventory:*` policies (catalogue, movements, adjustments, stocktakes) |
-| `storekeeper` | Business | Active | Assets: `register:view`, `locations:view`, `custody:{view,create,acknowledge}`, `maintenance:{view,create}`. Inventory: `items:{view,create,edit}`, `movements:{view,receive,issue,return,acknowledge}`, `adjustments:{view,create}`, `stocktakes:{view,create,count,submit}` (cannot approve/reject/cancel or deactivate/export) |
-| `department_head` | Business | Active | Assets: `dashboard:view`, `register:view`, `custody:view`, `maintenance:{view,create,approve,cancel}`, `approvals:{view,approve,reject,cancel}`. Inventory: `items:view`, `movements:view`, `adjustments:{view,approve,reject,cancel}`, `stocktakes:{view,approve,cancel}` |
-| `department_staff` | Business | Active | `assets:register:view`, `assets:locations:view`, `assets:maintenance:{view,create}`, `inventory:items:view` |
-| `auditor` | Business | Active | Read-only across all implemented asset & inventory resources + `assets:register:export` + `inventory:items:export` + `assets:audit:view` (zero writes) |
-| `management_viewer` | Business | Active | Read-only across implemented asset dashboards/lists + `inventory:{items,movements,adjustments,stocktakes}:view` (zero writes) |
+| `asset_manager` | Business | Active | Full Fixed Assets (29) + Inventory & Consumables (21) + Procurement (21) operational set (71 policies; zero `platform:*`) |
+| `inventory_manager` | Business | Active | `assets:locations:view` + all 21 `inventory:*` policies + Procurement: `suppliers:view`, `requests:{view,create,edit,submit}`, `orders:view`, `receipts:{view,create,post}` (31 policies) |
+| `storekeeper` | Business | Active | Assets (7) + Inventory (14) + Procurement: `requests:{view,create,edit,submit}`, `orders:view`, `receipts:{view,create,post}` (29 policies; cannot approve/reject/cancel, issue POs, or manage suppliers) |
+| `department_head` | Business | Active | Assets (11) + Inventory (9) + Procurement: `requests:{view,create,edit,submit,approve,reject,return,cancel}`, `orders:view`, `receipts:view` (30 policies) |
+| `department_staff` | Business | Active | `assets:register:view`, `assets:locations:view`, `assets:maintenance:{view,create}`, `inventory:items:view`, `procurement:requests:{view,create,edit,submit}` (9 policies) |
+| `auditor` | Business | Active | Read-only across all implemented asset, inventory & procurement resources + `assets:register:export` + `inventory:items:export` + `procurement:requests:export` + `assets:audit:view` (20 policies; zero writes) |
+| `management_viewer` | Business | Active | Read-only across implemented asset dashboards/lists + `inventory:*:view` + `procurement:{suppliers,requests,orders,receipts}:view` (15 policies; zero writes) |
 | `finance_manager` | Business | Planned | None (`0`, default-deny until Finance module ships) |
 | `finance_officer` | Business | Planned | None (`0`, default-deny) |
 | `cashier` | Business | Planned | None (`0`, default-deny) |
 | `finance_approver` | Business | Planned | None (`0`, default-deny) |
-| `procurement_officer` | Business | Planned | None (`0`, default-deny until Procurement module ships) |
+| `procurement_officer` | Business | Active | Read references (`assets:{locations,categories,numbering}:view`, `inventory:items:view`) + `procurement:suppliers:{view,create,edit,deactivate}`, `requests:{view,create,edit,submit,cancel,export}`, `orders:{view,create,edit,cancel,close}`, `receipts:{view,create,post}` (22 policies; cannot approve/reject/return purchase requests) |
 
 ## 3. Granular Action Splits (v1.4.0 → v1.5.0)
 
@@ -46,4 +46,11 @@ This document records the authoritative role catalog, permission boundaries, and
 - `inventory:movements` → `view`, `receive`, `issue`, `return`, `acknowledge`
 - `inventory:adjustments` → `view`, `create`, `approve`, `reject`, `cancel` (requesters may cancel their own pending adjustment when they hold `view`; self-approval is audited with `self_approved: true`)
 - `inventory:stocktakes` → `view`, `create`, `count`, `submit`, `approve`, `cancel`
+
+## 5. Procurement Resources (v1.6.0 → v1.7.0, PRD §5.4, OD-15 PO Required)
+
+- `procurement:suppliers` → `view`, `create`, `edit`, `deactivate`
+- `procurement:requests` → `view`, `create`, `edit`, `submit`, `approve`, `reject`, `return`, `cancel`, `export` (draft/returned edits are scoped to the requester, buyer, or approver; submissions mirror into `asset_requests` and keep `/asset/approvals` synchronized; self-approval is audited with `self_approved: true`)
+- `procurement:orders` → `view`, `create`, `edit`, `cancel`, `close` (PO issuance requires an approved PR; `edit` updates the nullable Finance reference & payment status; cancelling is blocked once any GRN exists)
+- `procurement:receipts` → `view`, `create`, `post` (`post` posts accepted GRN lines directly into Fixed Assets or Inventory with row-level `FOR UPDATE` idempotency)
 

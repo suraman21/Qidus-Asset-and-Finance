@@ -92,8 +92,8 @@ final class PermissionCatalog
         ],
         'procurement_officer' => [
             'scope' => 'business',
-            'status' => 'planned',
-            'description' => 'Coordinates purchase requests, suppliers, ordering, and receiving (default-deny until Procurement module ships)',
+            'status' => 'active',
+            'description' => 'Coordinates suppliers, purchase requests, quotations, purchase orders, and goods receiving',
         ],
     ];
 
@@ -188,6 +188,28 @@ final class PermissionCatalog
             'label_key' => 'admin.perm_res_inventory_stocktakes',
             'actions' => ['view', 'create', 'count', 'submit', 'approve', 'cancel'],
         ],
+
+        // Procurement (Business — PRD §5.4)
+        'procurement:suppliers' => [
+            'domain' => 'business',
+            'label_key' => 'admin.perm_res_procurement_suppliers',
+            'actions' => ['view', 'create', 'edit', 'deactivate'],
+        ],
+        'procurement:requests' => [
+            'domain' => 'business',
+            'label_key' => 'admin.perm_res_procurement_requests',
+            'actions' => ['view', 'create', 'edit', 'submit', 'approve', 'reject', 'return', 'cancel', 'export'],
+        ],
+        'procurement:orders' => [
+            'domain' => 'business',
+            'label_key' => 'admin.perm_res_procurement_orders',
+            'actions' => ['view', 'create', 'edit', 'cancel', 'close'],
+        ],
+        'procurement:receipts' => [
+            'domain' => 'business',
+            'label_key' => 'admin.perm_res_procurement_receipts',
+            'actions' => ['view', 'create', 'post'],
+        ],
     ];
 
     /**
@@ -259,6 +281,27 @@ final class PermissionCatalog
             ['inventory:stocktakes', 'submit'],
             ['inventory:stocktakes', 'approve'],
             ['inventory:stocktakes', 'cancel'],
+            ['procurement:suppliers', 'view'],
+            ['procurement:suppliers', 'create'],
+            ['procurement:suppliers', 'edit'],
+            ['procurement:suppliers', 'deactivate'],
+            ['procurement:requests', 'view'],
+            ['procurement:requests', 'create'],
+            ['procurement:requests', 'edit'],
+            ['procurement:requests', 'submit'],
+            ['procurement:requests', 'approve'],
+            ['procurement:requests', 'reject'],
+            ['procurement:requests', 'return'],
+            ['procurement:requests', 'cancel'],
+            ['procurement:requests', 'export'],
+            ['procurement:orders', 'view'],
+            ['procurement:orders', 'create'],
+            ['procurement:orders', 'edit'],
+            ['procurement:orders', 'cancel'],
+            ['procurement:orders', 'close'],
+            ['procurement:receipts', 'view'],
+            ['procurement:receipts', 'create'],
+            ['procurement:receipts', 'post'],
         ],
         'inventory_manager' => [
             ['assets:locations', 'view'],
@@ -283,6 +326,15 @@ final class PermissionCatalog
             ['inventory:stocktakes', 'submit'],
             ['inventory:stocktakes', 'approve'],
             ['inventory:stocktakes', 'cancel'],
+            ['procurement:suppliers', 'view'],
+            ['procurement:requests', 'view'],
+            ['procurement:requests', 'create'],
+            ['procurement:requests', 'edit'],
+            ['procurement:requests', 'submit'],
+            ['procurement:orders', 'view'],
+            ['procurement:receipts', 'view'],
+            ['procurement:receipts', 'create'],
+            ['procurement:receipts', 'post'],
         ],
         'storekeeper' => [
             ['assets:register', 'view'],
@@ -306,6 +358,14 @@ final class PermissionCatalog
             ['inventory:stocktakes', 'create'],
             ['inventory:stocktakes', 'count'],
             ['inventory:stocktakes', 'submit'],
+            ['procurement:requests', 'view'],
+            ['procurement:requests', 'create'],
+            ['procurement:requests', 'edit'],
+            ['procurement:requests', 'submit'],
+            ['procurement:orders', 'view'],
+            ['procurement:receipts', 'view'],
+            ['procurement:receipts', 'create'],
+            ['procurement:receipts', 'post'],
         ],
         'department_head' => [
             ['assets:dashboard', 'view'],
@@ -328,6 +388,16 @@ final class PermissionCatalog
             ['inventory:stocktakes', 'view'],
             ['inventory:stocktakes', 'approve'],
             ['inventory:stocktakes', 'cancel'],
+            ['procurement:requests', 'view'],
+            ['procurement:requests', 'create'],
+            ['procurement:requests', 'edit'],
+            ['procurement:requests', 'submit'],
+            ['procurement:requests', 'approve'],
+            ['procurement:requests', 'reject'],
+            ['procurement:requests', 'return'],
+            ['procurement:requests', 'cancel'],
+            ['procurement:orders', 'view'],
+            ['procurement:receipts', 'view'],
         ],
         'department_staff' => [
             ['assets:register', 'view'],
@@ -335,6 +405,10 @@ final class PermissionCatalog
             ['assets:maintenance', 'view'],
             ['assets:maintenance', 'create'],
             ['inventory:items', 'view'],
+            ['procurement:requests', 'view'],
+            ['procurement:requests', 'create'],
+            ['procurement:requests', 'edit'],
+            ['procurement:requests', 'submit'],
         ],
         'auditor' => [
             ['assets:dashboard', 'view'],
@@ -352,6 +426,11 @@ final class PermissionCatalog
             ['inventory:movements', 'view'],
             ['inventory:adjustments', 'view'],
             ['inventory:stocktakes', 'view'],
+            ['procurement:suppliers', 'view'],
+            ['procurement:requests', 'view'],
+            ['procurement:requests', 'export'],
+            ['procurement:orders', 'view'],
+            ['procurement:receipts', 'view'],
         ],
         'management_viewer' => [
             ['assets:dashboard', 'view'],
@@ -365,12 +444,39 @@ final class PermissionCatalog
             ['inventory:movements', 'view'],
             ['inventory:adjustments', 'view'],
             ['inventory:stocktakes', 'view'],
+            ['procurement:suppliers', 'view'],
+            ['procurement:requests', 'view'],
+            ['procurement:orders', 'view'],
+            ['procurement:receipts', 'view'],
         ],
         'finance_manager' => [],
         'finance_officer' => [],
         'cashier' => [],
         'finance_approver' => [],
-        'procurement_officer' => [],
+        'procurement_officer' => [
+            ['assets:locations', 'view'],
+            ['assets:categories', 'view'],
+            ['assets:numbering', 'view'],
+            ['inventory:items', 'view'],
+            ['procurement:suppliers', 'view'],
+            ['procurement:suppliers', 'create'],
+            ['procurement:suppliers', 'edit'],
+            ['procurement:suppliers', 'deactivate'],
+            ['procurement:requests', 'view'],
+            ['procurement:requests', 'create'],
+            ['procurement:requests', 'edit'],
+            ['procurement:requests', 'submit'],
+            ['procurement:requests', 'cancel'],
+            ['procurement:requests', 'export'],
+            ['procurement:orders', 'view'],
+            ['procurement:orders', 'create'],
+            ['procurement:orders', 'edit'],
+            ['procurement:orders', 'cancel'],
+            ['procurement:orders', 'close'],
+            ['procurement:receipts', 'view'],
+            ['procurement:receipts', 'create'],
+            ['procurement:receipts', 'post'],
+        ],
     ];
 
     /** @return list<string> */
@@ -439,12 +545,35 @@ final class PermissionCatalog
     {
         $out = [];
         foreach (self::DEFAULT_POLICIES as $role => $policies) {
+            if ($role === 'procurement_officer') {
+                continue;
+            }
             $inv = array_values(array_filter(
                 $policies,
                 static fn (array $pair): bool => str_starts_with($pair[0], 'inventory:'),
             ));
             if ($inv !== []) {
                 $out[$role] = $inv;
+            }
+        }
+        return $out;
+    }
+
+    /** @return array<string, list<array{0:string, 1:string}>> */
+    public static function v170ProcurementPoliciesByRole(): array
+    {
+        $out = [];
+        foreach (self::DEFAULT_POLICIES as $role => $policies) {
+            if ($role === 'procurement_officer') {
+                $out[$role] = $policies;
+                continue;
+            }
+            $proc = array_values(array_filter(
+                $policies,
+                static fn (array $pair): bool => str_starts_with($pair[0], 'procurement:'),
+            ));
+            if ($proc !== []) {
+                $out[$role] = $proc;
             }
         }
         return $out;

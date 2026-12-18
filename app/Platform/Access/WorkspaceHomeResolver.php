@@ -16,17 +16,22 @@ final class WorkspaceHomeResolver
     public const ROLES_RESOURCE = 'platform:identity:roles';
     public const ASSETS_DASHBOARD_RESOURCE = 'assets:dashboard';
 
-    /** @var list<array{resource:string, path:string, label:string}> */
+    /** @var list<array{resource:string, action?:string, path:string, label:string}> */
     private const HOME_CANDIDATES = [
         ['resource' => self::OVERVIEW_RESOURCE, 'path' => '/admin/overview', 'label' => 'Go to system overview'],
         ['resource' => self::ACCOUNTS_RESOURCE, 'path' => '/admin/users', 'label' => 'Go to user accounts'],
         ['resource' => self::ROLES_RESOURCE, 'path' => '/admin/roles', 'label' => 'Go to roles & permissions'],
         ['resource' => 'assets:dashboard', 'path' => '/asset/dashboard', 'label' => 'Go to asset dashboard'],
         ['resource' => 'assets:register', 'path' => '/asset/register', 'label' => 'Go to asset register'],
+        ['resource' => 'procurement:orders', 'action' => 'create', 'path' => '/asset/procurement', 'label' => 'Go to procurement'],
         ['resource' => 'inventory:items', 'path' => '/asset/inventory', 'label' => 'Go to inventory & consumables'],
         ['resource' => 'inventory:movements', 'path' => '/asset/inventory/movements', 'label' => 'Go to stock movements'],
         ['resource' => 'inventory:adjustments', 'path' => '/asset/inventory/adjustments', 'label' => 'Go to stock adjustments'],
         ['resource' => 'inventory:stocktakes', 'path' => '/asset/inventory/stocktakes', 'label' => 'Go to stocktakes'],
+        ['resource' => 'procurement:requests', 'path' => '/asset/procurement', 'label' => 'Go to procurement'],
+        ['resource' => 'procurement:orders', 'path' => '/asset/procurement/orders', 'label' => 'Go to purchase orders'],
+        ['resource' => 'procurement:receipts', 'path' => '/asset/procurement/receipts', 'label' => 'Go to goods receiving'],
+        ['resource' => 'procurement:suppliers', 'path' => '/asset/procurement/suppliers', 'label' => 'Go to suppliers'],
         ['resource' => 'assets:custody', 'path' => '/asset/custody', 'label' => 'Go to custody & transfers'],
         ['resource' => 'assets:maintenance', 'path' => '/asset/maintenance', 'label' => 'Go to maintenance & repairs'],
         ['resource' => 'assets:approvals', 'path' => '/asset/approvals', 'label' => 'Go to approvals'],
@@ -47,7 +52,7 @@ final class WorkspaceHomeResolver
     public static function resolvePath(callable $allows): string
     {
         foreach (self::HOME_CANDIDATES as $candidate) {
-            if ($allows($candidate['resource'], 'view')) {
+            if ($allows($candidate['resource'], $candidate['action'] ?? 'view')) {
                 return $candidate['path'];
             }
         }
@@ -76,7 +81,7 @@ final class WorkspaceHomeResolver
             if ($candidate['resource'] === self::ACCOUNTS_RESOURCE) {
                 continue;
             }
-            if ($allows($candidate['resource'], 'view')) {
+            if ($allows($candidate['resource'], $candidate['action'] ?? 'view')) {
                 return ['url' => $candidate['path'], 'label' => $candidate['label']];
             }
         }

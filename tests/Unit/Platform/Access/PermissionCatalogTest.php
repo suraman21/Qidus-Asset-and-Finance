@@ -42,16 +42,16 @@ final class PermissionCatalogTest extends TestCase
         }
     }
 
-    public function testPlannedFinanceProcurementAndOrgAdminStartDefaultDeny(): void
+    public function testPlannedFinanceAndOrgAdminStartDefaultDeny(): void
     {
-        foreach (['org_admin', 'finance_manager', 'finance_officer', 'cashier', 'finance_approver', 'procurement_officer'] as $role) {
+        foreach (['org_admin', 'finance_manager', 'finance_officer', 'cashier', 'finance_approver'] as $role) {
             self::assertSame([], PermissionCatalog::defaultPoliciesForRole($role), "{$role} must start default-deny");
         }
     }
 
     public function testReadOnlyRolesHoldZeroWriteActions(): void
     {
-        $writeActions = ['create', 'edit', 'update', 'deactivate', 'reset', 'assign', 'transition', 'dispose_request', 'acknowledge', 'approve', 'reject', 'cancel', 'receive', 'issue', 'return', 'count', 'submit'];
+        $writeActions = ['create', 'edit', 'update', 'deactivate', 'reset', 'assign', 'transition', 'dispose_request', 'acknowledge', 'approve', 'reject', 'cancel', 'receive', 'issue', 'return', 'count', 'submit', 'close', 'post'];
         foreach (['auditor', 'management_viewer'] as $role) {
             foreach (PermissionCatalog::defaultPoliciesForRole($role) as [$resource, $action]) {
                 self::assertNotContains($action, $writeActions, "{$role} must not hold write action {$resource}:{$action}");
@@ -59,10 +59,11 @@ final class PermissionCatalogTest extends TestCase
         }
     }
 
-    public function testInventoryManagerIsActiveAndStorekeeperCannotApprove(): void
+    public function testInventoryAndProcurementRolesAreActiveWithLeastPrivilege(): void
     {
         self::assertSame('active', PermissionCatalog::roleStatus('inventory_manager'));
-        self::assertCount(16, PermissionCatalog::RESOURCES);
+        self::assertSame('active', PermissionCatalog::roleStatus('procurement_officer'));
+        self::assertCount(20, PermissionCatalog::RESOURCES);
         self::assertContains(['inventory:adjustments', 'approve'], PermissionCatalog::defaultPoliciesForRole('inventory_manager'));
         self::assertContains(['inventory:stocktakes', 'approve'], PermissionCatalog::defaultPoliciesForRole('inventory_manager'));
         self::assertNotContains(['inventory:adjustments', 'approve'], PermissionCatalog::defaultPoliciesForRole('storekeeper'));
@@ -70,6 +71,18 @@ final class PermissionCatalogTest extends TestCase
         self::assertNotContains(['inventory:items', 'deactivate'], PermissionCatalog::defaultPoliciesForRole('storekeeper'));
         self::assertContains(['inventory:items', 'view'], PermissionCatalog::defaultPoliciesForRole('department_staff'));
         self::assertNotContains(['inventory:movements', 'issue'], PermissionCatalog::defaultPoliciesForRole('department_staff'));
+
+        $procOfficer = PermissionCatalog::defaultPoliciesForRole('procurement_officer');
+        self::assertCount(22, $procOfficer);
+        self::assertContains(['procurement:orders', 'create'], $procOfficer);
+        self::assertContains(['procurement:receipts', 'post'], $procOfficer);
+        self::assertNotContains(['procurement:requests', 'approve'], $procOfficer);
+        self::assertNotContains(['procurement:requests', 'reject'], $procOfficer);
+        self::assertNotContains(['procurement:requests', 'return'], $procOfficer);
+        self::assertContains(['procurement:requests', 'approve'], PermissionCatalog::defaultPoliciesForRole('department_head'));
+        self::assertContains(['procurement:requests', 'edit'], PermissionCatalog::defaultPoliciesForRole('storekeeper'));
+        self::assertNotContains(['procurement:orders', 'create'], PermissionCatalog::defaultPoliciesForRole('storekeeper'));
+        self::assertCount(71, PermissionCatalog::defaultPoliciesForRole('asset_manager'));
     }
 
     public function testAssetManagerPoliciesMatchUpgraderConstant(): void
@@ -81,9 +94,9 @@ final class PermissionCatalogTest extends TestCase
         self::assertSame($catalog, $upgrader);
     }
 
-    public function testNeedsUpgradeCoversAllPriorVersionsIncluding130(): void
+    public function testNeedsUpgradeCoversAllPriorVersionsIncluding160(): void
     {
-        foreach (['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0'] as $old) {
+        foreach (['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0'] as $old) {
             self::assertTrue(PlatformPolicyUpgrader::needsUpgrade($old), "{$old} must need upgrade");
         }
         self::assertFalse(PlatformPolicyUpgrader::needsUpgrade(PlatformPolicyUpgrader::CURRENT_SCHEMA_VERSION));

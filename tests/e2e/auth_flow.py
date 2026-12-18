@@ -726,6 +726,151 @@ def main():
     st, _, html_stk_done = request(inv, "/asset/inventory/stocktakes?id=1")
     assert st == 200 and "Posted" in html_stk_done and "ADJ-000002" in html_stk_done
 
+    # Procurement v1.7.0 (PRD §5.4 & §6.3, OD-15 PO required, AC-14):
+    # Provision procurement_officer and verify RBAC isolation, CSP, PR -> PO -> GRN -> posting -> close.
+    st, _, html_pu = request(admin, "/admin/users?panel=create")
+    assert st == 200
+    assert_redirect(request(admin, "/admin/users", {
+        "_csrf": csrf(html_pu), "action": "create",
+        "username": "procmgr_e2e", "display_name": "Procurement Lead",
+        "password": "Procurement Lead Passphrase 2026!", "password_confirmation": "Procurement Lead Passphrase 2026!",
+        "roles[]": "procurement_officer",
+    }), "/admin/users")
+
+    # super_admin stays strictly isolated from Procurement routes.
+    for proc_path in ("/asset/procurement", "/asset/procurement/orders", "/asset/procurement/receipts", "/asset/procurement/suppliers"):
+        st, _, _ = request(admin, proc_path)
+        assert st == 403, (proc_path, st)
+
+    # auditor can view & export CSV, cannot create purchase requests.
+    st, hdr_ap, html_ap = request(aud, "/asset/procurement")
+    assert st == 200 and 'href="/asset/procurement?panel=new"' not in html_ap
+    assert_strict_csp_html(html_ap, "/asset/procurement [aud]", hdr_ap)
+    st, hdr_pcsv, _ = request(aud, "/asset/procurement/export.csv")
+    assert st == 200 and "text/csv" in hdr_pcsv.get("Content-Type", "")
+    st, _, _ = request(aud, "/asset/procurement", {"_csrf": csrf(html_ap), "action": "create_request", "title": "Nope"})
+    assert st == 403
+
+    # procurement_officer lands directly on /asset/procurement (not /asset/inventory).
+    proc = client()
+    _, _, html_pl = request(proc, "/login")
+    assert_redirect(request(proc, "/login", {
+        "_csrf": csrf(html_pl), "username": "procmgr_e2e", "password": "Procurement Lead Passphrase 2026!",
+    }), "/asset/procurement")
+    st, hdr_pr, html_pr = request(proc, "/asset/procurement")
+    assert st == 200 and "Purchase Requests" in html_pr
+    assert_strict_csp_html(html_pr, "/asset/procurement", hdr_pr)
+
+    # Suppliers directory: add supplier SUP-000001.
+    st, hdr_sup, html_sup = request(proc, "/asset/procurement/suppliers?panel=new")
+    assert st == 200
+    assert_strict_csp_html(html_sup, "/asset/procurement/suppliers", hdr_sup)
+    assert_redirect(request(proc, "/asset/procurement/suppliers", {
+        "_csrf": csrf(html_sup), "action": "create_supplier",
+        "name": "Addis Office Supplies PLC", "tin_number": "0011223344", "phone": "+251911223344",
+    }), "/asset/procurement/suppliers")
+    st, _, html_sup_list = request(proc, "/asset/procurement/suppliers")
+    assert st == 200 and "SUP-000001" in html_sup_list and "Addis Office Supplies PLC" in html_sup_list
+
+    # Create PR #1 (datepicker CSP enabled on panel=new), add asset + inventory lines, add quotation, submit.
+    st, hdr_prn, html_prn = request(proc, "/asset/procurement?panel=new")
+    assert st == 200
+    assert_datepicker_csp_html(html_prn, hdr_prn, "/asset/procurement?panel=new")
+    assert_redirect(request(proc, "/asset/procurement", {
+        "_csrf": csrf(html_prn), "action": "create_request",
+        "title": "E2E Printer & Paper", "requesting_department": "Operations", "priority": "high",
+        "request_date_ec": "08/04/2019", "preferred_supplier_id": "1", "target_location_id": "1",
+        "reason": "Office printing expansion and paper replenishment.",
+    }), "/asset/procurement/requests/1")
+    st, hdr_prd, html_prd = request(proc, "/asset/procurement/requests/1")
+    assert st == 200 and "PR-000001" in html_prd
+    assert_strict_csp_html(html_prd, "/asset/procurement/requests/1", hdr_prd)
+    assert_redirect(request(proc, "/asset/procurement/requests/1", {
+        "_csrf": csrf(html_prd), "action": "add_line", "item_kind": "asset",
+        "asset_category_id": "1", "description": "LaserJet Pro Printer", "requested_qty": "1", "estimated_unit_cost": "18500.00",
+    }), "/asset/procurement/requests/1")
+    st, _, html_prd = request(proc, "/asset/procurement/requests/1")
+    assert_redirect(request(proc, "/asset/procurement/requests/1", {
+        "_csrf": csrf(html_prd), "action": "add_line", "item_kind": "inventory",
+        "inventory_item_id": "1", "requested_qty": "5", "estimated_unit_cost": "50.00",
+    }), "/asset/procurement/requests/1")
+    st, hdr_prq, html_prq = request(proc, "/asset/procurement/requests/1?panel=quotation")
+    assert st == 200
+    assert_datepicker_csp_html(html_prq, hdr_prq, "/asset/procurement/requests/1?panel=quotation")
+    assert_redirect(request(proc, "/asset/procurement/requests/1", {
+        "_csrf": csrf(html_prq), "action": "add_quotation", "supplier_id": "1",
+        "quotation_ref": "QT-E2E-01", "quote_date_ec": "08/04/2019", "total_amount": "18750.00",
+    }), "/asset/procurement/requests/1")
+    st, _, html_prd = request(proc, "/asset/procurement/requests/1")
+    assert_redirect(request(proc, "/asset/procurement/requests/1", {
+        "_csrf": csrf(html_prd), "action": "submit_request",
+    }), "/asset/procurement/requests/1")
+
+    # procurement_officer cannot approve PR (separation of duties).
+    st, _, html_prd_sub = request(proc, "/asset/procurement/requests/1")
+    assert st == 200 and "Submitted" in html_prd_sub
+    st, _, _ = request(proc, "/asset/procurement/requests/1", {
+        "_csrf": csrf(html_prd_sub), "action": "decide_request", "decision": "approve",
+    })
+    assert st == 403
+
+    # asset_manager approves PR #1; mirror shows it synced.
+    st, _, html_prd_am = request(asset, "/asset/procurement/requests/1")
+    assert st == 200
+    assert_redirect(request(asset, "/asset/procurement/requests/1", {
+        "_csrf": csrf(html_prd_am), "action": "decide_request", "decision": "approve", "decision_note": "Approved in E2E",
+    }), "/asset/procurement/requests/1")
+
+    # procurement_officer issues PO #1 against approved PR #1.
+    st, hdr_pon, html_pon = request(proc, "/asset/procurement/orders?panel=new&request_id=1")
+    assert st == 200 and "PR-000001" in html_pon
+    assert_datepicker_csp_html(html_pon, hdr_pon, "/asset/procurement/orders?panel=new&request_id=1")
+    assert_redirect(request(proc, "/asset/procurement/orders", {
+        "_csrf": csrf(html_pon), "action": "create_order", "request_id": "1",
+        "supplier_id": "1", "quotation_id": "1", "delivery_location_id": "1", "order_date_ec": "08/04/2019",
+        "tax_amount": "250.00",
+        "lines[1][qty]": "1", "lines[1][unit_cost]": "18500.00",
+        "lines[2][qty]": "5", "lines[2][unit_cost]": "50.00",
+    }), "/asset/procurement/orders/1")
+    st, hdr_pod, html_pod = request(proc, "/asset/procurement/orders/1")
+    assert st == 200 and "PO-000001" in html_pod and "19,000.00" in html_pod
+    assert_strict_csp_html(html_pod, "/asset/procurement/orders/1", hdr_pod)
+
+    # Record GRN #1 with auto_post=1 -> posts asset + adds 5 pcs to inventory item #1 (16 -> 21).
+    st, hdr_grn, html_grn = request(proc, "/asset/procurement/receipts?panel=new&order_id=1")
+    assert st == 200 and "PO-000001" in html_grn
+    assert_datepicker_csp_html(html_grn, hdr_grn, "/asset/procurement/receipts?panel=new&order_id=1")
+    assert_redirect(request(proc, "/asset/procurement/receipts", {
+        "_csrf": csrf(html_grn), "action": "create_receipt", "order_id": "1",
+        "location_id": "1", "received_date_ec": "09/04/2019", "delivery_note_ref": "DN-E2E-1", "auto_post": "1",
+        "lines[1][accepted_qty]": "1", "lines[1][condition_label]": "New",
+        "lines[2][accepted_qty]": "5", "lines[2][condition_label]": "New",
+    }), "/asset/procurement/receipts/1")
+    st, hdr_grnd, html_grnd = request(proc, "/asset/procurement/receipts/1")
+    assert st == 200 and "GRN-000001" in html_grnd and "Posted" in html_grnd and "LaserJet Pro Printer" in html_grnd
+    assert_strict_csp_html(html_grnd, "/asset/procurement/receipts/1", hdr_grnd)
+    st, _, html_inv_after = request(inv, "/asset/inventory/items/1")
+    assert st == 200 and "21" in html_inv_after
+
+    # Link Finance reference and close PO #1.
+    st, _, html_pod = request(proc, "/asset/procurement/orders/1")
+    assert_redirect(request(proc, "/asset/procurement/orders/1", {
+        "_csrf": csrf(html_pod), "action": "update_finance", "finance_reference": "PV-E2E-01", "payment_status": "paid",
+    }), "/asset/procurement/orders/1")
+    st, _, html_pod = request(proc, "/asset/procurement/orders/1")
+    assert_redirect(request(proc, "/asset/procurement/orders/1", {
+        "_csrf": csrf(html_pod), "action": "close_order",
+    }), "/asset/procurement/orders/1")
+    st, _, html_pod_done = request(proc, "/asset/procurement/orders/1")
+    assert st == 200 and "Closed" in html_pod_done and "PV-E2E-01" in html_pod_done
+
+    # Amharic rendering check on Procurement tabs (switch proc to am, verify, switch back).
+    assert_redirect(request(proc, "/locale", {"_csrf": csrf(html_pod_done), "locale": "am", "next": "/asset/procurement"}), "/asset/procurement")
+    st, hdr_pam, html_pam = request(proc, "/asset/procurement")
+    assert st == 200 and '<html lang="am">' in html_pam and "የግዥ ጥያቄዎች" in html_pam
+    assert_strict_csp_html(html_pam, "/asset/procurement [am]", hdr_pam)
+    assert_redirect(request(proc, "/locale", {"_csrf": csrf(html_pam), "locale": "en", "next": "/asset/procurement"}), "/asset/procurement")
+
     # Self-reset invalidates the Super Administrator's current session too.
     status, _, html = request(admin, "/admin/users")
     token = csrf(html)

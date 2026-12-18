@@ -135,10 +135,24 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
                         <span><?= $te('assets.nav_inventory') ?></span>
                     </a>
                     <?php endif; ?>
-                    <span class="ad-tree-link is-planned" aria-disabled="true">
+                    <?php if ($canNav('procurement')): ?>
+                    <?php
+                    $procHref = '/asset/procurement';
+                    if (!$canNav('procurement_requests')) {
+                        if ($canNav('procurement_orders')) {
+                            $procHref = '/asset/procurement/orders';
+                        } elseif ($canNav('procurement_receipts')) {
+                            $procHref = '/asset/procurement/receipts';
+                        } elseif ($canNav('procurement_suppliers')) {
+                            $procHref = '/asset/procurement/suppliers';
+                        }
+                    }
+                    $isProcActive = str_starts_with($activeNav, 'procurement');
+                    ?>
+                    <a class="ad-tree-link<?= $isProcActive ? ' is-active' : '' ?>" href="<?= $e($procHref) ?>"<?= $isProcActive ? ' aria-current="page"' : '' ?>>
                         <span><?= $te('assets.nav_procurement') ?></span>
-                        <small><?= $te('common.soon') ?></small>
-                    </span>
+                    </a>
+                    <?php endif; ?>
                     <?php if ($canNav('locations')): ?>
                     <a class="ad-tree-link<?= $activeNav === 'locations' ? ' is-active' : '' ?>" href="/asset/locations"<?= $activeNav === 'locations' ? ' aria-current="page"' : '' ?>>
                         <span><?= $te('assets.nav_locations') ?></span>

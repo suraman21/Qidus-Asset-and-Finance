@@ -72,6 +72,14 @@ final class AssetDashboardController
             'inventory_movements' => $this->authorizer->allows($actorId, 'inventory:movements', 'view'),
             'inventory_adjustments' => $this->authorizer->allows($actorId, 'inventory:adjustments', 'view'),
             'inventory_stocktakes' => $this->authorizer->allows($actorId, 'inventory:stocktakes', 'view'),
+            'procurement' => $this->authorizer->allows($actorId, 'procurement:requests', 'view')
+                || $this->authorizer->allows($actorId, 'procurement:orders', 'view')
+                || $this->authorizer->allows($actorId, 'procurement:receipts', 'view')
+                || $this->authorizer->allows($actorId, 'procurement:suppliers', 'view'),
+            'procurement_requests' => $this->authorizer->allows($actorId, 'procurement:requests', 'view'),
+            'procurement_orders' => $this->authorizer->allows($actorId, 'procurement:orders', 'view'),
+            'procurement_receipts' => $this->authorizer->allows($actorId, 'procurement:receipts', 'view'),
+            'procurement_suppliers' => $this->authorizer->allows($actorId, 'procurement:suppliers', 'view'),
             'locations' => $this->authorizer->allows($actorId, 'assets:locations', 'view'),
             'approvals' => $this->authorizer->allows($actorId, 'assets:approvals', 'view'),
             'numbering' => $this->authorizer->allows($actorId, 'assets:numbering', 'view'),
