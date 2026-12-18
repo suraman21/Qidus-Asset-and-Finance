@@ -1287,6 +1287,64 @@ a.ad-btn {
     }
 }
 
+/* Inventory module utilities (v1.6.0) */
+.ap-inv-tabs {
+    margin-bottom: 16px;
+}
+.ap-inv-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+}
+.ap-inv-grid-2 > .ap-card {
+    margin-bottom: 0;
+}
+.ap-inline-form {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+}
+.ap-input-qty {
+    width: 112px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.ap-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.ap-field-end {
+    display: flex;
+    align-items: flex-end;
+}
+.ap-border-top {
+    border-top: 1px solid var(--ad-line, #e2e8f0);
+}
+.ap-form-span-3 {
+    grid-column: 1 / -1;
+}
+.ap-muted {
+    color: var(--ad-muted, #64748b);
+    font-size: 12.5px;
+}
+.ap-code-link {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 600;
+    color: var(--ad-accent, #1d4ed8);
+    text-decoration: none;
+}
+.ap-code-link:hover {
+    text-decoration: underline;
+}
+@media (max-width: 960px) {
+    .ap-inv-grid-2 {
+        grid-template-columns: 1fr;
+    }
+}
+
 @media print {
     body.ap-label-page {
         background: #ffffff;

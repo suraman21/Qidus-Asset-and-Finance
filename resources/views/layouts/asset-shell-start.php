@@ -117,10 +117,24 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
                         <span><?= $te('assets.nav_maintenance') ?></span>
                     </a>
                     <?php endif; ?>
-                    <span class="ad-tree-link is-planned" aria-disabled="true">
+                    <?php if ($canNav('inventory')): ?>
+                    <?php
+                    $invHref = '/asset/inventory';
+                    if (!$canNav('inventory_items')) {
+                        if ($canNav('inventory_movements')) {
+                            $invHref = '/asset/inventory/movements';
+                        } elseif ($canNav('inventory_adjustments')) {
+                            $invHref = '/asset/inventory/adjustments';
+                        } elseif ($canNav('inventory_stocktakes')) {
+                            $invHref = '/asset/inventory/stocktakes';
+                        }
+                    }
+                    $isInvActive = str_starts_with($activeNav, 'inventory');
+                    ?>
+                    <a class="ad-tree-link<?= $isInvActive ? ' is-active' : '' ?>" href="<?= $e($invHref) ?>"<?= $isInvActive ? ' aria-current="page"' : '' ?>>
                         <span><?= $te('assets.nav_inventory') ?></span>
-                        <small><?= $te('common.soon') ?></small>
-                    </span>
+                    </a>
+                    <?php endif; ?>
                     <span class="ad-tree-link is-planned" aria-disabled="true">
                         <span><?= $te('assets.nav_procurement') ?></span>
                         <small><?= $te('common.soon') ?></small>

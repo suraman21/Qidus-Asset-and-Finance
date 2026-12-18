@@ -70,6 +70,10 @@ final class AssetWorkspaceContext
     /** @return array<string, bool> */
     public function navPermissions(int $actorId): array
     {
+        $invItems = $this->allows($actorId, 'inventory:items', 'view');
+        $invMovements = $this->allows($actorId, 'inventory:movements', 'view');
+        $invAdjustments = $this->allows($actorId, 'inventory:adjustments', 'view');
+        $invStocktakes = $this->allows($actorId, 'inventory:stocktakes', 'view');
         return [
             'dashboard' => $this->allows($actorId, 'assets:dashboard', 'view'),
             'register' => $this->allows($actorId, 'assets:register', 'view'),
@@ -77,6 +81,11 @@ final class AssetWorkspaceContext
             'categories' => $this->allows($actorId, 'assets:categories', 'view'),
             'custody' => $this->allows($actorId, 'assets:custody', 'view'),
             'maintenance' => $this->allows($actorId, 'assets:maintenance', 'view'),
+            'inventory' => $invItems || $invMovements || $invAdjustments || $invStocktakes,
+            'inventory_items' => $invItems,
+            'inventory_movements' => $invMovements,
+            'inventory_adjustments' => $invAdjustments,
+            'inventory_stocktakes' => $invStocktakes,
             'locations' => $this->allows($actorId, 'assets:locations', 'view'),
             'approvals' => $this->allows($actorId, 'assets:approvals', 'view'),
             'numbering' => $this->allows($actorId, 'assets:numbering', 'view'),

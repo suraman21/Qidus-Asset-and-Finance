@@ -169,6 +169,7 @@ final class InstallerController
         }
         require_once dirname(__DIR__, 3) . '/Access/PlatformPolicyUpgrader.php';
         PlatformPolicyUpgrader::ensureAssetSchema($this->pdo);
+        PlatformPolicyUpgrader::ensureInventorySchema($this->pdo);
     }
 
     private function isInstalled(): bool
