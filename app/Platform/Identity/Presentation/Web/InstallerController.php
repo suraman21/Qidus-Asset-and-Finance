@@ -174,6 +174,7 @@ final class InstallerController
         PlatformPolicyUpgrader::ensureDocumentsSchema($this->pdo);
         PlatformPolicyUpgrader::ensureSettingsSchema($this->pdo);
         PlatformPolicyUpgrader::ensureSearchSchema($this->pdo);
+        PlatformPolicyUpgrader::ensureJobsNotificationsSchema($this->pdo);
     }
 
     private function isInstalled(): bool
