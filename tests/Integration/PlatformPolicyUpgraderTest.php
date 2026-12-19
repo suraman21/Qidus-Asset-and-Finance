@@ -33,7 +33,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
         ]);
         $this->pdo->exec('SET FOREIGN_KEY_CHECKS=0');
         foreach ([
-            'search_documents', 'search_index_state',
+            'user_notifications', 'platform_jobs', 'search_documents', 'search_index_state',
             'platform_settings', 'documents',
             'procurement_receipt_lines', 'procurement_receipts',
             'procurement_order_lines', 'procurement_orders',
@@ -74,8 +74,8 @@ final class PlatformPolicyUpgraderTest extends TestCase
 
         $version = PlatformPolicyUpgrader::upgradeIfNeeded($this->pdo, '1.0.0');
 
-        self::assertSame('1.12.0', $version);
-        self::assertSame('1.12.0', $this->pdo->query('SELECT schema_version FROM installation_state WHERE id=1')->fetchColumn());
+        self::assertSame('1.13.0', $version);
+        self::assertSame('1.13.0', $this->pdo->query('SELECT schema_version FROM installation_state WHERE id=1')->fetchColumn());
 
         // All 14 built-in PRD §4.1 roles exist (+1 custom 'staff' fixture = 15).
         self::assertSame(14, (int) $this->pdo->query('SELECT COUNT(*) FROM roles WHERE is_system=1')->fetchColumn());
@@ -125,7 +125,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
         $meta = json_decode($audit, true, 512, JSON_THROW_ON_ERROR);
         self::assertSame([
             'from' => '1.0.0',
-            'to' => '1.12.0',
+            'to' => '1.13.0',
             'roles_added' => 13,
             'policies_added' => $expectedAssetInserts + $expectedOtherPolicies + 1,
         ], $meta);
@@ -137,7 +137,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
 
         $version = PlatformPolicyUpgrader::upgradeIfNeeded($this->pdo, '1.1.0');
 
-        self::assertSame('1.12.0', $version);
+        self::assertSame('1.13.0', $version);
         self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='super_admin' AND v1='platform:system:overview'")->fetchColumn());
         self::assertSame(count(PlatformPolicyUpgrader::ASSET_MANAGER_POLICIES), (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='asset_manager'")->fetchColumn());
     }
@@ -157,7 +157,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
 
         $version = PlatformPolicyUpgrader::upgradeIfNeeded($this->pdo, '1.2.0');
 
-        self::assertSame('1.12.0', $version);
+        self::assertSame('1.13.0', $version);
         $cols = $this->pdo->query("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'assets'")->fetchAll(PDO::FETCH_COLUMN);
         self::assertContains('brand', $cols);
         self::assertContains('supplier_name', $cols);
@@ -179,7 +179,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
 
         $version = PlatformPolicyUpgrader::upgradeIfNeeded($this->pdo, '1.3.0');
 
-        self::assertSame('1.12.0', $version);
+        self::assertSame('1.13.0', $version);
         self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='asset_manager' AND v1='assets:register' AND v2='export'")->fetchColumn());
         self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='asset_manager' AND v1='assets:audit' AND v2='view'")->fetchColumn());
         // custody (3) + maintenance (5) + approvals (4) = 12 (decide replaced by approve/reject/cancel).
@@ -199,7 +199,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
 
         $version = PlatformPolicyUpgrader::upgradeIfNeeded($this->pdo, '1.4.0');
 
-        self::assertSame('1.12.0', $version);
+        self::assertSame('1.13.0', $version);
         // asset_manager had decide revoked -> must NOT receive approve/reject/cancel, DOES receive audit:view + maintenance:{approve,cancel}.
         self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='asset_manager' AND v1='assets:approvals'")->fetchColumn());
         self::assertSame(1, (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='asset_manager' AND v1='assets:audit' AND v2='view'")->fetchColumn());
@@ -224,7 +224,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
 
         $version = PlatformPolicyUpgrader::upgradeIfNeeded($this->pdo, '1.5.0');
 
-        self::assertSame('1.12.0', $version);
+        self::assertSame('1.13.0', $version);
         self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='storekeeper' AND v1='assets:custody' AND v2='create'")->fetchColumn());
         self::assertSame(count(PermissionCatalog::defaultPoliciesForRole('inventory_manager')), (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='inventory_manager'")->fetchColumn());
         self::assertSame(count(PermissionCatalog::defaultPoliciesForRole('procurement_officer')), (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='procurement_officer'")->fetchColumn());
@@ -248,7 +248,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
 
         $version = PlatformPolicyUpgrader::upgradeIfNeeded($this->pdo, '1.6.0');
 
-        self::assertSame('1.12.0', $version);
+        self::assertSame('1.13.0', $version);
         self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='storekeeper' AND v1='inventory:items' AND v2='edit'")->fetchColumn());
         self::assertSame(25, (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='procurement_officer'")->fetchColumn());
         self::assertSame(21, (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='asset_manager' AND v1 LIKE 'procurement:%'")->fetchColumn());
@@ -260,7 +260,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
             512,
             JSON_THROW_ON_ERROR,
         );
-        self::assertSame(['from' => '1.6.0', 'to' => '1.12.0', 'roles_added' => 0, 'policies_added' => 107], $meta);
+        self::assertSame(['from' => '1.6.0', 'to' => '1.13.0', 'roles_added' => 0, 'policies_added' => 107], $meta);
     }
 
     public function testUpgradesVersion170To180AddsLocationHierarchyWithoutPolicyChanges(): void
@@ -281,7 +281,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
 
         $version = PlatformPolicyUpgrader::upgradeIfNeeded($this->pdo, '1.7.0');
 
-        self::assertSame('1.12.0', $version);
+        self::assertSame('1.13.0', $version);
         $cols = $this->pdo->query("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'asset_locations'")->fetchAll(PDO::FETCH_COLUMN);
         self::assertContains('parent_id', $cols);
         self::assertContains('parent_scope_id', $cols);
@@ -301,7 +301,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
             512,
             JSON_THROW_ON_ERROR,
         );
-        self::assertSame(['from' => '1.7.0', 'to' => '1.12.0', 'roles_added' => 0, 'policies_added' => 24], $meta);
+        self::assertSame(['from' => '1.7.0', 'to' => '1.13.0', 'roles_added' => 0, 'policies_added' => 24], $meta);
     }
 
     public function testUpgradesVersion180To190AddsDocumentsModuleWithoutRegrantingRevokedPolicies(): void
@@ -321,7 +321,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
 
         $version = PlatformPolicyUpgrader::upgradeIfNeeded($this->pdo, '1.8.0');
 
-        self::assertSame('1.12.0', $version);
+        self::assertSame('1.13.0', $version);
         self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM documents')->fetchColumn());
         self::assertSame(1, (int) $this->pdo->query("SELECT next_number FROM asset_sequences WHERE series_key='DOC'")->fetchColumn());
         self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='asset_manager' AND v1='assets:locations' AND v2='deactivate'")->fetchColumn());
@@ -335,7 +335,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
             512,
             JSON_THROW_ON_ERROR,
         );
-        self::assertSame(['from' => '1.8.0', 'to' => '1.12.0', 'roles_added' => 0, 'policies_added' => 24], $meta);
+        self::assertSame(['from' => '1.8.0', 'to' => '1.13.0', 'roles_added' => 0, 'policies_added' => 24], $meta);
     }
 
     public function testUpgradesVersion190To1100AddsSettingsTableAndPolicies(): void
@@ -349,7 +349,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
 
         $version = PlatformPolicyUpgrader::upgradeIfNeeded($this->pdo, '1.9.0');
 
-        self::assertSame('1.12.0', $version);
+        self::assertSame('1.13.0', $version);
         self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM platform_settings')->fetchColumn());
         self::assertSame(2, (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='asset_manager' AND v1='assets:settings'")->fetchColumn());
         self::assertSame(1, (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='auditor' AND v1='assets:settings'")->fetchColumn());
@@ -365,7 +365,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
             512,
             JSON_THROW_ON_ERROR,
         );
-        self::assertSame(['from' => '1.9.0', 'to' => '1.12.0', 'roles_added' => 0, 'policies_added' => 7], $meta);
+        self::assertSame(['from' => '1.9.0', 'to' => '1.13.0', 'roles_added' => 0, 'policies_added' => 7], $meta);
     }
 
 
@@ -378,7 +378,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
 
         $version = PlatformPolicyUpgrader::upgradeIfNeeded($this->pdo, '1.10.0');
 
-        self::assertSame('1.12.0', $version);
+        self::assertSame('1.13.0', $version);
         self::assertSame(1, (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='asset_manager' AND v1='assets:numbering' AND v2='edit'")->fetchColumn());
         self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='auditor' AND v1='assets:numbering' AND v2='edit'")->fetchColumn());
         self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='procurement_officer' AND v1='assets:numbering' AND v2='edit'")->fetchColumn());
@@ -391,7 +391,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
             512,
             JSON_THROW_ON_ERROR,
         );
-        self::assertSame(['from' => '1.10.0', 'to' => '1.12.0', 'roles_added' => 0, 'policies_added' => 1], $meta);
+        self::assertSame(['from' => '1.10.0', 'to' => '1.13.0', 'roles_added' => 0, 'policies_added' => 1], $meta);
     }
 
     public function testUpgradesVersion1110To1120CreatesSearchIndexTablesWithZeroNewPolicies(): void
@@ -403,7 +403,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
         $this->pdo->exec("UPDATE installation_state SET schema_version='1.11.0' WHERE id=1");
 
         $version = PlatformPolicyUpgrader::upgradeIfNeeded($this->pdo, '1.11.0');
-        self::assertSame('1.12.0', $version);
+        self::assertSame('1.13.0', $version);
         self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM search_documents')->fetchColumn());
         self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM search_index_state')->fetchColumn());
         self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='asset_manager' AND v1='assets:dashboard'")->fetchColumn());
@@ -413,7 +413,21 @@ final class PlatformPolicyUpgraderTest extends TestCase
             512,
             JSON_THROW_ON_ERROR,
         );
-        self::assertSame(['from' => '1.11.0', 'to' => '1.12.0', 'roles_added' => 0, 'policies_added' => 0], $meta);
+        self::assertSame(['from' => '1.11.0', 'to' => '1.13.0', 'roles_added' => 0, 'policies_added' => 0], $meta);
+    }
+
+    public function testUpgradesVersion1120To1130CreatesJobAndNotificationTables(): void
+    {
+        $this->pdo->exec("UPDATE installation_state SET schema_version='1.12.0' WHERE id=1");
+        $this->pdo->exec('DROP TABLE IF EXISTS user_notifications');
+        $this->pdo->exec('DROP TABLE IF EXISTS platform_jobs');
+
+        $version = PlatformPolicyUpgrader::upgradeIfNeeded($this->pdo, '1.12.0');
+
+        self::assertSame('1.13.0', $version);
+        self::assertSame('1.13.0', $this->pdo->query('SELECT schema_version FROM installation_state WHERE id=1')->fetchColumn());
+        self::assertSame(1, (int)$this->pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='platform_jobs'")->fetchColumn());
+        self::assertSame(1, (int)$this->pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='user_notifications'")->fetchColumn());
     }
 
     public function testDoesNotRegrantPolicyOnceSchemaIsAlready190(): void
@@ -421,9 +435,9 @@ final class PlatformPolicyUpgraderTest extends TestCase
         PlatformPolicyUpgrader::upgradeIfNeeded($this->pdo, '1.0.0');
         $this->pdo->exec("DELETE FROM casbin_rule WHERE ptype='p' AND v0='asset_manager' AND v1='assets:dashboard'");
 
-        $version = PlatformPolicyUpgrader::upgradeIfNeeded($this->pdo, '1.12.0');
+        $version = PlatformPolicyUpgrader::upgradeIfNeeded($this->pdo, '1.13.0');
 
-        self::assertSame('1.12.0', $version);
+        self::assertSame('1.13.0', $version);
         self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='asset_manager' AND v1='assets:dashboard'")->fetchColumn());
         self::assertSame(1, (int) $this->pdo->query("SELECT COUNT(*) FROM security_audit_events WHERE event_type='identity.schema.upgraded'")->fetchColumn());
     }
@@ -434,7 +448,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
 
         $version = PlatformPolicyUpgrader::upgradeIfNeeded($this->pdo, '1.0.0');
 
-        self::assertSame('1.12.0', $version);
+        self::assertSame('1.13.0', $version);
         self::assertSame(1, (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='super_admin' AND v1='platform:system:overview'")->fetchColumn());
         $meta = json_decode(
             (string) $this->pdo->query("SELECT metadata FROM security_audit_events WHERE event_type='identity.schema.upgraded'")->fetchColumn(),
@@ -458,7 +472,7 @@ final class PlatformPolicyUpgraderTest extends TestCase
         $version = PlatformPolicyUpgrader::upgradeIfNeeded($this->pdo, '1.0.0');
 
         // Assert upgrade when super_admin role is absent (1.0.0 -> 1.9.0).
-        self::assertSame('1.12.0', $version);
+        self::assertSame('1.13.0', $version);
         self::assertSame(0, (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v1='platform:system:overview'")->fetchColumn());
         self::assertSame(count(PlatformPolicyUpgrader::ASSET_MANAGER_POLICIES), (int) $this->pdo->query("SELECT COUNT(*) FROM casbin_rule WHERE ptype='p' AND v0='asset_manager'")->fetchColumn());
     }

@@ -1065,4 +1065,11 @@ return [
     'cert_rule_2' => 'The reference comes from the custody record CST number — issued once and never reused.',
     'cert_rule_3' => 'A custody movement never alters the asset number, acquisition cost, or depreciation.',
     'cert_rule_4' => 'Corrections never delete this certificate; record a subsequent transfer or return instead.',
+    'nav_notifications' => 'Notifications',
+    'notifications_title' => 'Notifications',
+    'notifications_unread' => ':count unread',
+    'notifications_empty' => 'You have no notifications yet.',
+    'notifications_new' => 'New',
+    'notifications_open' => 'Open',
+    'notifications_mark_read' => 'Mark as read',
 ];

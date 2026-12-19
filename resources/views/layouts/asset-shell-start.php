@@ -271,6 +271,7 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
                     <input type="search" name="q" value="<?= isset($searchBarQuery) && is_string($searchBarQuery) ? $e($searchBarQuery) : '' ?>" placeholder="<?= $te('assets.search_topbar_ph') ?>" aria-label="<?= $te('assets.search_assets_aria') ?>" maxlength="120">
                 </form>
                 <?php endif; ?>
+                <a class="ad-topbar-link" href="/asset/notifications"><?= $te('assets.nav_notifications') ?></a>
 
                 <div class="ad-period-chip" title="<?= $te('assets.period_chip_title') ?>">
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#calendar"></use></svg>
