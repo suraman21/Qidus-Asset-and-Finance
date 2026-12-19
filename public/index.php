@@ -1065,6 +1065,50 @@ if ($installed) {
 
     $app->get('/asset/settings', static fn($req, $res) => $loadSettingsCore()->index($req, $res));
     $app->post('/asset/settings', static fn($req, $res) => $loadSettingsCore()->submit($req, $res));
+
+    // Lazy-loader for shared Amharic-normalized Global Search (Track D PR #27, AC-16, AC-19).
+    $loadSearchCore = static function () use ($projectRoot, $pdo, $sessions, $guard, $authorizer): \App\Platform\Search\Presentation\Web\SearchController {
+        static $controller = null;
+        if ($controller instanceof \App\Platform\Search\Presentation\Web\SearchController) {
+            return $controller;
+        }
+        $files = [
+            '/app/Core/Security/AccessDeniedException.php',
+            '/app/Platform/Calendar/EthiopianDate.php',
+            '/app/Platform/Calendar/EthiopianCalendar.php',
+            '/app/Platform/Documents/Domain/DocumentCatalog.php',
+            '/app/Platform/Search/Domain/TextNormalizerInterface.php',
+            '/app/Platform/Search/Domain/SearchCatalog.php',
+            '/app/Platform/Search/Domain/SearchHit.php',
+            '/app/Platform/Search/Domain/SearchQuery.php',
+            '/app/Platform/Search/Domain/SearchResult.php',
+            '/app/Platform/Search/Domain/SearchEngineInterface.php',
+            '/app/Platform/Search/Domain/AmharicNormalizer.php',
+            '/app/Platform/Search/Domain/SearchHighlighter.php',
+            '/app/Platform/Search/Infrastructure/SearchSourceExtractor.php',
+            '/app/Platform/Search/Infrastructure/SearchIndexRepository.php',
+            '/app/Platform/Search/Infrastructure/MariaDbSearchEngine.php',
+            '/app/Platform/Search/Application/SearchIndexer.php',
+            '/app/Platform/Search/Application/GlobalSearchUseCase.php',
+            '/app/Platform/Search/Presentation/Web/SearchController.php',
+            '/app/Modules/Assets/Presentation/Web/AssetWorkspaceContext.php',
+        ];
+        foreach ($files as $rel) {
+            require_once $projectRoot . $rel;
+        }
+        $normalizer = new \App\Platform\Search\Domain\AmharicNormalizer();
+        $indexer = new \App\Platform\Search\Application\SearchIndexer(
+            new \App\Platform\Search\Infrastructure\SearchSourceExtractor($pdo),
+            new \App\Platform\Search\Infrastructure\SearchIndexRepository($pdo, $normalizer),
+        );
+        $engine = new \App\Platform\Search\Infrastructure\MariaDbSearchEngine($pdo);
+        $useCase = new \App\Platform\Search\Application\GlobalSearchUseCase($normalizer, $engine, $indexer);
+        $ctx = new \App\Modules\Assets\Presentation\Web\AssetWorkspaceContext($pdo, $sessions, $guard, $authorizer);
+        $controller = new \App\Platform\Search\Presentation\Web\SearchController($ctx, $useCase);
+        return $controller;
+    };
+
+    $app->get('/asset/search', static fn($req, $res) => $loadSearchCore()->index($req, $res));
 }
 
 $app->run();
