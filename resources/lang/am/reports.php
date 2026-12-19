@@ -7,7 +7,7 @@ return [
     'hub_desc' => 'በፈቃድ የተገደቡ የንብረት፣ የክምችት እና የግዥ ሪፖርቶች ከኢትዮጵያ ቀን ማጣሪያ፣ የህትመት ገጽ እና ደህንነቱ የተጠበቀ CSV ጋር።',
     'hub_subtitle' => 'በቋሚ ንብረቶች፣ ክምችት፣ ቦታዎች እና ግዥ ላይ ወቅታዊ የስራ ሪፖርቶችን ያዘጋጁ — በሚናዎ ፈቃድ የተገደበ።',
     'hub_kpi_aria' => 'የሪፖርቶች ማጠቃለያ',
-    'hub_footnote' => 'የCSV ማውረጃዎች እስከ :csv መስመሮችን በUTF-8 BOM እና ከፎርሙላ ጥበቃ ጋር ያካትታሉ። የህትመት ገጾች እስከ :print መስመሮችን ያሳያሉ እና ሙሉ የግዕዝ ፊደል ድጋፍ ጋር እንደ PDF ማስቀመጥ ያስችላሉ። እያንዳንዱ CSV እና ህትመት በኦዲት መዝገብ ውስጥ ይመዘገባል።',
+    'hub_footnote' => 'የCSV ማውረጃዎች እስከ :csv መስመሮችን በUTF-8 BOM እና ከፎርሙላ ጥበቃ ጋር ያካትታሉ። የህትመት ገጾች እስከ :print መስመሮችን ያሳያሉ፤ ቀጥታ PDF ማውረጃዎች Noto Sans Ethiopic ፊደልን ያካትታሉ፣ እያንዳንዱ ወጪ በኦዲት መዝገብ ይመዘገባል።',
 
     'kpi_available' => 'የሚገኙ ሪፖርቶች',
     'kpi_available_sub' => 'ለአሁኑ ሚናዎ የሚታዩ',
@@ -31,12 +31,14 @@ return [
     'btn_open' => 'ሪፖርት ክፈት',
     'btn_print' => 'አትም',
     'btn_print_pdf' => 'አትም / PDF',
+    'btn_download_pdf' => 'PDF አውርድ',
     'btn_csv' => 'CSV',
     'btn_export_csv' => 'CSV አውርድ',
     'btn_all_reports' => 'ሁሉም ሪፖርቶች',
     'btn_back_preview' => 'ወደ ቅድመ ዕይታ ተመለስ',
     'print_title' => 'ንጹህ የህትመት ገጽ ክፈት (እስከ :limit መስመሮች፤ እንደ PDF ማስቀመጥ ይቻላል)',
     'export_title' => 'እስከ :limit የሚዛመዱ መስመሮችን ደህንነቱ በተጠበቀ CSV ፋይል ያውርዱ',
+    'pdf_title' => 'እስከ :limit መስመሮችን የሚደግፍ የግዕዝ ፊደል PDF ያውርዱ',
 
     'meta_aria' => 'የሪፖርት ሜታዳታ',
     'totals_aria' => 'የሪፖርት ድምሮች',

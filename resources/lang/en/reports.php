@@ -7,7 +7,7 @@ return [
     'hub_desc' => 'Permission-scoped Asset, Inventory, and Procurement reports with Ethiopian date filters, print sheets, and formula-safe CSV exports.',
     'hub_subtitle' => 'Generate live operational reports across fixed assets, inventory, locations, and procurement — scoped strictly to your role permissions.',
     'hub_kpi_aria' => 'Reports catalog summary',
-    'hub_footnote' => 'CSV exports include up to :csv rows with UTF-8 BOM and formula-injection protection. Print views include up to :print rows and support browser Print / Save as PDF with full Ethiopic rendering. Every CSV download and print view is recorded in the append-only audit trail.',
+    'hub_footnote' => 'CSV exports include up to :csv rows with UTF-8 BOM and formula-injection protection. Print sheets include up to :print rows; direct PDF downloads embed Noto Sans Ethiopic, and each export is recorded in the append-only audit trail.',
 
     'kpi_available' => 'Available reports',
     'kpi_available_sub' => 'Visible for your current role',
@@ -31,12 +31,14 @@ return [
     'btn_open' => 'Open report',
     'btn_print' => 'Print',
     'btn_print_pdf' => 'Print / PDF',
+    'btn_download_pdf' => 'Download PDF',
     'btn_csv' => 'CSV',
     'btn_export_csv' => 'Export CSV',
     'btn_all_reports' => 'All reports',
     'btn_back_preview' => 'Back to preview',
     'print_title' => 'Open a clean printable sheet (up to :limit rows; supports Save as PDF)',
     'export_title' => 'Download up to :limit matching rows as a formula-safe CSV file',
+    'pdf_title' => 'Download an Ethiopic-capable PDF with up to :limit rows',
 
     'meta_aria' => 'Report metadata',
     'totals_aria' => 'Report totals',

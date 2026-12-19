@@ -5,6 +5,7 @@
   "license": "proprietary",
   "require": {
     "php": ">=8.5",
+    "ext-dom": "*",
     "ext-json": "*",
     "ext-mbstring": "*",
     "ext-pdo": "*",
@@ -13,6 +14,7 @@
     "brick/money": "^0.15",
     "casbin/casbin": "^4.0",
     "chillerlan/php-qrcode": "^6.0",
+    "dompdf/dompdf": "^3.1.6",
     "laminas/laminas-authentication": "^2.18",
     "melakudemeke/kenat-php": "^1.0",
     "monolog/monolog": "^3.0",
