@@ -1012,6 +1012,8 @@ if ($installed) {
             '/app/Platform/Money/EtbMoney.php',
             '/app/Platform/Units/UnitCatalog.php',
             '/app/Platform/Export/CsvExporter.php',
+            '/app/Platform/Pdf/Domain/PdfRendererInterface.php',
+            '/app/Platform/Pdf/Infrastructure/DompdfRenderer.php',
             '/app/Platform/Audit/BusinessAuditWriter.php',
             '/app/Platform/Audit/SecurityAuditWriter.php',
             '/app/Platform/Reports/Domain/ReportCatalog.php',
@@ -1028,13 +1030,14 @@ if ($installed) {
         $repo = new \App\Platform\Reports\Infrastructure\AssetReportRepository($pdo);
         $useCase = new \App\Platform\Reports\Application\RunAssetReportUseCase($repo);
         $businessAudit = new \App\Platform\Audit\BusinessAuditWriter($pdo);
-        $controller = new \App\Platform\Reports\Presentation\Web\ReportController($ctx, $repo, $useCase, $businessAudit, $audit, $loadSettingsRepo());
+        $controller = new \App\Platform\Reports\Presentation\Web\ReportController($ctx, $repo, $useCase, $businessAudit, $audit, $loadSettingsRepo(), new \App\Platform\Pdf\Infrastructure\DompdfRenderer($projectRoot));
         return $controller;
     };
 
     $app->get('/asset/reports', static fn($req, $res) => $loadReportsCore()->index($req, $res));
     $app->get('/asset/reports/{slug:[a-z0-9-]+}', static fn($req, $res, $args) => $loadReportsCore()->show($req, $res, $args));
     $app->get('/asset/reports/{slug:[a-z0-9-]+}/print', static fn($req, $res, $args) => $loadReportsCore()->printView($req, $res, $args));
+    $app->get('/asset/reports/{slug:[a-z0-9-]+}/pdf', static fn($req, $res, $args) => $loadReportsCore()->pdf($req, $res, $args));
     $app->get('/asset/reports/{slug:[a-z0-9-]+}/export', static fn($req, $res, $args) => $loadReportsCore()->export($req, $res, $args));
 
     // Lazy-loader for Asset & Inventory Department Settings (PRD §5.6, §7.2, AST-03).
