@@ -1109,6 +1109,31 @@ if ($installed) {
     };
 
     $app->get('/asset/search', static fn($req, $res) => $loadSearchCore()->index($req, $res));
+
+    $loadNotificationsCore = static function () use ($projectRoot, $pdo, $sessions, $guard, $authorizer): \App\Platform\Notifications\Presentation\Web\NotificationController {
+        static $controller = null;
+        if ($controller instanceof \App\Platform\Notifications\Presentation\Web\NotificationController) {
+            return $controller;
+        }
+        foreach ([
+            '/app/Core/Security/AccessDeniedException.php',
+            '/app/Platform/Calendar/EthiopianDate.php',
+            '/app/Platform/Calendar/EthiopianCalendar.php',
+            '/app/Modules/Assets/Presentation/Web/AssetWorkspaceContext.php',
+            '/app/Platform/Notifications/Infrastructure/NotificationRepository.php',
+            '/app/Platform/Notifications/Presentation/Web/NotificationController.php',
+        ] as $rel) {
+            require_once $projectRoot . $rel;
+        }
+        $context = new \App\Modules\Assets\Presentation\Web\AssetWorkspaceContext($pdo, $sessions, $guard, $authorizer);
+        $controller = new \App\Platform\Notifications\Presentation\Web\NotificationController(
+            $context,
+            new \App\Platform\Notifications\Infrastructure\NotificationRepository($pdo),
+        );
+        return $controller;
+    };
+    $app->get('/asset/notifications', static fn($req, $res) => $loadNotificationsCore()->index($req, $res));
+    $app->post('/asset/notifications/{id:[0-9]+}/read', static fn($req, $res, $args) => $loadNotificationsCore()->markRead($req, $res, $args));
 }
 
 $app->run();

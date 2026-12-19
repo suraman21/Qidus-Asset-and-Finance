@@ -1065,4 +1065,11 @@ return [
     'cert_rule_2' => 'ማጣቀሻው ከርክክብ መዝገቡ CST ቁጥር ይወሰዳል — አንድ ጊዜ ብቻ ይሰጣል፣ እንደገና አይውልም።',
     'cert_rule_3' => 'የርክክብ እንቅስቃሴ የንብረቱን ቁጥር፣ የግዥ ዋጋ ወይም የእርጅና ቅናሽ አይቀይርም።',
     'cert_rule_4' => 'ማስተካከያዎች ይህንን ሰርተፊኬት አይሰርዙም፤ ይልቁንም ቀጣይ ዝውውር ወይም መመለሻ ይመዝግቡ።',
+    'nav_notifications' => 'ማሳወቂያዎች',
+    'notifications_title' => 'ማሳወቂያዎች',
+    'notifications_unread' => ':count ያልተነበቡ',
+    'notifications_empty' => 'እስካሁን ማሳወቂያ የለዎትም።',
+    'notifications_new' => 'አዲስ',
+    'notifications_open' => 'ክፈት',
+    'notifications_mark_read' => 'እንደተነበበ ምልክት አድርግ',
 ];
