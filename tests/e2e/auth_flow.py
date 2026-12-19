@@ -1219,7 +1219,7 @@ def main():
 
     # Reports & Exports (/asset/reports, PRD §14).
     # Unauthenticated -> 303 /login; super_admin -> 403 (even on unknown slug).
-    for rpt_ep in ("/asset/reports", "/asset/reports/asset-register", "/asset/reports/asset-register/print", "/asset/reports/asset-register/export"):
+    for rpt_ep in ("/asset/reports", "/asset/reports/asset-register", "/asset/reports/asset-register/print", "/asset/reports/asset-register/export", "/asset/reports/asset-register/pdf"):
         st_ru, h_ru, _ = request(anon, rpt_ep)
         assert st_ru == 303 and h_ru.get("Location") == "/login", ("anon", rpt_ep, st_ru)
         st_rs, h_rs, _ = request(admin, rpt_ep)
@@ -1261,6 +1261,13 @@ def main():
     assert st_prn == 200 and "Fixed Asset Register &amp; Valuation" in html_prn and "AST-000001" in html_prn
     assert_strict_csp_html(html_prn, "/asset/reports/asset-register/print", h_prn)
 
+    # Direct PDF download uses the bundled Ethiopic font and is private/no-store.
+    st_pdf, h_pdf, body_pdf = raw_get(am_proc, "/asset/reports/asset-register/pdf")
+    assert st_pdf == 200 and "application/pdf" in (h_pdf.get("Content-Type") or "")
+    assert body_pdf.startswith(b"%PDF-") and b"/FontFile2" in body_pdf, "PDF must embed an Ethiopic TrueType font"
+    assert "qidus-asset-register-" in (h_pdf.get("Content-Disposition") or "") and ".pdf" in (h_pdf.get("Content-Disposition") or "")
+    assert "no-store" in (h_pdf.get("Cache-Control") or "") and (h_pdf.get("X-Content-Type-Options") or "").lower() == "nosniff"
+
     # CSV export includes UTF-8 BOM, headers, nosniff, no-store, and logs report.exported to business_audit_events.
     st_rx, h_rx, body_rx = request(aud, "/asset/reports/asset-register/export")
     assert st_rx == 200 and "text/csv" in (h_rx.get("Content-Type") or "")
@@ -1275,6 +1282,7 @@ def main():
     # Cross-module RBAC isolation on reports & exports.
     assert request(inv, "/asset/reports/inventory-stock/export")[0] == 200
     assert request(inv, "/asset/reports/asset-register")[0] == 403
+    assert request(inv, "/asset/reports/asset-register/pdf")[0] == 403
     assert request(inv, "/asset/reports/procurement-requests")[0] == 200
     assert request(inv, "/asset/reports/procurement-requests/export")[0] == 403
 
@@ -1287,6 +1295,7 @@ def main():
     assert request(stk, "/asset/reports/asset-register")[0] == 200
     assert request(stk, "/asset/reports/asset-register/print")[0] == 200
     assert request(stk, "/asset/reports/asset-register/export")[0] == 403
+    assert request(stk, "/asset/reports/asset-register/pdf")[0] == 403
     assert request(stk, "/asset/reports/inventory-stock/export")[0] == 403
 
     # Amharic locale on hub & print sheet, then restore EN.
@@ -1297,6 +1306,8 @@ def main():
     st_pam, h_pam, html_pam = request(am_proc, "/asset/reports/asset-register/print")
     assert st_pam == 200 and '<html lang="am">' in html_pam and "የቋሚ ንብረት መዝገብ እና ግምት" in html_pam
     assert_strict_csp_html(html_pam, "/asset/reports/asset-register/print [am]", h_pam)
+    st_pdf_am, h_pdf_am, body_pdf_am = raw_get(am_proc, "/asset/reports/asset-register/pdf")
+    assert st_pdf_am == 200 and body_pdf_am.startswith(b"%PDF-") and b"/FontFile2" in body_pdf_am
     assert_redirect(request(am_proc, "/locale", {"_csrf": csrf(html_ram), "locale": "en", "next": "/asset/reports"}), "/asset/reports")
 
     # --- PR #25: Department Settings (v1.10.0), AST-03 Transfer Approval & Unified Approvals ---

@@ -53,7 +53,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
-          extensions: mbstring, pdo_mysql
+          extensions: dom, mbstring, pdo_mysql
           coverage: none
           tools: composer:v2
 
@@ -147,7 +147,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
-          extensions: mbstring, pdo_mysql
+          extensions: dom, mbstring, pdo_mysql
           coverage: none
           tools: composer:v2
 

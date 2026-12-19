@@ -35,6 +35,7 @@ $has = static fn (string $k): bool => in_array($k, $fKeys, true);
 $qs = Ctx::queryString($queryParams);
 $printHref = '/asset/reports/' . $slug . '/print' . $qs;
 $exportHref = '/asset/reports/' . $slug . '/export' . $qs;
+$pdfHref = '/asset/reports/' . $slug . '/pdf' . $qs;
 $hasActive = $queryParams !== [];
 
 if ($has('date_range')) {
@@ -69,9 +70,13 @@ $firstErr = $result->firstError();
         <div class="ap-head-actions">
             <a class="ad-btn ad-btn-secondary" href="<?= $e($printHref) ?>" target="_blank" rel="noopener" title="<?= $te('reports.print_title', ['limit' => number_format($printLimit)]) ?>">
                 <svg aria-hidden="true"><use href="<?= $iconSprite ?>#printer"></use></svg>
-                <span><?= $te('reports.btn_print_pdf') ?></span>
+                <span><?= $te('reports.btn_print') ?></span>
             </a>
             <?php if ($canExport): ?>
+                <a class="ad-btn ad-btn-secondary" href="<?= $e($pdfHref) ?>" title="<?= $te('reports.pdf_title', ['limit' => number_format($printLimit)]) ?>">
+                    <svg aria-hidden="true"><use href="<?= $iconSprite ?>#download"></use></svg>
+                    <span><?= $te('reports.btn_download_pdf') ?></span>
+                </a>
                 <a class="ad-btn ad-btn-primary" href="<?= $e($exportHref) ?>" title="<?= $te('reports.export_title', ['limit' => number_format($exportLimit)]) ?>">
                     <svg aria-hidden="true"><use href="<?= $iconSprite ?>#download"></use></svg>
                     <span><?= $te('reports.btn_export_csv') ?></span>

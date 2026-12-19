@@ -11,6 +11,7 @@ use App\Platform\Audit\SecurityAuditWriter;
 use App\Platform\Calendar\EthiopianCalendar;
 use App\Platform\Export\CsvExporter;
 use App\Platform\I18n\Translator;
+use App\Platform\Pdf\Domain\PdfRendererInterface;
 use App\Platform\Reports\Application\RunAssetReportUseCase;
 use App\Platform\Reports\Domain\ReportCatalog;
 use App\Platform\Reports\Infrastructure\AssetReportRepository;
@@ -27,7 +28,7 @@ use Throwable;
  * Enforces per-report Casbin permissions (never exposes reports from unauthorized
  * modules or to Super Administrators), renders strict-CSP hub/preview/print views
  * (CSP_DATEPICKER only when a report uses Ethiopian date filters), and logs every
- * CSV export and print-view generation to both business and security audit trails.
+ * CSV, PDF, and print-view generation to both business and security audit trails.
  */
 final class ReportController
 {
@@ -38,6 +39,7 @@ final class ReportController
         private readonly BusinessAuditWriter $businessAudit,
         private readonly SecurityAuditWriter $securityAudit,
         private readonly ?PlatformSettingsRepository $settings = null,
+        private readonly ?PdfRendererInterface $pdfRenderer = null,
     ) {
     }
 
@@ -195,6 +197,57 @@ final class ReportController
     }
 
     /** @param array<string, string> $args */
+    public function pdf(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        [$actor, $def, , $caps] = $this->authorizeReport($request, $args, true);
+        if ($this->pdfRenderer === null) {
+            throw new \RuntimeException('PDF rendering is not configured.');
+        }
+        $query = $request->getQueryParams();
+        $options = $this->repository->listFilterOptions($def['filters']);
+        $parsed = $this->useCase->parseFilters($def, $query);
+        $slug = (string)$def['slug'];
+        if ($parsed['errors'] !== []) {
+            $this->ctx->flash('danger', (string)reset($parsed['errors']));
+            return $this->ctx->redirect($response, '/asset/reports/' . $slug);
+        }
+        $result = $this->useCase->run(
+            def: $def,
+            filters: $parsed['filters'],
+            errors: [],
+            options: $options,
+            page: 1,
+            perPage: AssetReportRepository::PRINT_MAX_ROWS,
+            exportLimit: AssetReportRepository::PRINT_MAX_ROWS,
+            includeCsv: false,
+            caps: $caps,
+        );
+        $this->logExport($actor, $def, 'pdf', $parsed['filters'], count($result->rows), $result->truncated);
+        $generatedEc = EthiopianCalendar::formatUtcTimestamp(gmdate('Y-m-d H:i:s'), true);
+        $orgIdentity = ($this->settings !== null ? $this->settings->load() : SettingsSnapshot::defaults())->organizationIdentity();
+        $printLimit = AssetReportRepository::PRINT_MAX_ROWS;
+        $view = dirname(__DIR__, 5) . '/resources/views/reports/pdf.php';
+        ob_start();
+        try {
+            require $view;
+            $html = (string)ob_get_clean();
+        } catch (Throwable $error) {
+            ob_end_clean();
+            throw $error;
+        }
+        $bytes = $this->pdfRenderer->render($html);
+        $todayEc = EthiopianCalendar::today();
+        $stamp = sprintf('%04d-%02d-%02d-ec', $todayEc->year, $todayEc->month, $todayEc->day);
+        $response->getBody()->write($bytes);
+        return $response
+            ->withHeader('Content-Type', 'application/pdf')
+            ->withHeader('Content-Disposition', 'attachment; filename="qidus-' . $slug . '-' . $stamp . '.pdf"')
+            ->withHeader('Content-Length', (string)strlen($bytes))
+            ->withHeader('X-Content-Type-Options', 'nosniff')
+            ->withHeader('Cache-Control', 'no-store, private');
+    }
+
+    /** @param array<string, string> $args */
     public function export(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
         [$actor, $def, , $caps] = $this->authorizeReport($request, $args, true);
@@ -276,7 +329,7 @@ final class ReportController
     }
 
     /**
-     * Logs CSV export and print-view generation in both append-only audit tables (PRD §14.1).
+     * Logs CSV, PDF, and print-view activity in both append-only audit tables (PRD §14.1).
      *
      * @param array{id:int, display_name:string} $actor
      * @param array<string, mixed> $def
