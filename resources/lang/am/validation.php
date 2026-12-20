@@ -10,6 +10,7 @@ return [
         'Enter a valid contact email address.' => 'ትክክለኛ የኢሜይል አድራሻ ያስገቡ።',
         'Enter a valid contact phone number (digits, spaces, +, -, or parentheses).' => 'ትክክለኛ የስልክ ቁጥር ያስገቡ (አሃዞች፣ ክፍተቶች፣ +፣ - ወይም ቅንፎች)።',
         'Organization name must be 160 characters or fewer.' => 'የድርጅቱ ስም ከ 160 ቁምፊዎች መብለጥ የለበትም።',
+        'Organization name is required.' => 'የድርጅት ስም ያስፈልጋል።',
         'Department name must be 160 characters or fewer.' => 'የክፍሉ ስም ከ 160 ቁምፊዎች መብለጥ የለበትም።',
         'Address must be 200 characters or fewer.' => 'አድራሻው ከ 200 ቁምፊዎች መብለጥ የለበትም።',
         'Contact phone must be 60 characters or fewer.' => 'የስልክ ቁጥሩ ከ 60 ቁምፊዎች መብለጥ የለበትም።',

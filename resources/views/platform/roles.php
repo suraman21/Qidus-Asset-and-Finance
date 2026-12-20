@@ -73,6 +73,7 @@ $canViewRoles = true;
 $canCreateRole = (bool) ($permissions['create'] ?? false);
 $canAssignPolicies = (bool) ($permissions['assign'] ?? false);
 $isSuperAdmin = (bool) ($permissions['is_super_admin'] ?? false);
+$canManageSystemSettings = $isSuperAdmin;
 
 $pageTitle = $t('admin.roles_title');
 $pageDescription = $t('admin.roles_desc');

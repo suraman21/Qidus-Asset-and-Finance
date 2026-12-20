@@ -43,6 +43,7 @@ final class SystemOverviewController
             $canViewAccounts,
             dirname(__DIR__, 5) . '/public',
             $canViewRoles,
+            $this->authorizer->isSuperAdmin($actorId),
         );
         $response->getBody()->write($html);
         return $response
@@ -57,6 +58,7 @@ final class SystemOverviewController
         bool $canViewAccounts,
         string $assetRoot,
         bool $canViewRoles = false,
+        bool $canManageSystemSettings = false,
     ): string {
         $assetUrl = static fn(string $path): string => htmlspecialchars(
             AssetUrl::versioned($path, $assetRoot),

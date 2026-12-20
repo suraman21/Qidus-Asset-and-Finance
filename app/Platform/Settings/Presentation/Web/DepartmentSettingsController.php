@@ -34,7 +34,7 @@ final class DepartmentSettingsController
         return $this->render(
             $response,
             $actor,
-            DepartmentSettingsCatalog::toFormInput($snapshot->values),
+            DepartmentSettingsCatalog::toFormInput($snapshot->values, DepartmentSettingsCatalog::departmentKeys()),
             [],
             $snapshot->lastUpdatedAt,
             $snapshot->lastUpdatedBy,
@@ -142,7 +142,8 @@ final class DepartmentSettingsController
     private function normalizePostedInput(array $body): array
     {
         $out = [];
-        foreach (DepartmentSettingsCatalog::DEFINITIONS as $def) {
+        foreach (DepartmentSettingsCatalog::departmentKeys() as $key) {
+            $def = DepartmentSettingsCatalog::DEFINITIONS[$key];
             $field = $def['field'];
             if ($def['type'] === 'bool') {
                 $out[$field] = !empty($body[$field]) ? '1' : '0';

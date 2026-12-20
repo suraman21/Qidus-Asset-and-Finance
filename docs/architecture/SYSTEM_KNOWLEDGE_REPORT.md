@@ -199,10 +199,11 @@ Browser (form POST / link GET)
 ### Platform — Reports / Settings / Monitoring / Pdf / I18n
 - `Reports/Domain/ReportCatalog.php` — Report slugs (asset register, custody, maintenance, approvals, locations, inventory stock, …) with `code` (`RPT-…`), `group`, `view_all`/`export_all` permission pairs, filters, status options.
 - `Reports/Application/RunAssetReportUseCase.php` + `Infrastructure/AssetReportRepository.php` + `Presentation/Web/ReportController.php` — `/asset/reports`, `/asset/reports/{slug}`, `/print`, `/pdf` (Dompdf), `/export` (CSV). Hub requires `requireBusinessUser()` + per-report permission.
-- `Settings/Domain/DepartmentSettingsCatalog.php` — 12 whitelisted keys (org identity ×5, `require_transfer_approval`, `default_maintenance_approval`, `enforce_maintenance_approval`, `default_condition`, `default_useful_life_months`, `default_depreciation_method`, `low_stock_alert_enabled`). Locked governance (`OD-08` self-approval allowed, `OD-15` PO required, Ethiopian-only, ETB) is read-only, not stored.
-- `Settings/Application/SaveDepartmentSettingsUseCase.php` + `Infrastructure/PlatformSettingsRepository.php` (`platform_settings` table) + `Presentation/Web/DepartmentSettingsController.php` — `/asset/settings` GET/POST, every change writes `settings.updated` audit diff.
+- `Settings/Domain/DepartmentSettingsCatalog.php` — 12 whitelisted keys: 5 organization/printout identity fields and 7 operational department/inventory settings. Locked governance (`OD-08` self-approval allowed, `OD-15` PO required, Ethiopian-only, ETB) is read-only, not stored.
+- `Settings/Application/SaveDepartmentSettingsUseCase.php` + `Infrastructure/PlatformSettingsRepository.php` (`platform_settings` table) + `Presentation/Web/DepartmentSettingsController.php` — `/asset/settings` GET/POST for operational settings only; users cannot overwrite organization identity through this route.
+- `Settings/Application/SaveOrganizationIdentityUseCase.php` + `Presentation/Web/OrganizationSettingsController.php` — `/admin/settings` GET/POST, explicitly Super Administrator-only; saves organization/department name and printout contact identity to the same live settings repository used by reports, labels, and custody certificates.
 - `Monitoring/Application/SystemOverviewReadModel.php` + `SystemOverviewSnapshot.php` + `Presentation/Web/SystemOverviewController.php` — `/admin/overview` (super_admin only, `platform:system:overview:view`): DB/session/config health snapshot. **No business data.**
-- `Pdf/Domain/PdfRendererInterface.php` + `Infrastructure/DompdfRenderer.php` — Ethiopic font embedding (`NotoSansEthiopic.woff2` in `public/assets/fonts/`).
+- `Pdf/Domain/PdfRendererInterface.php` + `Infrastructure/DompdfRenderer.php` — Ethiopic font embedding from `resources/fonts/NotoSansEthiopic-Regular.ttf`, including bold face registration for Ethiopic glyph coverage.
 - `I18n/Locale.php` (`en|am`, cookie `qidus_locale` 365d, session key, `safeReturnPath()`) + `Translator.php` (`text(key, params)`, `message()`).
 
 ### Modules — Assets
@@ -372,7 +373,8 @@ Browser (form POST / link GET)
 | GET/POST | `/asset/documents`, `/{id}/download`, `/{id}/delete` | `DocumentController` | `documents:files:view/upload/delete` + parent perm |
 | GET | `/asset/audit`, `/audit/export` | `AuditController` | `assets:audit:view` + module scope |
 | GET | `/asset/reports`, `/{slug}`, `/{slug}/print`, `/{slug}/pdf`, `/{slug}/export` | `ReportController` | `requireBusinessUser()` + per-report `view_all`/`export_all` |
-| GET/POST | `/asset/settings` | `DepartmentSettingsController` | `assets:settings:view/edit` |
+| GET/POST | `/asset/settings` | `DepartmentSettingsController` | `assets:settings:view/edit` (operational department values only) |
+| GET/POST | `/admin/settings` | `OrganizationSettingsController` | explicit `super_admin` role + `platform:system:overview:view` |
 | GET | `/asset/search` | `SearchController::index` | `requireBusinessUser()` + per-type `view` |
 | GET/POST | `/asset/notifications`, `/{id}/read` | `NotificationController` | `requireBusinessUser()` (own inbox) |
 

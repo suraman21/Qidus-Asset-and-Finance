@@ -115,53 +115,10 @@ $condLabels = [
         <input type="hidden" name="_csrf" value="<?= $e($csrfToken) ?>">
     <?php endif; ?>
 
-    <section class="ap-card" aria-labelledby="set-org-hdr">
-        <header class="ap-card-head">
-            <div>
-                <h2 id="set-org-hdr"><?= $te('assets.set_sec_org') ?></h2>
-                <p><?= $te('assets.set_sec_org_desc') ?></p>
-            </div>
-        </header>
-        <div class="ap-card-pad">
-            <div class="ap-form-grid">
-                <div class="ap-field">
-                    <label class="ap-label" for="s-org-name"><?= $te('assets.set_field_org_name') ?></label>
-                    <input id="s-org-name" type="text" name="org_name" value="<?= $e($val('org_name')) ?>" class="ap-input ap-input-full" maxlength="160" placeholder="<?= $te('assets.set_ph_org_name') ?>"<?= $disAttr ?>>
-                    <?php if (isset($errors['org_name'])): ?>
-                        <p class="ap-field-err"><?= $tm($errors['org_name']) ?></p>
-                    <?php endif; ?>
-                </div>
-                <div class="ap-field">
-                    <label class="ap-label" for="s-org-dept"><?= $te('assets.set_field_org_dept') ?></label>
-                    <input id="s-org-dept" type="text" name="org_department_name" value="<?= $e($val('org_department_name')) ?>" class="ap-input ap-input-full" maxlength="160" placeholder="<?= $te('assets.set_ph_org_dept') ?>"<?= $disAttr ?>>
-                    <?php if (isset($errors['org_department_name'])): ?>
-                        <p class="ap-field-err"><?= $tm($errors['org_department_name']) ?></p>
-                    <?php endif; ?>
-                </div>
-                <div class="ap-field ap-form-span-2">
-                    <label class="ap-label" for="s-org-addr"><?= $te('assets.set_field_org_address') ?></label>
-                    <input id="s-org-addr" type="text" name="org_address" value="<?= $e($val('org_address')) ?>" class="ap-input ap-input-full" maxlength="200" placeholder="<?= $te('assets.set_ph_org_address') ?>"<?= $disAttr ?>>
-                    <?php if (isset($errors['org_address'])): ?>
-                        <p class="ap-field-err"><?= $tm($errors['org_address']) ?></p>
-                    <?php endif; ?>
-                </div>
-                <div class="ap-field">
-                    <label class="ap-label" for="s-org-phone"><?= $te('assets.set_field_org_phone') ?></label>
-                    <input id="s-org-phone" type="text" name="org_phone" value="<?= $e($val('org_phone')) ?>" class="ap-input ap-input-full" maxlength="60" placeholder="<?= $te('assets.set_ph_org_phone') ?>"<?= $disAttr ?>>
-                    <?php if (isset($errors['org_phone'])): ?>
-                        <p class="ap-field-err"><?= $tm($errors['org_phone']) ?></p>
-                    <?php endif; ?>
-                </div>
-                <div class="ap-field">
-                    <label class="ap-label" for="s-org-email"><?= $te('assets.set_field_org_email') ?></label>
-                    <input id="s-org-email" type="email" name="org_email" value="<?= $e($val('org_email')) ?>" class="ap-input ap-input-full" maxlength="160" placeholder="<?= $te('assets.set_ph_org_email') ?>"<?= $disAttr ?>>
-                    <?php if (isset($errors['org_email'])): ?>
-                        <p class="ap-field-err"><?= $tm($errors['org_email']) ?></p>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-    </section>
+    <div class="ap-flash ap-flash-info" role="note">
+        <svg aria-hidden="true"><use href="<?= $iconSprite ?>#info"></use></svg>
+        <div><?= $te('assets.set_identity_admin_note') ?></div>
+    </div>
 
     <section class="ap-card" aria-labelledby="set-apr-hdr">
         <header class="ap-card-head">

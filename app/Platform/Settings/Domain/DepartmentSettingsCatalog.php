@@ -141,6 +141,24 @@ final class DepartmentSettingsCatalog
         return array_keys(self::DEFINITIONS);
     }
 
+    /** @return list<string> Settings managed only from Super Administrator system settings. */
+    public static function organizationIdentityKeys(): array
+    {
+        return [
+            self::KEY_ORG_NAME,
+            self::KEY_ORG_DEPARTMENT,
+            self::KEY_ORG_ADDRESS,
+            self::KEY_ORG_PHONE,
+            self::KEY_ORG_EMAIL,
+        ];
+    }
+
+    /** @return list<string> Operational asset/inventory settings; excludes organization identity. */
+    public static function departmentKeys(): array
+    {
+        return array_values(array_diff(self::keys(), self::organizationIdentityKeys()));
+    }
+
     /** @return array<string, string|int|bool> */
     public static function defaults(): array
     {
@@ -192,14 +210,25 @@ final class DepartmentSettingsCatalog
      * Validates and normalizes submitted HTML POST form input (using `field` names).
      *
      * @param array<string, mixed> $input
+     * @param ?list<string> $onlyKeys When supplied, ignores fields outside this settings boundary.
      * @return array{values:array<string, string|int|bool>, errors:array<string, string>}
      */
-    public static function validateFormInput(array $input): array
+    public static function validateFormInput(array $input, ?array $onlyKeys = null): array
     {
-        $values = self::defaults();
+        $keys = $onlyKeys ?? self::keys();
+        $values = [];
+        foreach ($keys as $key) {
+            if (isset(self::DEFINITIONS[$key])) {
+                $values[$key] = self::DEFINITIONS[$key]['default'];
+            }
+        }
         $errors = [];
 
-        foreach (self::DEFINITIONS as $key => $def) {
+        foreach ($keys as $key) {
+            $def = self::DEFINITIONS[$key] ?? null;
+            if ($def === null) {
+                continue;
+            }
             $field = $def['field'];
             $raw = $input[$field] ?? null;
 
@@ -260,7 +289,8 @@ final class DepartmentSettingsCatalog
         }
 
         // If maintenance approval is strictly enforced, keep the checkbox default checked for consistency.
-        if (!empty($values[self::KEY_ENFORCE_MAINTENANCE_APPROVAL])) {
+        if (isset($values[self::KEY_ENFORCE_MAINTENANCE_APPROVAL])
+            && !empty($values[self::KEY_ENFORCE_MAINTENANCE_APPROVAL])) {
             $values[self::KEY_DEFAULT_MAINTENANCE_APPROVAL] = true;
         }
 
@@ -271,12 +301,17 @@ final class DepartmentSettingsCatalog
      * Converts typed settings values into flat HTML form input keyed by `field`.
      *
      * @param array<string, string|int|bool> $values
+     * @param ?list<string> $onlyKeys When supplied, returns only fields in that settings boundary.
      * @return array<string, string>
      */
-    public static function toFormInput(array $values): array
+    public static function toFormInput(array $values, ?array $onlyKeys = null): array
     {
         $out = [];
-        foreach (self::DEFINITIONS as $key => $def) {
+        foreach ($onlyKeys ?? self::keys() as $key) {
+            $def = self::DEFINITIONS[$key] ?? null;
+            if ($def === null) {
+                continue;
+            }
             $val = $values[$key] ?? $def['default'];
             $out[$def['field']] = match ($def['type']) {
                 'bool' => $val ? '1' : '0',

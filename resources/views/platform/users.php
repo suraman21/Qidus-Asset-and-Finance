@@ -69,6 +69,7 @@ $openUserId = (int)($viewState['open_user_id'] ?? 0);
 $hasFilters = $search !== '' || $statusFilter !== '' || $roleFilter !== '';
 
 $canViewOverview = (bool)($permissions['overview'] ?? false);
+$canManageSystemSettings = (bool)($permissions['is_super_admin'] ?? false);
 $canViewAccounts = true;
 $canViewRoles = (bool)($permissions['roles'] ?? false);
 $actorIsSuperAdmin = (bool)($permissions['is_super_admin'] ?? true);

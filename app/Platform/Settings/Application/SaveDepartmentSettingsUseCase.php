@@ -29,7 +29,7 @@ final class SaveDepartmentSettingsUseCase
      */
     public function save(array $input, int $actorUserId, string $actorName): array
     {
-        $validated = DepartmentSettingsCatalog::validateFormInput($input);
+        $validated = DepartmentSettingsCatalog::validateFormInput($input, DepartmentSettingsCatalog::departmentKeys());
         if ($validated['errors'] !== []) {
             return [
                 'ok' => false,
@@ -49,7 +49,7 @@ final class SaveDepartmentSettingsUseCase
             $after = [];
             $toPersist = [];
 
-            foreach (DepartmentSettingsCatalog::keys() as $key) {
+            foreach (DepartmentSettingsCatalog::departmentKeys() as $key) {
                 $oldVal = $current->values[$key];
                 $newVal = $nextValues[$key];
                 if ($oldVal !== $newVal) {
