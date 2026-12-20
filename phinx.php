@@ -19,6 +19,17 @@ return [
             'charset' => 'utf8mb4',
             'collation' => 'utf8mb4_unicode_ci',
         ],
+        // An isolated target for explicitly gated demo fixtures; never shares production DB env vars.
+        'demo' => [
+            'adapter' => 'mysql',
+            'host' => getenv('DEMO_DB_HOST') ?: '127.0.0.1',
+            'name' => getenv('DEMO_DB_NAME') ?: '',
+            'user' => getenv('DEMO_DB_USER') ?: '',
+            'pass' => getenv('DEMO_DB_PASSWORD') ?: '',
+            'port' => getenv('DEMO_DB_PORT') ?: 3306,
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+        ],
         'testing' => [
             'adapter' => 'mysql',
             'host' => getenv('TEST_DB_HOST') ?: '127.0.0.1',
