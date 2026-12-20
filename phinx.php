@@ -21,13 +21,11 @@ $setting = static function (string $name, string $default = '') use ($localConfi
     return is_string($localValue) ? $localValue : $default;
 };
 $developmentAppEnv = strtolower($setting('APP_ENV', 'production'));
-$localAppEnv = strtolower((string) ($localConfig['APP_ENV'] ?? ''));
-$explicitDbOverrides = count(array_filter(
-    ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'],
-    static fn (string $key): bool => getenv($key) !== false,
-)) === 4;
-$allowDevelopmentDatabase = in_array($developmentAppEnv, ['development', 'local', 'testing'], true)
-    && ($localAppEnv !== 'production' || $explicitDbOverrides);
+$allowDevelopmentDatabase = in_array($developmentAppEnv, ['development', 'local', 'testing'], true);
+$developmentDatabaseName = $allowDevelopmentDatabase ? $setting('DB_NAME') : '';
+if ($allowDevelopmentDatabase && $developmentDatabaseName === '') {
+    throw new RuntimeException('Phinx development DB_NAME is empty. Set it in config/local.php or the DB_NAME environment variable.');
+}
 
 return [
     'paths' => [
@@ -50,7 +48,7 @@ return [
         'development' => [
             'adapter' => 'mysql',
             'host' => $setting('DB_HOST', '127.0.0.1'),
-            'name' => $allowDevelopmentDatabase ? $setting('DB_NAME') : '',
+            'name' => $developmentDatabaseName,
             'user' => $setting('DB_USER'),
             'pass' => $setting('DB_PASSWORD'),
             'port' => $setting('DB_PORT', '3306'),

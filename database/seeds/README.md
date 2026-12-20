@@ -14,7 +14,7 @@ APP_ENV=development QIDUS_LOAD_DEMO_DATA=1 QIDUS_DEMO_SEED_ACTION=seed \
   vendor/bin/phinx seed:run -e development -s AssetLabelPrintDemoSeed
 ```
 
-The seed refuses to run without the Phinx `development` environment (or the optional `demo` environment), a non-production `APP_ENV`, `QIDUS_LOAD_DEMO_DATA=1`, and an explicit `QIDUS_DEMO_SEED_ACTION=seed|cleanup`. If `config/local.php` is marked production, the seed refuses an APP_ENV override unless all DB connection values are explicitly overridden.
+The seed refuses to run without the Phinx `development` environment (or the optional `demo` environment), an explicit non-production `APP_ENV`, `QIDUS_LOAD_DEMO_DATA=1`, and an explicit `QIDUS_DEMO_SEED_ACTION=seed|cleanup`. When you override `APP_ENV` for Phinx, it still reads the DB connection from `config/local.php` unless `DB_*` environment variables override it, so verify that configured database is your development database before running migrations or seeds.
 
 The seed does not create users or credentials. Log in using an existing user permitted to view Assets, open an asset whose number begins `DML-`, then select **Label**. Fixtures include:
 
