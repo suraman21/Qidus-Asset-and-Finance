@@ -1085,6 +1085,32 @@ if ($installed) {
     $app->get('/asset/settings', static fn($req, $res) => $loadSettingsCore()->index($req, $res));
     $app->post('/asset/settings', static fn($req, $res) => $loadSettingsCore()->submit($req, $res));
 
+    $loadOrganizationSettingsCore = static function () use ($projectRoot, $pdo, $sessions, $guard, $authorizer, $settings, $loadSettingsRepo): \App\Platform\Settings\Presentation\Web\OrganizationSettingsController {
+        static $controller = null;
+        if ($controller instanceof \App\Platform\Settings\Presentation\Web\OrganizationSettingsController) {
+            return $controller;
+        }
+        require_once $projectRoot . '/app/Platform/Audit/BusinessAuditWriter.php';
+        require_once $projectRoot . '/app/Platform/Settings/Application/SaveOrganizationIdentityUseCase.php';
+        require_once $projectRoot . '/app/Platform/Settings/Presentation/Web/OrganizationSettingsController.php';
+        $repository = $loadSettingsRepo();
+        $businessAudit = new \App\Platform\Audit\BusinessAuditWriter($pdo);
+        $useCase = new \App\Platform\Settings\Application\SaveOrganizationIdentityUseCase($pdo, $repository, $businessAudit);
+        $controller = new \App\Platform\Settings\Presentation\Web\OrganizationSettingsController(
+            $sessions,
+            $guard,
+            $authorizer,
+            $repository,
+            $useCase,
+            (string) $settings->get('APP_ENV', 'production'),
+            $settings->isProduction(),
+            $projectRoot,
+        );
+        return $controller;
+    };
+    $app->get('/admin/settings', static fn($req, $res) => $loadOrganizationSettingsCore()->index($req, $res));
+    $app->post('/admin/settings', static fn($req, $res) => $loadOrganizationSettingsCore()->submit($req, $res));
+
     // Lazy-loader for Asset label-stock profile administration (kept under department settings RBAC).
     $loadStockProfilesCore = static function () use ($projectRoot, $pdo, $sessions, $guard, $authorizer): \App\Modules\Assets\Presentation\Web\AssetStockProfileController {
         static $controller = null;

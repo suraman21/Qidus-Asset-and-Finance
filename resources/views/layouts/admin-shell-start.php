@@ -18,6 +18,7 @@ use App\Platform\I18n\Translator;
  * @var bool $isProduction
  * @var bool $canViewOverview
  * @var bool $canViewAccounts
+ * @var bool $canManageSystemSettings
  * @var callable(string): string $assetUrl
  * @var string $iconSprite
  * @var string $overviewStylesheet
@@ -32,6 +33,7 @@ $te = static fn (string $k, array $p = []): string => Translator::e($k, $p);
 $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== '')
     ? $i18nStylesheet
     : $assetUrl('/assets/css/i18n.css');
+$canManageSystemSettings = (bool) ($canManageSystemSettings ?? false);
 
 $shellPlannedNavGroups = [
     [
@@ -169,6 +171,12 @@ $brandHref = $canViewOverview ? '/admin/overview' : '/admin/users';
                     <small><?= $te('common.restricted') ?></small>
                 </span>
             <?php endif; ?>
+            <?php if ($canManageSystemSettings): ?>
+                <a class="sa-nav-link<?= $activeNav === 'settings' ? ' active' : '' ?>" href="/admin/settings"<?= $activeNav === 'settings' ? ' aria-current="page"' : '' ?>>
+                    <svg aria-hidden="true"><use href="<?= $iconSprite ?>#settings"></use></svg>
+                    <span><?= $te('admin.nav_organization_settings') ?></span>
+                </a>
+            <?php endif; ?>
 
             <p class="sa-group-label sa-group-divider"><?= $te('admin.group_planned') ?></p>
             <div class="sa-planned-groups">
@@ -247,7 +255,11 @@ $brandHref = $canViewOverview ? '/admin/overview' : '/admin/users';
                 <?php
                 $langToggleCsrf = $csrfToken;
                 $langToggleVariant = 'compact';
-                $langToggleNext = Locale::currentRequestPath($activeNav === 'users' ? '/admin/users' : '/admin/overview');
+                $langToggleNext = Locale::currentRequestPath(match ($activeNav) {
+                    'users' => '/admin/users',
+                    'settings' => '/admin/settings',
+                    default => '/admin/overview',
+                });
                 require dirname(__DIR__) . '/components/language-toggle.php';
                 ?>
                 <span class="sa-avatar sa-top-avatar" aria-hidden="true"><?= $e($initials) ?></span>

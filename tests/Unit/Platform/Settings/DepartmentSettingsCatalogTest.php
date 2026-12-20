@@ -64,6 +64,26 @@ final class DepartmentSettingsCatalogTest extends TestCase
         self::assertSame('84', $form['default_useful_life_months']);
     }
 
+    public function testDepartmentSettingsSubsetExcludesOrganizationIdentityFields(): void
+    {
+        $res = DepartmentSettingsCatalog::validateFormInput([
+            'org_name' => 'Unauthorized Change',
+            'org_department_name' => 'Unauthorized Department',
+            'require_transfer_approval' => '1',
+            'default_condition' => 'Good',
+            'default_useful_life_months' => '60',
+            'default_depreciation_method' => 'straight_line',
+        ], DepartmentSettingsCatalog::departmentKeys());
+
+        self::assertSame([], $res['errors']);
+        self::assertArrayNotHasKey(DepartmentSettingsCatalog::KEY_ORG_NAME, $res['values']);
+        self::assertArrayNotHasKey(DepartmentSettingsCatalog::KEY_ORG_DEPARTMENT, $res['values']);
+        self::assertSame('1', DepartmentSettingsCatalog::toFormInput(
+            $res['values'],
+            DepartmentSettingsCatalog::departmentKeys(),
+        )['require_transfer_approval']);
+    }
+
     public function testValidateFormInputRejectsInvalidInputs(): void
     {
         $res = DepartmentSettingsCatalog::validateFormInput([

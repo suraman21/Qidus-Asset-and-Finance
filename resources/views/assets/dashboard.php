@@ -141,7 +141,7 @@ require dirname(__DIR__) . '/layouts/asset-shell-start.php';
                     <?php endif; ?>
 
                     <?php if ($dashCan('procurement_requests_create')): ?>
-                    <a class="ad-btn ad-btn-secondary" href="/asset/procurement/requests?panel=new">
+                    <a class="ad-btn ad-btn-secondary" href="/asset/procurement?panel=new">
                         <svg aria-hidden="true"><use href="<?= $iconSprite ?>#shopping-cart"></use></svg>
                         <span><?= $te('assets.btn_purchase_request') ?></span>
                     </a>

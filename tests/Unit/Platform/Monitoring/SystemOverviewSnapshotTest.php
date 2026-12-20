@@ -86,10 +86,13 @@ final class SystemOverviewSnapshotTest extends TestCase
             $csrf,
             true,
             $publicRoot,
+            false,
+            true,
         );
         self::assertStringNotContainsString('<script>alert(1)</script>', $htmlWithLink);
         self::assertStringContainsString('Admin &lt;script&gt;alert(1)&lt;/script&gt;', $htmlWithLink);
         self::assertStringContainsString('href="/admin/users"', $htmlWithLink);
+        self::assertStringContainsString('href="/admin/settings"', $htmlWithLink);
         self::assertStringContainsString('Manage access', $htmlWithLink);
         self::assertStringContainsString('System overview', $htmlWithLink);
         self::assertStringContainsString('Business records', $htmlWithLink);
@@ -108,6 +111,7 @@ final class SystemOverviewSnapshotTest extends TestCase
             $publicRoot,
         );
         self::assertStringNotContainsString('href="/admin/users"', $htmlWithoutLink);
+        self::assertStringNotContainsString('href="/admin/settings"', $htmlWithoutLink);
         self::assertStringContainsString('Restricted', $htmlWithoutLink);
     }
 

@@ -747,6 +747,84 @@
     border-radius: 9px;
 }
 
+/* Super Administrator organization/printout identity settings */
+.sa-settings-note,
+.sa-settings-flash,
+.sa-settings-panel {
+    margin-bottom: 18px;
+    padding: 16px 20px;
+    border: 1px solid var(--sa-line);
+    border-radius: 10px;
+    background: var(--sa-white);
+    color: var(--sa-body);
+}
+
+.sa-settings-note p,
+.sa-settings-grid p {
+    margin: 6px 0 0;
+    color: var(--sa-muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.sa-settings-flash.is-error {
+    border-color: #f3b8b8;
+    background: #fff8f8;
+    color: #991b1b;
+}
+
+.sa-settings-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 22px;
+}
+
+.sa-settings-grid > div {
+    min-width: 0;
+}
+
+.sa-settings-grid label {
+    display: block;
+    color: var(--sa-ink);
+    font-size: 13px;
+}
+
+.sa-settings-input {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    padding: 10px 12px;
+    border: 1px solid var(--sa-line);
+    border-radius: 7px;
+    background: var(--sa-white);
+    color: var(--sa-ink);
+    font: inherit;
+}
+
+.sa-settings-input:focus-visible {
+    outline: 2px solid var(--sa-green);
+    outline-offset: 2px;
+}
+
+.sa-settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    margin-top: 20px;
+}
+
+.sa-settings-actions a {
+    color: var(--sa-body);
+    font-size: 13px;
+}
+
+@media (max-width: 700px) {
+    .sa-settings-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 /* Runtime metadata strip */
 .sa-meta-strip {
     margin-bottom: 18px;

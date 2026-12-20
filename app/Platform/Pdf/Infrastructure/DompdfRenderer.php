@@ -56,7 +56,11 @@ final class DompdfRenderer implements PdfRendererInterface
 
         $fontUrl = 'file://' . str_replace(DIRECTORY_SEPARATOR, '/', $font);
         $fontUrl = htmlspecialchars($fontUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $style = '<style>@font-face{font-family:"NotoEthiopic";font-style:normal;font-weight:400;src:url("' . $fontUrl . '") format("truetype");}body{font-family:"NotoEthiopic",sans-serif;}</style>';
+        $style = '<style>'
+            . '@font-face{font-family:"NotoEthiopic";font-style:normal;font-weight:400;src:url("' . $fontUrl . '") format("truetype");}'
+            // Dompdf otherwise falls back to its default bold face, which lacks reliable Ethiopic coverage.
+            . '@font-face{font-family:"NotoEthiopic";font-style:normal;font-weight:700;src:url("' . $fontUrl . '") format("truetype");}'
+            . 'body{font-family:"NotoEthiopic",sans-serif;}</style>';
         if (stripos($html, '</head>') !== false) {
             $html = preg_replace('/<\/head>/i', $style . '</head>', $html, 1) ?? $html;
         } else {

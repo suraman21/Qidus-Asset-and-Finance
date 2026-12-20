@@ -17,6 +17,7 @@ use App\Platform\Access\PlatformPolicyUpgrader;
 use App\Platform\Audit\BusinessAuditWriter;
 use App\Platform\Numbering\SequenceNumberGenerator;
 use App\Platform\Settings\Application\SaveDepartmentSettingsUseCase;
+use App\Platform\Settings\Application\SaveOrganizationIdentityUseCase;
 use App\Platform\Settings\Domain\DepartmentSettingsCatalog;
 use App\Platform\Settings\Infrastructure\PlatformSettingsRepository;
 use PDO;
@@ -99,9 +100,9 @@ final class DepartmentSettingsAndApprovalsTest extends TestCase
         PlatformPolicyUpgrader::ensureSettingsSchema($this->pdo);
         $useCase = new SaveDepartmentSettingsUseCase($this->pdo, $repo, new BusinessAuditWriter($this->pdo));
 
-        $bad = $useCase->save(['org_email' => 'bad', 'default_condition' => 'Good', 'default_useful_life_months' => '60', 'default_depreciation_method' => 'straight_line'], $this->actorId, 'Asset Manager');
-        self::assertFalse($bad['ok']);
-        self::assertArrayHasKey('org_email', $bad['errors']);
+        $ignoredIdentity = $useCase->save(['org_name' => 'Unauthorized Name', 'org_email' => 'invalid', 'default_condition' => 'Good', 'default_useful_life_months' => '60', 'default_depreciation_method' => 'straight_line'], $this->actorId, 'Asset Manager');
+        self::assertTrue($ignoredIdentity['ok']);
+        self::assertSame([], $ignoredIdentity['changed']);
         self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM platform_settings')->fetchColumn());
 
         $payload = [
@@ -120,7 +121,7 @@ final class DepartmentSettingsAndApprovalsTest extends TestCase
         ];
         $res = $useCase->save($payload, $this->actorId, 'Asset Manager');
         self::assertTrue($res['ok']);
-        self::assertContains(DepartmentSettingsCatalog::KEY_ORG_NAME, $res['changed']);
+        self::assertNotContains(DepartmentSettingsCatalog::KEY_ORG_NAME, $res['changed']);
         self::assertContains(DepartmentSettingsCatalog::KEY_REQUIRE_TRANSFER_APPROVAL, $res['changed']);
         self::assertContains(DepartmentSettingsCatalog::KEY_ENFORCE_MAINTENANCE_APPROVAL, $res['changed']);
         self::assertNotContains(DepartmentSettingsCatalog::KEY_LOW_STOCK_ALERT_ENABLED, $res['changed']);
@@ -131,8 +132,30 @@ final class DepartmentSettingsAndApprovalsTest extends TestCase
         self::assertSame([], $res2['changed']);
         self::assertSame(1, (int) $this->pdo->query("SELECT COUNT(*) FROM business_audit_events WHERE operation = 'settings.updated' AND entity_type = 'setting'")->fetchColumn());
 
+        $this->pdo->exec("INSERT INTO roles (name, description, is_system) VALUES ('super_admin', 'Super Administrator', 1)");
+        $superAdminRoleId = (int) $this->pdo->lastInsertId();
+        $this->pdo->exec("INSERT INTO user_roles (user_id, role_id) VALUES ({$this->approverId}, {$superAdminRoleId})");
+        $identityUseCase = new SaveOrganizationIdentityUseCase($this->pdo, $repo, new BusinessAuditWriter($this->pdo));
+        $identity = [
+            'org_name' => 'Example University',
+            'org_department_name' => 'Asset & Property Office',
+            'org_address' => 'Addis Ababa',
+            'org_phone' => '+251 11 555 0100',
+            'org_email' => 'assets@example.edu',
+        ];
+        $identityResult = $identityUseCase->save($identity, $this->approverId, 'Super Administrator');
+        self::assertTrue($identityResult['ok']);
+        self::assertContains(DepartmentSettingsCatalog::KEY_ORG_NAME, $identityResult['changed']);
+        self::assertSame([], $identityUseCase->save($identity, $this->approverId, 'Super Administrator')['changed']);
+
+        // An operational-settings save cannot overwrite Super Administrator identity values.
+        $useCase->save(array_replace($payload, ['org_name' => 'Unauthorized overwrite']), $this->actorId, 'Asset Manager');
+        self::assertSame(1, (int) $this->pdo->query("SELECT COUNT(*) FROM business_audit_events WHERE operation = 'settings.updated' AND entity_type = 'setting'")->fetchColumn());
+        self::assertSame(1, (int) $this->pdo->query("SELECT COUNT(*) FROM business_audit_events WHERE operation = 'organization_identity.updated' AND entity_type = 'organization_identity'")->fetchColumn());
+
         $loaded = $repo->load();
-        self::assertSame('Qidus Enterprise', $loaded->orgName());
+        self::assertSame('Example University', $loaded->orgName());
+        self::assertSame('Asset & Property Office', $loaded->departmentName());
         self::assertTrue($loaded->requireTransferApproval());
         self::assertTrue($loaded->defaultMaintenanceApproval());
         self::assertTrue($loaded->enforceMaintenanceApproval());
