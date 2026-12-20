@@ -185,9 +185,13 @@ $condLabel = static function (string $cond) use ($t): string {
                             </div>
                             <div class="ap-form-grid">
                                 <div class="ap-field ap-form-span-2">
-                                    <label class="ap-label" for="f-l<?= $idx ?>-name"><?= $te('assets.field_asset_name_desc') ?> <span class="ap-req">*</span></label>
+                                    <label class="ap-label" for="f-l<?= $idx ?>-name"><?= $te('assets.field_asset_name') ?> <span class="ap-req">*</span></label>
                                     <input id="f-l<?= $idx ?>-name" type="text" name="lines[<?= $idx ?>][name]" value="<?= $e($line['name']) ?>" placeholder="<?= $te('assets.ph_asset_name') ?>" class="ap-input ap-input-full" maxlength="180" required>
                                     <?php if (isset($errors["line_{$idx}_name"])): ?><span class="ap-err"><?= $tm($errors["line_{$idx}_name"]) ?></span><?php endif; ?>
+                                </div>
+                                <div class="ap-field ap-form-span-2">
+                                    <label class="ap-label" for="f-l<?= $idx ?>-description"><?= $te('assets.field_asset_description') ?></label>
+                                    <textarea id="f-l<?= $idx ?>-description" name="lines[<?= $idx ?>][description]" class="ap-textarea ap-textarea-full" maxlength="500" placeholder="<?= $te('assets.ph_asset_description') ?>"><?= $e($line['description']) ?></textarea>
                                 </div>
                                 <div class="ap-field">
                                     <label class="ap-label" for="f-l<?= $idx ?>-cost"><?= $te('assets.field_unit_cost') ?> <span class="ap-req">*</span></label>

@@ -176,6 +176,10 @@ $val = static fn (string $key, mixed $fallback): string => (string) (array_key_e
                     <label class="ap-label" for="e-name"><?= $te('assets.field_asset_name') ?> <span class="ap-req">*</span></label>
                     <input id="e-name" type="text" name="name" value="<?= $e($val('name', $asset['name'])) ?>" class="ap-input ap-input-full" maxlength="180" required>
                 </div>
+                <div class="ap-field ap-form-span-2">
+                    <label class="ap-label" for="e-description"><?= $te('assets.field_asset_description') ?></label>
+                    <textarea id="e-description" name="description" class="ap-textarea ap-textarea-full" maxlength="500"><?= $e($val('description', $asset['description'] ?? '')) ?></textarea>
+                </div>
                 <div class="ap-field">
                     <label class="ap-label" for="e-cat"><?= $te('assets.col_category') ?> <span class="ap-req">*</span></label>
                     <select id="e-cat" name="category_id" class="ap-select ap-select-full" required>
@@ -577,6 +581,9 @@ $showApprovalsLink = (bool) ($canViewApprovals ?? true);
                     <dl class="ap-dl">
                         <div><dt><?= $te('assets.asset_code') ?></dt><dd><span class="ap-code"><?= $e($asset['asset_number']) ?></span></dd></div>
                         <div><dt><?= $te('assets.col_category') ?></dt><dd><?= $e($asset['category_name']) ?> (<?= $e($asset['category_code']) ?>)</dd></div>
+                        <?php if (!empty($asset['description'])): ?>
+                            <div class="ap-dl-span"><dt><?= $te('assets.field_asset_description') ?></dt><dd><?= nl2br($e($asset['description']), false) ?></dd></div>
+                        <?php endif; ?>
                         <div><dt><?= $te('assets.field_brand') ?></dt><dd><?= $e($asset['brand'] ?? '—') ?></dd></div>
                         <div><dt><?= $te('assets.field_model') ?></dt><dd><?= $e($asset['model'] ?? '—') ?></dd></div>
                         <div><dt><?= $te('assets.field_serial') ?></dt><dd><?= $e($asset['serial_number'] ?? '—') ?></dd></div>

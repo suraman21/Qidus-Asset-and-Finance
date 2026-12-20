@@ -188,6 +188,7 @@ final class RegisterAssetsUseCase
 
             $parsedLines[] = [
                 'name' => $name,
+                'description' => self::cleanOptional((string) ($line['description'] ?? ''), 500),
                 'qty' => $qty,
                 'cost_cents' => $costCents,
                 'location_id' => $lineLocId > 0 ? $lineLocId : null,
@@ -222,7 +223,7 @@ final class RegisterAssetsUseCase
 
             $insertAsset = $this->pdo->prepare(
                 'INSERT INTO assets (
-                    asset_number, name, category_id, location_id, custodian_name,
+                    asset_number, name, description, category_id, location_id, custodian_name,
                     serial_number, brand, model, supplier_name,
                     status, condition_label,
                     acquisition_date_ec, acquisition_year, acquisition_month, acquisition_day,
@@ -230,7 +231,7 @@ final class RegisterAssetsUseCase
                     acquisition_cost_cents, accumulated_depreciation_cents, residual_value_cents,
                     useful_life_months, source_type, source_reference, is_legacy, notes, created_by
                  ) VALUES (
-                    :asset_number, :name, :category_id, :location_id, :custodian_name,
+                    :asset_number, :name, :description, :category_id, :location_id, :custodian_name,
                     :serial_number, :brand, :model, :supplier_name,
                     :status, :condition_label,
                     :acq_ec, :acq_y, :acq_m, :acq_d,
@@ -258,6 +259,7 @@ final class RegisterAssetsUseCase
                     $insertAsset->execute([
                         ':asset_number' => $code,
                         ':name' => mb_substr($itemName, 0, 180, 'UTF-8'),
+                        ':description' => $line['description'],
                         ':category_id' => $categoryId,
                         ':location_id' => $line['location_id'],
                         ':custodian_name' => $line['custodian_name'],

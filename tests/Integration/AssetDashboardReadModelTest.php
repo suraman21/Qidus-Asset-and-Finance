@@ -34,7 +34,7 @@ final class AssetDashboardReadModelTest extends TestCase
         $this->pdo->exec('SET FOREIGN_KEY_CHECKS=0');
         foreach ([
             'asset_maintenance_records', 'asset_custody_records',
-            'asset_events', 'asset_requests', 'assets', 'asset_locations', 'asset_categories', 'asset_sequences',
+            'asset_label_templates', 'asset_stock_profiles', 'asset_events', 'asset_requests', 'assets', 'asset_locations', 'asset_categories', 'asset_sequences',
             'security_audit_events', 'login_throttles', 'casbin_rule', 'user_roles', 'users', 'roles', 'installation_state',
         ] as $table) {
             $this->pdo->exec('DROP TABLE IF EXISTS `' . $table . '`');
