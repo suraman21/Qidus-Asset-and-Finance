@@ -315,8 +315,9 @@ def main():
         "category_id": "1", "default_location_id": "1",
         "depreciation_method": "straight_line", "useful_life_months": "60",
         "residual_value": "2000", "opening_accumulated_depreciation": "0",
-        "lines[0][name]": "ProBook 450", "lines[0][qty]": "2",
-        "lines[0][unit_cost]": "45000.50", "lines[0][custodian_name]": "Hana B.",
+        "lines[0][name]": "ProBook 450", "lines[0][description]": "Silver chassis & 16 GB RAM",
+        "lines[0][qty]": "2", "lines[0][unit_cost]": "45000.50",
+        "lines[0][custodian_name]": "Hana B.",
     }), "/asset/register")
 
     # 3. Asset Register (A-02) table, cards, filter, and formula-safe CSV export.
@@ -332,9 +333,11 @@ def main():
     # 4. Asset Detail (A-04): overview, QR SVG, printable label, edit, transition, disposal request.
     status, headers_det, html_det = request(asset, "/asset/items/1")
     assert status == 200 and "AST-000001" in html_det and "ProBook 450 (#1)" in html_det and "In service" in html_det
+    assert "Silver chassis &amp; 16 GB RAM" in html_det
     assert_strict_csp_html(html_det, "/asset/items/1", headers_det)
     status, headers_edit, html_edit = request(asset, "/asset/items/1?panel=edit")
     assert status == 200 and "Edit asset details" in html_edit
+    assert "Silver chassis &amp; 16 GB RAM" in html_edit
     assert_datepicker_csp_html(html_edit, headers_edit, "/asset/items/1?panel=edit")
     assert html_edit.count('data-qdp="ethiopian"') == 1
     status, qr_headers, qr_body = request(asset, "/asset/items/1/qr.svg")

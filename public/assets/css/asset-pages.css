@@ -2774,3 +2774,80 @@ body.ap-cert-page {
     .ap-srch-card { grid-template-columns: 34px minmax(0, 1fr); }
     .ap-srch-item-aside { grid-column: 2; align-items: flex-start; flex-direction: row; gap: 10px; }
 }
+
+/* Asset label-template visual designer: physical measurements remain millimetres. */
+.alt-designer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+    gap: 20px;
+    align-items: start;
+}
+.alt-canvas-panel,
+.alt-properties {
+    min-width: 0;
+    border: 1px solid var(--ad-line-soft);
+    border-radius: 12px;
+    background: var(--ad-surface, #fff);
+    padding: 16px;
+}
+.alt-properties h3 { margin: 0 0 14px; }
+.alt-toolbox {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+.alt-toolbox-label { width: 100%; font-size: 0.85rem; font-weight: 700; }
+.alt-canvas-wrap {
+    display: flex;
+    justify-content: center;
+    overflow: auto;
+    max-height: 68vh;
+    padding: 14px;
+    border: 1px solid var(--ad-line-soft);
+    border-radius: 8px;
+    background: #f3f4f6;
+}
+.alt-canvas {
+    display: block;
+    width: min(100%, 780px);
+    height: auto;
+    max-height: 64vh;
+    touch-action: none;
+    user-select: none;
+}
+.alt-canvas-paper { fill: #fff; stroke: #6b7280; stroke-width: 0.35; }
+.alt-canvas-grid { fill: url(#alt-grid); pointer-events: none; }
+.alt-grid-line { fill: none; stroke: #dbe2ea; stroke-width: 0.08; }
+.alt-component-hitbox { stroke: transparent; stroke-width: 0.65; }
+.alt-svg-component { cursor: move; }
+.alt-svg-component.is-selected .alt-component-hitbox { stroke: #2563eb; stroke-dasharray: 1.2 0.7; }
+.alt-svg-component:focus .alt-component-hitbox { stroke: #0f766e; stroke-dasharray: 1.2 0.7; }
+.alt-svg-component.is-hidden-component { opacity: 0.35; }
+.alt-size-caption { margin: 10px 0 0; text-align: center; font-size: 0.85rem; color: var(--ad-muted, #667085); }
+#alt-canvas-status.has-errors { color: #b42318; font-weight: 700; }
+.alt-property-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.alt-visible-control { margin: 6px 0 14px; }
+.alt-properties [hidden] { display: none !important; }
+.alt-properties button:disabled { opacity: 0.55; cursor: not-allowed; }
+@media (max-width: 1100px) {
+    .alt-designer { grid-template-columns: minmax(0, 1fr); }
+    .alt-properties { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .alt-properties h3 { grid-column: 1 / -1; }
+    .alt-properties .alt-property-grid { align-content: start; }
+}
+@media (max-width: 640px) {
+    .alt-properties { display: block; }
+    .alt-canvas-panel, .alt-properties { padding: 12px; }
+    .alt-canvas-wrap { padding: 6px; }
+}
+
+/* Label-generation controls remain outside the physical print artwork. */
+.ap-label-print-help{max-width:1000px;margin:0 auto -12px;color:#475569;font-size:.875rem;text-align:center}
+.ap-label-print-options{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:14px 18px;margin:0 auto 16px;max-width:1000px;background:#fff;border:1px solid #dbe3ec;border-radius:12px}
+.ap-label-print-options label{display:grid;gap:5px;min-width:210px;font-size:.875rem;font-weight:600}
+.ap-label-print-options select{min-height:40px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#172033}
+.ap-label-print-options p{flex-basis:100%;margin:0;color:#8a4b10;font-size:.875rem}
+.ap-label-print-options button:disabled{opacity:.55;cursor:not-allowed}
+@media print{.ap-label-print-options{display:none}}

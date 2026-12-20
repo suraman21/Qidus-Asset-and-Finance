@@ -307,6 +307,16 @@ final class PlatformPolicyUpgrader
         self::executeSchemaFile($pdo, dirname(__DIR__, 3) . '/database/schema/assets.sql', 'Asset');
     }
 
+    public static function ensureAssetStockProfilesSchema(PDO $pdo): void
+    {
+        self::executeSchemaFile($pdo, dirname(__DIR__, 3) . '/database/schema/asset_stock_profiles.sql', 'Asset stock profiles');
+    }
+
+    public static function ensureAssetLabelTemplatesSchema(PDO $pdo): void
+    {
+        self::executeSchemaFile($pdo, dirname(__DIR__, 3) . '/database/schema/asset_label_templates.sql', 'Asset label templates');
+    }
+
     public static function ensureInventorySchema(PDO $pdo): void
     {
         self::executeSchemaFile($pdo, dirname(__DIR__, 3) . '/database/schema/inventory.sql', 'Inventory');

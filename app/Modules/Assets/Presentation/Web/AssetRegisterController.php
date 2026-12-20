@@ -386,6 +386,7 @@ final class AssetRegisterController
             }
             $lines[] = [
                 'name' => trim((string) ($line['name'] ?? '')),
+                'description' => trim((string) ($line['description'] ?? '')),
                 'qty' => trim((string) ($line['qty'] ?? '1')),
                 'unit_cost' => trim((string) ($line['unit_cost'] ?? '')),
                 'location_id' => (string) ($line['location_id'] ?? ''),
@@ -423,6 +424,7 @@ final class AssetRegisterController
     {
         return [
             'name' => '',
+            'description' => '',
             'qty' => '1',
             'unit_cost' => '',
             'location_id' => '',

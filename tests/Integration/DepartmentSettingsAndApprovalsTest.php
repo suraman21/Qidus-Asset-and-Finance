@@ -310,7 +310,7 @@ final class DepartmentSettingsAndApprovalsTest extends TestCase
             'inventory_movements', 'inventory_stock_balances', 'inventory_unit_conversions',
             'inventory_items', 'inventory_categories',
             'asset_maintenance_records', 'asset_custody_records',
-            'business_audit_events', 'asset_events', 'asset_requests', 'assets', 'asset_locations', 'asset_categories', 'asset_sequences',
+            'business_audit_events', 'asset_label_templates', 'asset_stock_profiles', 'asset_events', 'asset_requests', 'assets', 'asset_locations', 'asset_categories', 'asset_sequences',
             'security_audit_events', 'login_throttles', 'casbin_rule', 'user_roles', 'users', 'roles', 'installation_state',
         ] as $table) {
             $this->pdo->exec('DROP TABLE IF EXISTS `' . $table . '`');

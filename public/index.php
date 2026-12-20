@@ -551,6 +551,16 @@ if ($installed) {
             '/app/Modules/Assets/Application/DTOs/AssetDashboardSnapshot.php',
             '/app/Modules/Assets/Domain/AssetStatusWorkflow.php',
             '/app/Modules/Assets/Domain/AssetValidationException.php',
+            '/app/Modules/Assets/Domain/AssetLabelTemplateDefinition.php',
+            '/app/Modules/Assets/Domain/AssetStockProfileGeometry.php',
+            '/app/Modules/Assets/Domain/AssetStockProfilePrintEligibility.php',
+            '/app/Modules/Assets/Infrastructure/Repositories/AssetStockProfileRepository.php',
+            '/app/Modules/Assets/Infrastructure/Repositories/AssetLabelTemplateRepository.php',
+            '/app/Modules/Assets/Application/UseCases/SelectAssetStockProfileUseCase.php',
+            '/app/Platform/Identification/Code128SvgRenderer.php',
+            '/app/Modules/Assets/Infrastructure/Rendering/AssetLabelSvgRenderer.php',
+            '/app/Platform/Pdf/Domain/PdfRendererInterface.php',
+            '/app/Platform/Pdf/Infrastructure/DompdfRenderer.php',
             '/app/Modules/Assets/Domain/LocationHierarchy.php',
             '/app/Modules/Assets/Infrastructure/Repositories/AssetCategoryRepository.php',
             '/app/Modules/Assets/Infrastructure/Repositories/AssetLocationRepository.php',
@@ -611,6 +621,10 @@ if ($installed) {
                 $custodyRepo,
                 $maintenanceRepo,
                 $documentsRepo,
+                new \App\Modules\Assets\Infrastructure\Repositories\AssetStockProfileRepository($pdo),
+                new \App\Modules\Assets\Infrastructure\Repositories\AssetLabelTemplateRepository($pdo),
+                $deptSettingsRepo,
+                new \App\Platform\Pdf\Infrastructure\DompdfRenderer($projectRoot),
             ),
             'directory' => new \App\Modules\Assets\Presentation\Web\AssetDirectoryController(
                 $ctx,
@@ -661,6 +675,8 @@ if ($installed) {
     $app->post('/asset/items/{id:[0-9]+}', static fn($req, $res, $args) => $loadAssetCore()['detail']->handleAction($req, $res, $args));
     $app->get('/asset/items/{id:[0-9]+}/qr.svg', static fn($req, $res, $args) => $loadAssetCore()['detail']->qrSvg($req, $res, $args));
     $app->get('/asset/items/{id:[0-9]+}/label', static fn($req, $res, $args) => $loadAssetCore()['detail']->printLabel($req, $res, $args));
+    $app->get('/asset/items/{id:[0-9]+}/label.svg', static fn($req, $res, $args) => $loadAssetCore()['detail']->printLabelSvg($req, $res, $args));
+    $app->get('/asset/items/{id:[0-9]+}/label.pdf', static fn($req, $res, $args) => $loadAssetCore()['detail']->printLabelPdf($req, $res, $args));
 
     $app->get('/asset/locations', static fn($req, $res) => $loadAssetCore()['directory']->locationsIndex($req, $res));
     $app->post('/asset/locations', static fn($req, $res) => $loadAssetCore()['directory']->locationsSubmit($req, $res));
@@ -1068,6 +1084,60 @@ if ($installed) {
 
     $app->get('/asset/settings', static fn($req, $res) => $loadSettingsCore()->index($req, $res));
     $app->post('/asset/settings', static fn($req, $res) => $loadSettingsCore()->submit($req, $res));
+
+    // Lazy-loader for Asset label-stock profile administration (kept under department settings RBAC).
+    $loadStockProfilesCore = static function () use ($projectRoot, $pdo, $sessions, $guard, $authorizer): \App\Modules\Assets\Presentation\Web\AssetStockProfileController {
+        static $controller = null;
+        if ($controller instanceof \App\Modules\Assets\Presentation\Web\AssetStockProfileController) {
+            return $controller;
+        }
+        foreach ([
+            '/app/Modules/Assets/Domain/AssetValidationException.php',
+            '/app/Modules/Assets/Domain/AssetStockProfileGeometry.php',
+            '/app/Modules/Assets/Infrastructure/Repositories/AssetStockProfileRepository.php',
+            '/app/Platform/Audit/BusinessAuditWriter.php',
+            '/app/Modules/Assets/Application/UseCases/ManageAssetStockProfilesUseCase.php',
+            '/app/Modules/Assets/Presentation/Web/AssetWorkspaceContext.php',
+            '/app/Modules/Assets/Presentation/Web/AssetStockProfileController.php',
+        ] as $rel) {
+            require_once $projectRoot . $rel;
+        }
+        $ctx = new \App\Modules\Assets\Presentation\Web\AssetWorkspaceContext($pdo, $sessions, $guard, $authorizer);
+        $profiles = new \App\Modules\Assets\Infrastructure\Repositories\AssetStockProfileRepository($pdo);
+        $auditWriter = new \App\Platform\Audit\BusinessAuditWriter($pdo);
+        $useCase = new \App\Modules\Assets\Application\UseCases\ManageAssetStockProfilesUseCase($pdo, $profiles, $auditWriter);
+        $controller = new \App\Modules\Assets\Presentation\Web\AssetStockProfileController($ctx, $profiles, $useCase);
+        return $controller;
+    };
+    $app->get('/asset/settings/stock-profiles', static fn($req, $res) => $loadStockProfilesCore()->index($req, $res));
+    $app->post('/asset/settings/stock-profiles', static fn($req, $res) => $loadStockProfilesCore()->submit($req, $res));
+
+    // Lazy-loader for the structured label-template designer and audited persistence.
+    $loadLabelTemplatesCore = static function () use ($projectRoot, $pdo, $sessions, $guard, $authorizer): \App\Modules\Assets\Presentation\Web\AssetLabelTemplateController {
+        static $controller = null;
+        if ($controller instanceof \App\Modules\Assets\Presentation\Web\AssetLabelTemplateController) {
+            return $controller;
+        }
+        foreach ([
+            '/app/Modules/Assets/Domain/AssetValidationException.php',
+            '/app/Modules/Assets/Domain/AssetLabelTemplateDefinition.php',
+            '/app/Modules/Assets/Infrastructure/Repositories/AssetLabelTemplateRepository.php',
+            '/app/Platform/Audit/BusinessAuditWriter.php',
+            '/app/Modules/Assets/Application/UseCases/ManageAssetLabelTemplatesUseCase.php',
+            '/app/Modules/Assets/Presentation/Web/AssetWorkspaceContext.php',
+            '/app/Modules/Assets/Presentation/Web/AssetLabelTemplateController.php',
+        ] as $rel) {
+            require_once $projectRoot . $rel;
+        }
+        $ctx = new \App\Modules\Assets\Presentation\Web\AssetWorkspaceContext($pdo, $sessions, $guard, $authorizer);
+        $templates = new \App\Modules\Assets\Infrastructure\Repositories\AssetLabelTemplateRepository($pdo);
+        $auditWriter = new \App\Platform\Audit\BusinessAuditWriter($pdo);
+        $useCase = new \App\Modules\Assets\Application\UseCases\ManageAssetLabelTemplatesUseCase($pdo, $templates, $auditWriter);
+        $controller = new \App\Modules\Assets\Presentation\Web\AssetLabelTemplateController($ctx, $templates, $useCase);
+        return $controller;
+    };
+    $app->get('/asset/settings/label-templates', static fn($req, $res) => $loadLabelTemplatesCore()->index($req, $res));
+    $app->post('/asset/settings/label-templates', static fn($req, $res) => $loadLabelTemplatesCore()->submit($req, $res));
 
     // Lazy-loader for shared Amharic-normalized Global Search (Track D PR #27, AC-16, AC-19).
     $loadSearchCore = static function () use ($projectRoot, $pdo, $sessions, $guard, $authorizer): \App\Platform\Search\Presentation\Web\SearchController {

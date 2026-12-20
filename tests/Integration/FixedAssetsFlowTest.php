@@ -41,7 +41,7 @@ final class FixedAssetsFlowTest extends TestCase
         $this->pdo->exec('SET FOREIGN_KEY_CHECKS=0');
         foreach ([
             'asset_maintenance_records', 'asset_custody_records',
-            'business_audit_events', 'asset_events', 'asset_requests', 'assets',
+            'business_audit_events', 'asset_label_templates', 'asset_stock_profiles', 'asset_events', 'asset_requests', 'assets',
             'asset_locations', 'asset_categories', 'asset_sequences',
             'security_audit_events', 'login_throttles', 'casbin_rule',
             'user_roles', 'users', 'roles', 'installation_state',
@@ -101,6 +101,7 @@ final class FixedAssetsFlowTest extends TestCase
         self::assertSame('AST-000001', $seq->peekNext('AST'));
 
         // 3. Register multi-line batch: 2 laptops + 1 printer with legacy opening depreciation.
+        $lineDescription = str_repeat('D', 501);
         $created = $regUc->execute([
             'source_type' => 'manual',
             'source_reference' => 'OPEN-2019',
@@ -114,7 +115,7 @@ final class FixedAssetsFlowTest extends TestCase
             'opening_accumulated_depreciation' => '1000.00',
             'is_legacy' => true,
             'lines' => [
-                ['name' => 'HP ProBook 450', 'qty' => '2', 'unit_cost' => '45,000.50', 'custodian_name' => 'Hana B.'],
+                ['name' => 'HP ProBook 450', 'description' => $lineDescription, 'qty' => '2', 'unit_cost' => '45,000.50', 'custodian_name' => 'Hana B.'],
                 ['name' => 'LaserJet Pro', 'qty' => '1', 'unit_cost' => '18000', 'serial_number' => 'SN-LJ-99'],
             ],
         ], $this->userId, 'Dawit Kebede');
@@ -125,6 +126,15 @@ final class FixedAssetsFlowTest extends TestCase
         self::assertSame('AST-000002', $created[1]['asset_number']);
         self::assertSame('AST-000003', $created[2]['asset_number']);
         self::assertSame('LaserJet Pro', $created[2]['name']);
+        $firstRegistered = $assetRepo->findById($created[0]['id']);
+        $secondRegistered = $assetRepo->findById($created[1]['id']);
+        $thirdRegistered = $assetRepo->findById($created[2]['id']);
+        self::assertNotNull($firstRegistered);
+        self::assertNotNull($secondRegistered);
+        self::assertNotNull($thirdRegistered);
+        self::assertSame(str_repeat('D', 500), $firstRegistered['description']);
+        self::assertSame($firstRegistered['description'], $secondRegistered['description']);
+        self::assertNull($thirdRegistered['description']);
         self::assertSame('AST-000004', $seq->peekNext('AST'));
 
         // 4. Cannot deactivate location holding active assets.
@@ -151,6 +161,7 @@ final class FixedAssetsFlowTest extends TestCase
         $firstId = $created[0]['id'];
         $mgrUc->updateDetails($firstId, [
             'name' => 'HP ProBook 450 G10',
+            'description' => 'Updated with 32 GB RAM.',
             'category_id' => $catId,
             'location_id' => $locId,
             'custodian_name' => 'Mekdes T.',
@@ -161,6 +172,7 @@ final class FixedAssetsFlowTest extends TestCase
         $reloaded = $assetRepo->findById($firstId);
         self::assertNotNull($reloaded);
         self::assertSame('HP ProBook 450 G10', $reloaded['name']);
+        self::assertSame('Updated with 32 GB RAM.', $reloaded['description']);
         self::assertSame('Mekdes T.', $reloaded['custodian_name']);
 
         // 7. Transition requires note for under_repair; invalid direct dispose rejected.

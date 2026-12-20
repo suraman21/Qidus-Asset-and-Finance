@@ -12,6 +12,10 @@ use App\Modules\Assets\Infrastructure\Repositories\AssetCustodyRepository;
 use App\Modules\Assets\Infrastructure\Repositories\AssetLocationRepository;
 use App\Modules\Assets\Infrastructure\Repositories\AssetMaintenanceRepository;
 use App\Modules\Assets\Infrastructure\Repositories\AssetRepository;
+use App\Modules\Assets\Infrastructure\Repositories\AssetLabelTemplateRepository;
+use App\Modules\Assets\Infrastructure\Repositories\AssetStockProfileRepository;
+use App\Modules\Assets\Application\UseCases\SelectAssetStockProfileUseCase;
+use App\Modules\Assets\Infrastructure\Rendering\AssetLabelSvgRenderer;
 use App\Platform\Calendar\EthiopianCalendar;
 use App\Platform\Calendar\EthiopianDate;
 use App\Platform\Documents\Domain\DocumentCatalog;
@@ -20,6 +24,8 @@ use App\Platform\I18n\Locale;
 use App\Platform\I18n\Translator;
 use App\Platform\Identification\QrCodeRenderer;
 use App\Platform\Money\EtbMoney;
+use App\Platform\Settings\Infrastructure\PlatformSettingsRepository;
+use App\Platform\Pdf\Infrastructure\DompdfRenderer;
 use InvalidArgumentException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -40,6 +46,10 @@ final class AssetDetailController
         private readonly AssetCustodyRepository $custody,
         private readonly AssetMaintenanceRepository $maintenance,
         private readonly ?DocumentRepository $documents = null,
+        private readonly ?AssetStockProfileRepository $stockProfiles = null,
+        private readonly ?AssetLabelTemplateRepository $labelTemplates = null,
+        private readonly ?PlatformSettingsRepository $settings = null,
+        private readonly ?DompdfRenderer $pdfRenderer = null,
     ) {
     }
 
@@ -156,6 +166,11 @@ final class AssetDetailController
         $actor = $this->ctx->requireAccess('assets:register', 'view');
         $asset = $this->loadAssetOr404($request, (int) ($args['id'] ?? 0));
 
+        $stockCandidates = $this->stockProfiles !== null
+            ? (new SelectAssetStockProfileUseCase($this->stockProfiles))->listCandidates()
+            : [];
+        $activeTemplates = $this->labelTemplates?->listAll(false) ?? [];
+
         return $this->ctx->renderView(
             $response,
             'assets/label.php',
@@ -167,10 +182,117 @@ final class AssetDetailController
             [
                 'asset' => $asset,
                 'qrPayload' => QrCodeRenderer::assetPayload((string) $asset['asset_number']),
+                'stockCandidates' => $stockCandidates,
+                'activeLabelTemplates' => $activeTemplates,
             ],
             200,
             false,
         );
+    }
+
+    /** @param array<string, string> $args */
+    public function printLabelSvg(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $this->ctx->requireAccess('assets:register', 'view');
+        try {
+            $label = $this->generateSelectedLabel($request, $args);
+            $response->getBody()->write($label['svg']);
+            return $response
+                ->withHeader('Content-Type', 'image/svg+xml; charset=utf-8')
+                ->withHeader('Content-Disposition', 'inline; filename="asset-' . rawurlencode($label['asset_number']) . '-label.svg"')
+                ->withHeader('Content-Security-Policy', "default-src 'none'; sandbox")
+                ->withHeader('X-Content-Type-Options', 'nosniff')
+                ->withHeader('Cache-Control', 'private, no-store');
+        } catch (AssetValidationException $e) {
+            return $this->labelPrintError($response, $e->firstError(), 422);
+        } catch (InvalidArgumentException $e) {
+            return $this->labelPrintError($response, $e->getMessage(), 422);
+        }
+    }
+
+    /** @param array<string, string> $args */
+    public function printLabelPdf(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
+    {
+        $this->ctx->requireAccess('assets:register', 'view');
+        try {
+            $label = $this->generateSelectedLabel($request, $args);
+            if ($this->pdfRenderer === null) {
+                return $this->labelPrintError($response, 'PDF output is not configured on this installation.', 503);
+            }
+            $html = '<!doctype html><html><head><meta charset="utf-8"><style>'
+                . '@page{margin:0}html,body{margin:0;padding:0}svg{display:block}</style></head><body>'
+                . str_replace('font-family="sans-serif"', 'font-family="NotoEthiopic, sans-serif"', $label['svg'])
+                . '</body></html>';
+            $pdf = $this->pdfRenderer->renderAtPhysicalSize($html, $label['page_width_mm'], $label['page_height_mm']);
+            $response->getBody()->write($pdf);
+            return $response
+                ->withHeader('Content-Type', 'application/pdf')
+                ->withHeader('Content-Disposition', 'inline; filename="asset-' . rawurlencode($label['asset_number']) . '-label.pdf"')
+                ->withHeader('X-Content-Type-Options', 'nosniff')
+                ->withHeader('Cache-Control', 'private, no-store');
+        } catch (AssetValidationException $e) {
+            return $this->labelPrintError($response, $e->firstError(), 422);
+        } catch (InvalidArgumentException $e) {
+            return $this->labelPrintError($response, $e->getMessage(), 422);
+        } catch (\RuntimeException) {
+            return $this->labelPrintError($response, 'PDF generation is temporarily unavailable on this installation.', 503);
+        }
+    }
+
+    /** @param array<string, string> $args @return array{svg:string,asset_number:string,page_width_mm:float,page_height_mm:float} */
+    private function generateSelectedLabel(ServerRequestInterface $request, array $args): array
+    {
+        $asset = $this->loadAssetOr404($request, (int) ($args['id'] ?? 0));
+        $query = $request->getQueryParams();
+        $profileId = filter_var($query['stock_profile_id'] ?? null, FILTER_VALIDATE_INT);
+        $templateId = filter_var($query['template_id'] ?? null, FILTER_VALIDATE_INT);
+        $copies = filter_var($query['copies'] ?? '1', FILTER_VALIDATE_INT);
+        if ($profileId === false || $profileId === null || $profileId < 1
+            || $templateId === false || $templateId === null || $templateId < 1
+            || $copies === false || $copies === null || $copies < 1 || $copies > 100
+            || $this->stockProfiles === null || $this->labelTemplates === null) {
+            throw new AssetValidationException(['selection' => 'Choose an active printable stock profile, template and valid copy count.']);
+        }
+
+        $profile = (new SelectAssetStockProfileUseCase($this->stockProfiles))->requirePrintable($profileId);
+        $template = $this->labelTemplates->find($templateId);
+        if ($template === null || ($template['status'] ?? null) !== 'active') {
+            throw new AssetValidationException(['template' => 'Choose an active label template.']);
+        }
+        $settings = $this->settings?->load();
+        $organization = $settings === null ? [] : [
+            'organization_name' => $settings->orgName(),
+            'department' => $settings->departmentName(),
+        ];
+        $svg = (new AssetLabelSvgRenderer())->render($template, $profile, $asset, $organization, $copies);
+        if ($profile['media_type'] === 'sheet') {
+            $pageWidth = (float) $profile['sheet_width_mm'];
+            $pageHeight = (float) $profile['sheet_height_mm'];
+        } else {
+            $pageWidth = (float) $profile['roll_width_mm'];
+            $feedLength = $profile['roll_feed_direction'] === 'height_first'
+                ? (float) $profile['label_width_mm']
+                : (float) $profile['label_height_mm'];
+            $gap = $profile['roll_continuous_media'] ? 0.0 : (float) $profile['roll_gap_mm'];
+            $pageHeight = $copies * $feedLength + max(0, $copies - 1) * $gap;
+        }
+        return [
+            'svg' => $svg,
+            'asset_number' => (string) $asset['asset_number'],
+            'page_width_mm' => $pageWidth,
+            'page_height_mm' => $pageHeight,
+        ];
+    }
+
+    private function labelPrintError(ResponseInterface $response, string $message, int $status): ResponseInterface
+    {
+        $response->getBody()->write('<!doctype html><meta charset="utf-8"><title>Label unavailable</title><p>'
+            . htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>');
+        return $response
+            ->withStatus($status)
+            ->withHeader('Content-Type', 'text/html; charset=utf-8')
+            ->withHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+            ->withHeader('X-Content-Type-Options', 'nosniff');
     }
 
     /**

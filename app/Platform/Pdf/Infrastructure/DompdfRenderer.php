@@ -17,6 +17,23 @@ final class DompdfRenderer implements PdfRendererInterface
 
     public function render(string $html): string
     {
+        return $this->renderToPaper($html, 'A4', 'landscape');
+    }
+
+    /** Render trusted HTML to an exact physical page size, given in millimetres. */
+    public function renderAtPhysicalSize(string $html, float $widthMm, float $heightMm): string
+    {
+        if (!is_finite($widthMm) || !is_finite($heightMm)
+            || $widthMm < 1 || $heightMm < 1 || $widthMm > 5000 || $heightMm > 5000) {
+            throw new RuntimeException('Custom PDF page dimensions must be between 1 and 5,000 mm.');
+        }
+        $pointsPerMm = 72 / 25.4;
+        return $this->renderToPaper($html, [0, 0, $widthMm * $pointsPerMm, $heightMm * $pointsPerMm]);
+    }
+
+    /** @param string|array{0:int|float,1:int|float,2:int|float,3:int|float} $paper */
+    private function renderToPaper(string $html, string|array $paper, ?string $orientation = null): string
+    {
         if (strlen($html) > 5_000_000) {
             throw new RuntimeException('PDF source exceeds the 5 MiB rendering limit.');
         }
@@ -59,7 +76,11 @@ final class DompdfRenderer implements PdfRendererInterface
         $options->set('tempDir', $tempDir);
 
         $dompdf = new Dompdf($options);
-        $dompdf->setPaper('A4', 'landscape');
+        if (is_string($paper)) {
+            $dompdf->setPaper($paper, $orientation ?? 'portrait');
+        } else {
+            $dompdf->setPaper($paper);
+        }
         $dompdf->loadHtml($html, 'UTF-8');
         $dompdf->render();
         $bytes = $dompdf->output();

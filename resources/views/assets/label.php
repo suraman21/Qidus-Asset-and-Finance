@@ -48,6 +48,42 @@ $resolvedI18nCss = (is_string($i18nStylesheet ?? null) && $i18nStylesheet !== ''
         <?php endif; ?>
     </div>
 
+    <?php if (is_array($stockCandidates ?? null) && is_array($activeLabelTemplates ?? null)): ?>
+        <p class="ap-label-print-help"><?= $te('assets.label_print_options_help') ?></p>
+        <form class="ap-label-print-options" action="/asset/items/<?= $assetId ?>/label.svg" method="get" target="_blank">
+            <label>
+                <span><?= $te('assets.label_stock_profile') ?></span>
+                <select name="stock_profile_id" required>
+                    <option value=""><?= $te('assets.label_choose_stock') ?></option>
+                    <?php foreach ($stockCandidates as $candidate): ?>
+                        <?php if ($candidate['printable']): ?>
+                            <option value="<?= (int) $candidate['profile']['id'] ?>"><?= $e($candidate['profile']['profile_name']) ?> · <?= $e($candidate['profile']['label_width_mm']) ?> × <?= $e($candidate['profile']['label_height_mm']) ?> mm</option>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <label>
+                <span><?= $te('assets.label_template') ?></span>
+                <select name="template_id" required>
+                    <option value=""><?= $te('assets.label_choose_template') ?></option>
+                    <?php foreach ($activeLabelTemplates as $labelTemplate): ?>
+                        <option value="<?= (int) $labelTemplate['id'] ?>"><?= $e($labelTemplate['template_name']) ?> · <?= $e($labelTemplate['definition']['width_mm'] ?? '') ?> × <?= $e($labelTemplate['definition']['height_mm'] ?? '') ?> mm</option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <label>
+                <span><?= $te('assets.label_copies') ?></span>
+                <input type="number" name="copies" min="1" max="100" value="1" required>
+            </label>
+            <?php $printUnavailable = empty(array_filter($stockCandidates, static fn (array $candidate): bool => $candidate['printable'])) || $activeLabelTemplates === []; ?>
+            <button class="ap-btn ap-btn-primary" type="submit" <?= $printUnavailable ? 'disabled' : '' ?>><?= $te('assets.label_generate_print') ?></button>
+            <button class="ap-btn" type="submit" formaction="/asset/items/<?= $assetId ?>/label.pdf" <?= $printUnavailable ? 'disabled' : '' ?>><?= $te('assets.label_generate_pdf') ?></button>
+            <?php if (empty(array_filter($stockCandidates, static fn (array $candidate): bool => $candidate['printable'])) || $activeLabelTemplates === []): ?>
+                <p><?= $te('assets.label_no_print_setup') ?></p>
+            <?php endif; ?>
+        </form>
+    <?php endif; ?>
+
     <article class="ap-label-sheet" aria-label="<?= $te('assets.label_sheet_aria', ['code' => (string) $asset['asset_number']]) ?>">
         <header class="ap-label-hdr">
             <span><?= $te('assets.label_hdr') ?></span>

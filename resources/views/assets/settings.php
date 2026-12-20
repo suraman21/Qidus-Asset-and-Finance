@@ -353,6 +353,22 @@ $condLabels = [
                         </a>
                     </li>
                 <?php endif; ?>
+                <li>
+                    <a href="/asset/settings/stock-profiles">
+                        <span>
+                            <strong><?= $te('assets.stock_profiles_title') ?></strong>
+                            <small class="ap-muted"><?= $te('assets.stock_profiles_desc') ?></small>
+                        </span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/asset/settings/label-templates">
+                        <span>
+                            <strong><?= $te('assets.label_templates_title') ?></strong>
+                            <small class="ap-muted"><?= $te('assets.label_templates_desc') ?></small>
+                        </span>
+                    </a>
+                </li>
                 <?php if ($canAudit): ?>
                     <li>
                         <a href="/asset/audit">
