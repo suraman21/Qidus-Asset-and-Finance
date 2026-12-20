@@ -1,38 +1,41 @@
-# Isolated asset-label demo data
+# Asset-label demo data
 
-`AssetLabelPrintDemoSeed` adds three clearly marked demo assets, two active label-sheet profiles, and one active roll profile. It requires the migrations that create the built-in Standard dual-code and Compact QR templates. The data is repeatable and only updates rows carrying the seed's ownership markers.
+`AssetLabelPrintDemoSeed` adds three demo assets, two active sheet profiles, and one active roll profile. It uses the Standard dual-code and Compact QR templates installed by the migrations. The records are clearly marked, repeatable, and only reruns update rows owned by this seed.
 
-## Safety gates
+## Use the existing development database
 
-- Configure a separate disposable database using `DEMO_DB_HOST`, `DEMO_DB_NAME`, `DEMO_DB_USER`, `DEMO_DB_PASSWORD`, and optionally `DEMO_DB_PORT`.
-- Use the explicit Phinx `demo` environment. It does not use `DB_*` production settings.
-- Set `APP_ENV=development` (or `local`/`testing`), `QIDUS_LOAD_DEMO_DATA=1`, and `QIDUS_DEMO_SEED_ACTION=seed` for seeding. The seed refuses to run without all gates.
-- Never point the demo database variables at a production database. These fixtures are fake and include active print profiles.
+The Phinx `development` environment uses the application's normal `DB_*` environment values, falling back to ignored `config/local.php`. That lets you test in the database already configured for local development. Before running the seed, confirm that `APP_ENV` in the active configuration is `development`, `local`, or `testing` and that `DB_*` points to your development database—not production.
 
-## Load and test
-
-After creating the isolated database and setting the `DEMO_DB_*` environment variables:
+Migrate that same configured development database if needed:
 
 ```sh
-vendor/bin/phinx migrate -e demo
+vendor/bin/phinx migrate -e development
 APP_ENV=development QIDUS_LOAD_DEMO_DATA=1 QIDUS_DEMO_SEED_ACTION=seed \
-  vendor/bin/phinx seed:run -e demo -s AssetLabelPrintDemoSeed
+  vendor/bin/phinx seed:run -e development -s AssetLabelPrintDemoSeed
 ```
 
-Run the web app with its normal `DB_*` settings pointing at that same isolated database. The seed does not create users or credentials; log in with an existing user permitted to view Asset records, open an asset whose number begins `DML-`, then use **Label**. The seed includes:
+The seed refuses to run without the Phinx `development` environment (or the optional `demo` environment), a non-production `APP_ENV`, `QIDUS_LOAD_DEMO_DATA=1`, and an explicit `QIDUS_DEMO_SEED_ACTION=seed|cleanup`. If `config/local.php` is marked production, the seed refuses an APP_ENV override unless all DB connection values are explicitly overridden.
+
+The seed does not create users or credentials. Log in using an existing user permitted to view Assets, open an asset whose number begins `DML-`, then select **Label**. Fixtures include:
 
 - Standard 100 × 50 mm labels on an A4 sheet;
 - Compact 50 × 30 mm labels on an A4 sheet;
 - Compact 50 × 30 mm labels on a 50 mm roll;
-- Three assets with representative names, descriptions, locations, brands, models, conditions, and serial-number presence/absence.
+- Laptop, Projector, and Microscope examples, with varied descriptions and serial-number presence.
 
-The print page can generate SVG or PDF and lets you choose copies. Choose 100% print scale. Driver margins, PDF fidelity, and scanner readability still require physical QA.
+The label flow offers SVG and PDF output and an explicit copy count. Use 100% print scale. PDF/vector fidelity, driver margins, barcode scanner readability, and physical printer behavior still require QA.
+
+## Optional isolated demo database
+
+To avoid touching the existing development database, set `DEMO_DB_HOST`, `DEMO_DB_NAME`, `DEMO_DB_USER`, `DEMO_DB_PASSWORD`, and optionally `DEMO_DB_PORT`, then use `-e demo` for both commands. This target is separate from `DB_*` production settings.
 
 ## Remove the fixtures
 
+Run against the same Phinx environment used to seed them:
+
 ```sh
 APP_ENV=development QIDUS_LOAD_DEMO_DATA=1 QIDUS_DEMO_SEED_ACTION=cleanup \
-  vendor/bin/phinx seed:run -e demo -s AssetLabelPrintDemoSeed
+  vendor/bin/phinx seed:run -e development -s AssetLabelPrintDemoSeed
 ```
 
-Cleanup removes only rows owned by this seed. Demo categories and locations are retained if other records reference them. If demo assets have been used in workflows with foreign-key references, cleanup can fail rather than cascade-delete those records; remove those related test records first.
+Cleanup removes only rows marked as seed-owned. Demo categories and locations are retained when other records reference them. If the demo assets have been used in workflows with restrictive foreign keys, cleanup rolls back instead of cascading into those records; remove related test records first.

@@ -61,11 +61,22 @@ final class AssetLabelPrintDemoSeed extends AbstractSeed
 
     private function assertOptedIn(): void
     {
-        if ($this->getEnvironment() !== 'demo') {
-            throw new RuntimeException('This seed only runs with the isolated Phinx "demo" environment.');
+        if (!in_array($this->getEnvironment(), ['development', 'demo'], true)) {
+            throw new RuntimeException('Use Phinx development for the existing development DB or demo for an isolated DB.');
         }
-        if (!in_array(strtolower((string) (getenv('APP_ENV') ?: '')), ['development', 'local', 'testing'], true)) {
-            throw new RuntimeException('Set APP_ENV=development, local, or testing before loading demo data.');
+        $localConfigPath = dirname(__DIR__, 2) . '/config/local.php';
+        $localConfig = is_file($localConfigPath) ? require $localConfigPath : [];
+        if (!is_array($localConfig)) {
+            throw new RuntimeException('Local configuration must return an array.');
+        }
+        $appEnvironment = strtolower((string) (getenv('APP_ENV') ?: ($localConfig['APP_ENV'] ?? '')));
+        if (!in_array($appEnvironment, ['development', 'local', 'testing'], true)) {
+            throw new RuntimeException('Set APP_ENV to development, local, or testing before loading demo data.');
+        }
+        if (strtolower((string) ($localConfig['APP_ENV'] ?? '')) === 'production'
+            && getenv('APP_ENV') !== false
+            && count(array_filter(['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'], static fn (string $key): bool => getenv($key) !== false)) < 4) {
+            throw new RuntimeException('The local config is marked production; provide all DB_* overrides to seed a different development database.');
         }
         if (getenv('QIDUS_LOAD_DEMO_DATA') !== '1') {
             throw new RuntimeException('Set QIDUS_LOAD_DEMO_DATA=1 to explicitly opt in to demo data.');

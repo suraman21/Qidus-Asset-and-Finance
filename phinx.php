@@ -2,6 +2,33 @@
 
 declare(strict_types=1);
 
+$localConfig = [];
+$localConfigPath = __DIR__ . '/config/local.php';
+if (is_file($localConfigPath)) {
+    $loadedConfig = require $localConfigPath;
+    if (!is_array($loadedConfig)) {
+        throw new RuntimeException('Local configuration must return an array.');
+    }
+    $localConfig = $loadedConfig;
+}
+
+$setting = static function (string $name, string $default = '') use ($localConfig): string {
+    $environmentValue = getenv($name);
+    if ($environmentValue !== false) {
+        return $environmentValue;
+    }
+    $localValue = $localConfig[$name] ?? null;
+    return is_string($localValue) ? $localValue : $default;
+};
+$developmentAppEnv = strtolower($setting('APP_ENV', 'production'));
+$localAppEnv = strtolower((string) ($localConfig['APP_ENV'] ?? ''));
+$explicitDbOverrides = count(array_filter(
+    ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'],
+    static fn (string $key): bool => getenv($key) !== false,
+)) === 4;
+$allowDevelopmentDatabase = in_array($developmentAppEnv, ['development', 'local', 'testing'], true)
+    && ($localAppEnv !== 'production' || $explicitDbOverrides);
+
 return [
     'paths' => [
         'migrations' => '%%PHINX_CONFIG_DIR%%/database/migrations',
@@ -19,7 +46,18 @@ return [
             'charset' => 'utf8mb4',
             'collation' => 'utf8mb4_unicode_ci',
         ],
-        // An isolated target for explicitly gated demo fixtures; never shares production DB env vars.
+        // Development uses the app's original DB settings, including ignored config/local.php.
+        'development' => [
+            'adapter' => 'mysql',
+            'host' => $setting('DB_HOST', '127.0.0.1'),
+            'name' => $allowDevelopmentDatabase ? $setting('DB_NAME') : '',
+            'user' => $setting('DB_USER'),
+            'pass' => $setting('DB_PASSWORD'),
+            'port' => $setting('DB_PORT', '3306'),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+        ],
+        // A separate optional target for disposable demo databases.
         'demo' => [
             'adapter' => 'mysql',
             'host' => getenv('DEMO_DB_HOST') ?: '127.0.0.1',
