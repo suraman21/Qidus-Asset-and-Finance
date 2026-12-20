@@ -214,7 +214,7 @@ final class AssetLabelSvgRenderer
                     throw new AssetValidationException(['qr' => 'Could not prepare the QR vector for printing.']);
                 }
                 $components[] = sprintf(
-                    '<svg x="%.2f" y="%.2f" width="%.2fmm" height="%.2fmm" viewBox="%s" preserveAspectRatio="xMidYMid meet">%s</svg>',
+                    '<svg x="%.2f" y="%.2f" width="%.2f" height="%.2f" viewBox="%s" preserveAspectRatio="xMidYMid meet">%s</svg>',
                     $x, $y, $w, $h, self::xml($viewBox[1]), $matches[2],
                 );
             } elseif ($component['type'] === 'barcode') {

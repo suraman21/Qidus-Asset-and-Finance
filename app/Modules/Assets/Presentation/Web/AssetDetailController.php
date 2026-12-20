@@ -219,9 +219,11 @@ final class AssetDetailController
             if ($this->pdfRenderer === null) {
                 return $this->labelPrintError($response, 'PDF output is not configured on this installation.', 503);
             }
+            $svg = str_replace('font-family="sans-serif"', 'font-family="NotoEthiopic, sans-serif"', $label['svg']);
+            $svgDataUri = 'data:image/svg+xml;base64,' . base64_encode($svg);
             $html = '<!doctype html><html><head><meta charset="utf-8"><style>'
-                . '@page{margin:0}html,body{margin:0;padding:0}svg{display:block}</style></head><body>'
-                . str_replace('font-family="sans-serif"', 'font-family="NotoEthiopic, sans-serif"', $label['svg'])
+                . '@page{margin:0}html,body{width:100%;height:100%;margin:0;padding:0}img{display:block;width:100%;height:100%}</style></head><body>'
+                . '<img src="' . $svgDataUri . '" alt="Asset label">'
                 . '</body></html>';
             $pdf = $this->pdfRenderer->renderAtPhysicalSize($html, $label['page_width_mm'], $label['page_height_mm']);
             $response->getBody()->write($pdf);

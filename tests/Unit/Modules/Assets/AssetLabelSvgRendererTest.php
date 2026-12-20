@@ -48,6 +48,7 @@ final class AssetLabelSvgRendererTest extends TestCase
 
         self::assertStringStartsWith('<svg xmlns="http://www.w3.org/2000/svg" width="110.00mm" height="70.00mm"', $svg);
         self::assertSame(5, substr_count($svg, '<svg ')); // document root plus one vector QR symbol per requested copy
+        self::assertStringContainsString('<svg x="2.00" y="6.00" width="20.00" height="20.00"', $svg);
         self::assertStringContainsString('AST-000001', $svg);
         self::assertStringContainsString('Qidus School', $svg);
         self::assertStringContainsString('A&lt;&amp;', $svg);
