@@ -267,22 +267,14 @@ final class AssetDetailController
             'department' => $settings->departmentName(),
         ];
         $svg = (new AssetLabelSvgRenderer())->render($template, $profile, $asset, $organization, $copies);
-        if ($profile['media_type'] === 'sheet') {
-            $pageWidth = (float) $profile['sheet_width_mm'];
-            $pageHeight = (float) $profile['sheet_height_mm'];
-        } else {
-            $pageWidth = (float) $profile['roll_width_mm'];
-            $feedLength = $profile['roll_feed_direction'] === 'height_first'
-                ? (float) $profile['label_width_mm']
-                : (float) $profile['label_height_mm'];
-            $gap = $profile['roll_continuous_media'] ? 0.0 : (float) $profile['roll_gap_mm'];
-            $pageHeight = $copies * $feedLength + max(0, $copies - 1) * $gap;
-        }
+        // The SVG root is the canonical print canvas. Read its physical dimensions so PDF
+        // media size can never diverge from the exact stock/copy layout used by SVG output.
+        $pageSize = AssetLabelSvgRenderer::physicalPageSizeMm($svg);
         return [
             'svg' => $svg,
             'asset_number' => (string) $asset['asset_number'],
-            'page_width_mm' => $pageWidth,
-            'page_height_mm' => $pageHeight,
+            'page_width_mm' => $pageSize['width_mm'],
+            'page_height_mm' => $pageSize['height_mm'],
         ];
     }
 

@@ -117,6 +117,20 @@ final class AssetLabelSvgRenderer
         return implode('', $parts);
     }
 
+    /** @return array{width_mm:float,height_mm:float} */
+    public static function physicalPageSizeMm(string $svg): array
+    {
+        if (preg_match('/\A<svg\b[^>]*\bwidth="([0-9]+(?:\.[0-9]+)?)mm"[^>]*\bheight="([0-9]+(?:\.[0-9]+)?)mm"/s', $svg, $matches) !== 1) {
+            throw new \InvalidArgumentException('Generated label SVG has no valid physical page dimensions.');
+        }
+        $width = (float) $matches[1];
+        $height = (float) $matches[2];
+        if (!is_finite($width) || !is_finite($height) || $width < 1 || $height < 1 || $width > 5000 || $height > 5000) {
+            throw new \InvalidArgumentException('Generated label SVG page dimensions are outside the supported physical range.');
+        }
+        return ['width_mm' => $width, 'height_mm' => $height];
+    }
+
     /** @param array<string,mixed> $asset @param array<string,string> $organization @return array<string,string> */
     private static function allowlistedAssetValues(array $asset, array $organization): array
     {

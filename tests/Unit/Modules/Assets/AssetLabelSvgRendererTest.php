@@ -76,8 +76,40 @@ final class AssetLabelSvgRendererTest extends TestCase
         ];
         $svg = (new AssetLabelSvgRenderer())->render($this->compactTemplate(), $stock, $this->asset(), [], 2);
         self::assertStringStartsWith('<svg xmlns="http://www.w3.org/2000/svg" width="32.00mm" height="102.00mm"', $svg);
+        self::assertSame(
+            ['width_mm' => 32.0, 'height_mm' => 102.0],
+            AssetLabelSvgRenderer::physicalPageSizeMm($svg),
+        );
         self::assertSame(2, substr_count($svg, 'rotate(90)'));
         self::assertStringContainsString('translate(31.00 52.00) rotate(90)', $svg);
+    }
+
+    public function testSingleRollCopyUsesOneLabelFeedLengthAndIgnoresSheetPageDimensions(): void
+    {
+        $stock = [
+            'status' => 'active', 'profile_name' => 'Compact roll', 'media_type' => 'roll',
+            'label_width_mm' => '50.00', 'label_height_mm' => '30.00', 'orientation' => 'landscape',
+            'sheet_width_mm' => '50.00', 'sheet_height_mm' => '393.00',
+            'roll_width_mm' => '50.00', 'roll_feed_direction' => 'width_first', 'roll_gap_mm' => '3.00',
+            'roll_continuous_media' => false, 'roll_margin_left_mm' => '0.00', 'roll_margin_right_mm' => '0.00',
+        ];
+
+        $renderer = new AssetLabelSvgRenderer();
+        $oneCopy = $renderer->render($this->compactTemplate(), $stock, $this->asset(), [], 1);
+        self::assertStringStartsWith(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="50.00mm" height="30.00mm"',
+            $oneCopy,
+        );
+        self::assertSame(
+            ['width_mm' => 50.0, 'height_mm' => 30.0],
+            AssetLabelSvgRenderer::physicalPageSizeMm($oneCopy),
+        );
+
+        $twoCopies = $renderer->render($this->compactTemplate(), $stock, $this->asset(), [], 2);
+        self::assertSame(
+            ['width_mm' => 50.0, 'height_mm' => 63.0],
+            AssetLabelSvgRenderer::physicalPageSizeMm($twoCopies),
+        );
     }
 
     public function testRejectsStockTemplateSizeMismatchAndUnsafeLogoFallback(): void
